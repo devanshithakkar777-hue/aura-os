@@ -96,11 +96,11 @@ def test_filesystem_search_is_scoped(settings):
 def test_emergency_stop_blocks_actions(client, container):
     container.broker.propose(container.registry.get("communication"), "email.send", "Send it")
     r = client.post("/api/v1/system/emergency-stop").json()
-    assert r == {"halted": True, "cancelled": 1}
+    assert r == {"halted": True, "cancelled": 1, "missions_paused": 0}
     body = client.post("/api/v1/chat", json={"message": "Remind me to buy the course"}).json()
     assert body["tasks_created"] == [] and body["approvals_requested"] == []
     assert any("emergency stop" in b for b in body["blocked"])
-    assert client.post("/api/v1/system/resume").json() == {"halted": False}
+    assert client.post("/api/v1/system/resume").json() == {"halted": False, "missions_resumed": 0}
     assert client.get("/api/v1/system").json()["halted"] is False
 
 

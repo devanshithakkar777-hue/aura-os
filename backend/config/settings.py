@@ -52,6 +52,7 @@ class Settings:
     provider: str = "auto"  # auto | ollama | anthropic | openai | offline
     ollama_host: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen3:4b"
+    embed_model: str = "nomic-embed-text"  # optional; keyword retrieval when not installed
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-sonnet-5-5"
     openai_api_key: str = ""
@@ -85,6 +86,10 @@ class Settings:
     @property
     def db_path(self) -> Path:
         return self.profile_dir / "database" / "aura.db"
+
+    @property
+    def missions_dir(self) -> Path:
+        return self.profile_dir / "missions"
 
     @property
     def documents_dir(self) -> Path:
@@ -124,6 +129,7 @@ class Settings:
         if not s.ollama_host.startswith("http"):
             s.ollama_host = "http://" + s.ollama_host
         s.ollama_model = _env("AURA_OLLAMA_MODEL", s.ollama_model)
+        s.embed_model = _env("AURA_EMBED_MODEL", s.embed_model)
         s.anthropic_api_key = _env("ANTHROPIC_API_KEY")
         s.anthropic_model = _env("AURA_ANTHROPIC_MODEL", s.anthropic_model)
         s.openai_api_key = _env("OPENAI_API_KEY")

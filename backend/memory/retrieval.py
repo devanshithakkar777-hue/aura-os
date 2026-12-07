@@ -1,19 +1,29 @@
-"""Retrieve relevant context from past conversations and stored memories."""
+"""Retrieve relevant context from stored memories and past conversations.
+
+Profile facts are always included; agent memories and past messages are ranked by the embedder
+(semantic when an Ollama embedding model is installed, keyword overlap otherwise)."""
 from __future__ import annotations
 
-from backend.memory.embeddings import similarity, tokenize
-from backend.memory.long_term import PROFILE_NAMESPACE, recall
+from backend.memory.embeddings import Embedder, tokenize
+from backend.memory.long_term import PROFILE_NAMESPACE
 from backend.memory.store import Database
 
 
 def relevant_context(db: Database, query: str, conversation_id: str | None, agent_namespace: str,
-                     limit: int = 4) -> list[str]:
-    snippets: list[str] = [f"Known fact: {f}" for f in recall(db, [PROFILE_NAMESPACE, agent_namespace], limit=6)]
-    terms = tokenize(query)[:8]
-    candidates = db.search_messages(terms, limit=25, exclude_conversation=conversation_id)
-    ranked = sorted(candidates, key=lambda m: similarity(query, m["content"]), reverse=True)
-    for m in ranked[:limit]:
-        if similarity(query, m["content"]) < 0.08:
-            break
+                     limit: int = 4, embedder: Embedder | None = None) -> list[str]:
+    embedder = embedder or Embedder("http://127.0.0.1:9", "none")
+    snippets = [f"Known fact: {m['content']}" for m in db.list_memories(PROFILE_NAMESPACE)[:6]]
+    agent_mem = db.list_memories(agent_namespace)
+    if agent_mem:
+        by_id = {m["id"]: m for m in agent_mem}
+        ranked = embedder.rank(query, [(m["id"], "memory", m["content"]) for m in agent_mem])
+        snippets += [f"Known fact: {by_id[ref]['content']}" for _, ref in ranked[:4]]
+    pool = db.search_messages(tokenize(query)[:8], limit=25, exclude_conversation=conversation_id)
+    if embedder.available():  # semantic search can match without shared words: widen the pool
+        pool += [m for m in db.recent_messages_all(60, exclude_conversation=conversation_id)
+                 if m["id"] not in {p["id"] for p in pool}]
+    by_id = {m["id"]: m for m in pool}
+    for _, ref in embedder.rank(query, [(m["id"], "message", m["content"]) for m in pool])[:limit]:
+        m = by_id[ref]
         snippets.append(f"Earlier ({m['role']}, {m['created_at'][:10]}): {m['content'][:400]}")
     return snippets

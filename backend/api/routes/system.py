@@ -20,21 +20,23 @@ def emergency_stop(request: Request):
     """Pause all actions: cancel every pending approval and refuse new tasks/approvals until resumed."""
     ct = request.app.state.container
     ct.supervisor.halted = True
+    paused = ct.missions.emergency_pause()
     cancelled = 0
     for a in ct.broker.list("pending"):
         ct.broker.cancel(a["id"], via="emergency stop")
         cancelled += 1
     ct.db.log_activity("system.emergency_stop", f"Emergency stop: {cancelled} pending approvals cancelled",
                        agent_id="security")
-    return {"halted": True, "cancelled": cancelled}
+    return {"halted": True, "cancelled": cancelled, "missions_paused": paused}
 
 
 @router.post("/resume")
 def resume(request: Request):
     ct = request.app.state.container
     ct.supervisor.halted = False
+    resumed = ct.missions.resume_paused()
     ct.db.log_activity("system.resume", "Actions resumed", agent_id="security")
-    return {"halted": False}
+    return {"halted": False, "missions_resumed": len(resumed)}
 
 
 @router.get("/profile")

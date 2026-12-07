@@ -1,0 +1,451 @@
+"""Durable mission engine (ADR: custom state machine instead of LangGraph).
+
+A mission is a row plus ordered steps in SQLite. Every state change is written before the next
+step starts, so a crash or restart resumes from the last checkpoint. Steps run on one worker
+thread per mission. Step kinds:
+  analyse/draft  the assigned agent writes a deliverable into the mission workspace
+  approval       pauses the mission behind an approval card; resumes when you decide
+  verify         checks the acceptance criteria (Outcome Contract) and writes the receipt
+Nothing here acts outside the workspace folder: external actions still go to the approval
+queue and are never executed in this version.
+"""
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from backend.agents.registry import AgentRegistry
+from backend.approvals.broker import ApprovalBroker
+from backend.memory.store import Database, new_id, now_iso
+from backend.missions.models import TERMINAL, Criterion, MissionIn
+from backend.missions.planner import infer_kind, make_plan
+
+log = logging.getLogger("aura.missions")
+MAX_ATTEMPTS = 3  # first try + 2 retries
+STEP_PROMPT = """You are carrying out step {idx} of {total} of a mission for the user.
+Mission objective: {objective}
+This step: {title}
+{instructions}
+Write the deliverable for this step in Markdown. Be concrete and useful. Do not claim to have
+browsed the web, sent messages, run code or contacted anyone: you cannot in this version. Mark
+anything that needs checking as "To verify". Do not invent facts, names, prices or sources."""
+
+
+class MissionError(ValueError):
+    pass
+
+
+class MissionEngine:
+    def __init__(self, db: Database, registry: AgentRegistry, router, broker: ApprovalBroker, supervisor,
+                 missions_dir: Path, threaded: bool = True) -> None:
+        self.db, self.registry, self.router, self.broker = db, registry, router, broker
+        self.supervisor = supervisor  # .halted is the emergency stop
+        self.missions_dir = Path(missions_dir)
+        self.threaded = threaded
+        self._threads: dict[str, threading.Thread] = {}
+        self._cancel: set[str] = set()
+        self._lock = threading.Lock()
+        broker.listeners.append(self.on_approval_changed)
+
+    # ---- persistence helpers ------------------------------------------------------------
+    def _event(self, mission_id: str, kind: str, message: str, step_id: str | None = None) -> None:
+        self.db._insert("mission_events", {"id": new_id("mev"), "mission_id": mission_id, "step_id": step_id,
+                                           "kind": kind, "message": message[:500], "created_at": now_iso()})
+
+    def _set(self, mission_id: str, **fields: Any) -> None:
+        fields["updated_at"] = now_iso()
+        self.db._update("missions", mission_id, fields)
+
+    def _set_step(self, step_id: str, **fields: Any) -> None:
+        self.db._update("mission_steps", step_id, fields)
+
+    def steps(self, mission_id: str) -> list[dict[str, Any]]:
+        return self.db._all("SELECT * FROM mission_steps WHERE mission_id = ? ORDER BY idx", (mission_id,))
+
+    def get(self, mission_id: str) -> dict[str, Any] | None:
+        m = self.db._one("SELECT * FROM missions WHERE id = ?", (mission_id,))
+        if m:
+            m["steps"] = self.steps(mission_id)
+        return m
+
+    def list(self, status: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
+        if status == "active":
+            rows = self.db._all("SELECT * FROM missions WHERE status IN ('planning','running','awaiting_approval',"
+                                "'paused') ORDER BY updated_at DESC LIMIT ?", (limit,))
+        elif status:
+            rows = self.db._all("SELECT * FROM missions WHERE status = ? ORDER BY updated_at DESC LIMIT ?",
+                                (status, limit))
+        else:
+            rows = self.db._all("SELECT * FROM missions ORDER BY updated_at DESC LIMIT ?", (limit,))
+        for m in rows:
+            m["steps"] = self.steps(m["id"])
+        return rows
+
+    def events(self, mission_id: str, limit: int = 200) -> list[dict[str, Any]]:
+        return self.db._all("SELECT * FROM mission_events WHERE mission_id = ? ORDER BY created_at, rowid LIMIT ?",
+                            (mission_id, limit))
+
+    # ---- lifecycle ---------------------------------------------------------------------
+    def create(self, req: MissionIn) -> dict[str, Any]:
+        if self.supervisor.halted:
+            raise MissionError("Emergency stop is active. Resume AURA before starting a mission.")
+        kind = infer_kind(req.objective) if req.kind == "general" else req.kind
+        mid = new_id("msn")
+        workspace = self.missions_dir / mid
+        workspace.mkdir(parents=True, exist_ok=True)
+        ts = now_iso()
+        self.db._insert("missions", {"id": mid, "title": req.objective[:120], "objective": req.objective,
+                                     "kind": kind, "status": "planning", "conversation_id": req.conversation_id,
+                                     "workspace_dir": str(workspace), "plan": {}, "progress": 0.0, "error": "",
+                                     "receipt": {}, "created_at": ts, "updated_at": ts, "started_at": ts,
+                                     "finished_at": None})
+        self._event(mid, "created", f"Mission created ({kind})")
+        plan = make_plan(self.router, self.registry, req.objective, kind, req.require_checkpoint_approval)
+        for i, s in enumerate(plan.steps, 1):
+            self.db._insert("mission_steps", {"id": new_id("stp"), "mission_id": mid, "idx": i, "title": s.title,
+                                              "agent_id": s.agent_id, "kind": s.kind,
+                                              "instructions": s.instructions, "status": "pending", "attempts": 0,
+                                              "output": "", "error": ""})
+        self._set(mid, title=plan.title, plan=plan.model_dump(), status="running")
+        self._event(mid, "planned", f"Planned {len(plan.steps)} steps with the {plan.planner} planner")
+        self.db.log_activity("mission.created", f"Mission started: {plan.title}", detail={"mission_id": mid})
+        (workspace / "PLAN.md").write_text(self._plan_md(req.objective, plan.model_dump()), encoding="utf-8")
+        self.start(mid)
+        return self.get(mid)  # type: ignore[return-value]
+
+    def start(self, mission_id: str) -> None:
+        if not self.threaded:
+            self._run(mission_id)
+            return
+        with self._lock:
+            t = self._threads.get(mission_id)
+            if t and t.is_alive():
+                return
+            t = threading.Thread(target=self._run, args=(mission_id,), name=f"mission-{mission_id}", daemon=True)
+            self._threads[mission_id] = t
+            t.start()
+
+    def wait(self, mission_id: str, timeout: float = 30.0) -> None:
+        t = self._threads.get(mission_id)
+        if t:
+            t.join(timeout)
+
+    def cancel(self, mission_id: str) -> dict[str, Any]:
+        m = self._require(mission_id)
+        if m["status"] in TERMINAL:
+            raise MissionError(f"Mission is already {m['status']}")
+        self._cancel.add(mission_id)
+        for s in m["steps"]:
+            if s["status"] == "waiting" and s["approval_id"]:
+                self._set_step(s["id"], status="skipped")
+                try:
+                    self.broker.cancel(s["approval_id"], via="mission cancelled")
+                except Exception:  # noqa: BLE001 - already decided or expired
+                    pass
+        if not (self._threads.get(mission_id) and self._threads[mission_id].is_alive()):
+            self._finish(mission_id, "cancelled", "Cancelled by you")
+        return self.get(mission_id)  # type: ignore[return-value]
+
+    def retry(self, mission_id: str) -> dict[str, Any]:
+        m = self._require(mission_id)
+        if m["status"] not in ("failed", "blocked", "partial", "paused"):
+            raise MissionError(f"Only failed, blocked, partial or paused missions can be retried (this one is "
+                               f"{m['status']})")
+        if self.supervisor.halted:
+            raise MissionError("Emergency stop is active.")
+        for s in m["steps"]:
+            if s["status"] in ("failed", "blocked", "running") or s["kind"] == "verify":
+                self._set_step(s["id"], status="pending", attempts=0, error="")
+        self._cancel.discard(mission_id)
+        self._set(mission_id, status="running", error="", finished_at=None, receipt={})
+        self._event(mission_id, "retry", "Retrying from the last checkpoint")
+        self.start(mission_id)
+        return self.get(mission_id)  # type: ignore[return-value]
+
+    def resume_interrupted(self) -> list[str]:
+        """On startup: missions that were running when AURA stopped continue from their checkpoint."""
+        resumed = []
+        for m in self.db._all("SELECT id FROM missions WHERE status IN ('running','planning')"):
+            for s in self.steps(m["id"]):
+                if s["status"] == "running":
+                    self._set_step(s["id"], status="pending")
+            self._event(m["id"], "resumed", "Resumed after AURA restarted")
+            self._set(m["id"], status="running")
+            self.start(m["id"])
+            resumed.append(m["id"])
+        self.on_approval_changed()
+        return resumed
+
+    def on_approval_changed(self) -> None:
+        """Called after any approval decision: unblock or stop missions waiting on it."""
+        for m in self.db._all("SELECT id FROM missions WHERE status = 'awaiting_approval'"):
+            for s in self.steps(m["id"]):
+                if s["status"] != "waiting" or not s["approval_id"]:
+                    continue
+                a = self.db.get_approval(s["approval_id"])
+                if not a or a["status"] == "pending":
+                    continue
+                if a["status"] == "approved":
+                    self._set_step(s["id"], status="done", finished_at=now_iso(),
+                                   output=f"Approved by you ({a['decided_at']}).")
+                    self._event(m["id"], "approval", "Checkpoint approved", s["id"])
+                    self._set(m["id"], status="running")
+                    self.start(m["id"])
+                else:
+                    self._set_step(s["id"], status="blocked", finished_at=now_iso(),
+                                   error=f"Checkpoint {a['status']}: {a['decision_note']}")
+                    self._event(m["id"], "approval", f"Checkpoint {a['status']}", s["id"])
+                    self._finish(m["id"], "blocked", f"Checkpoint {a['status']}")
+
+    def emergency_pause(self) -> int:
+        """Emergency stop: missions waiting at a checkpoint go back to paused (the approval is
+        cancelled and asked again on resume). Running missions pause before their next step."""
+        n = 0
+        for m in self.db._all("SELECT id FROM missions WHERE status IN ('awaiting_approval','running')"):
+            for s in self.steps(m["id"]):
+                if s["status"] == "waiting":
+                    self._set_step(s["id"], status="pending", approval_id=None)
+            self._set(m["id"], status="paused")
+            self._event(m["id"], "paused", "Paused by the emergency stop")
+            n += 1
+        return n
+
+    def resume_paused(self) -> list[str]:
+        ids = [m["id"] for m in self.db._all("SELECT id FROM missions WHERE status = 'paused'")]
+        for mid in ids:
+            self._set(mid, status="running")
+            self._event(mid, "resumed", "Resumed after the emergency stop was lifted")
+            self.start(mid)
+        return ids
+
+    # ---- execution ---------------------------------------------------------------------
+    def _require(self, mission_id: str) -> dict[str, Any]:
+        m = self.get(mission_id)
+        if not m:
+            raise MissionError("mission not found")
+        return m
+
+    def _run(self, mission_id: str) -> None:
+        try:
+            self._loop(mission_id)
+        except Exception as exc:  # noqa: BLE001 - never kill the backend because of one mission
+            log.exception("mission %s crashed", mission_id)
+            self._finish(mission_id, "failed", f"Internal error: {exc}")
+
+    def _loop(self, mission_id: str) -> None:
+        while True:
+            m = self.get(mission_id)
+            if not m or m["status"] in TERMINAL:
+                return
+            if mission_id in self._cancel:
+                self._cancel.discard(mission_id)
+                self._finish(mission_id, "cancelled", "Cancelled by you")
+                return
+            if self.supervisor.halted:
+                self._set(mission_id, status="paused")
+                self._event(mission_id, "paused", "Paused by the emergency stop")
+                return
+            step = next((s for s in m["steps"] if s["status"] in ("pending", "running")), None)
+            if step is None:
+                if any(s["status"] == "waiting" for s in m["steps"]):
+                    return
+                self._verify(m)
+                return
+            self._update_progress(m)
+            outcome = self._execute(m, step)
+            if outcome == "wait":
+                return
+
+    def _update_progress(self, m: dict[str, Any]) -> None:
+        steps = self.steps(m["id"])
+        done = sum(1 for s in steps if s["status"] in ("done", "skipped"))
+        self._set(m["id"], progress=round(done / max(len(steps), 1), 3))
+
+    def _execute(self, m: dict[str, Any], step: dict[str, Any]) -> str:
+        self._set_step(step["id"], status="running", started_at=step["started_at"] or now_iso())
+        self._event(m["id"], "step.started", f"Step {step['idx']}: {step['title']}", step["id"])
+        if step["kind"] == "approval":
+            return self._gate(m, step)
+        if step["kind"] == "verify":
+            self._set_step(step["id"], status="done", finished_at=now_iso())
+            return "ok"
+        return self._work(m, step)
+
+    def _gate(self, m: dict[str, Any], step: dict[str, Any]) -> str:
+        agent = self.registry.get(step["agent_id"])
+        ev = self.broker.evaluate(agent, "mission.checkpoint")
+        if ev.decision != "queue":
+            self._set_step(step["id"], status="blocked", error=ev.reason, finished_at=now_iso())
+            self._finish(m["id"], "blocked", ev.reason)
+            return "wait"
+        rec = self.broker.propose(agent, "mission.checkpoint", f"Continue mission \"{m['title']}\"? {step['title']}",
+                                  {"mission_id": m["id"], "step": step["idx"]}, conversation_id=m["conversation_id"])
+        self._set_step(step["id"], status="waiting", approval_id=rec["id"])
+        self._set(m["id"], status="awaiting_approval")
+        self._event(m["id"], "approval", "Waiting for your approval at the checkpoint", step["id"])
+        return "wait"
+
+    def _work(self, m: dict[str, Any], step: dict[str, Any]) -> str:
+        agent = self.registry.get(step["agent_id"])
+        prior = [s for s in self.steps(m["id"]) if s["idx"] < step["idx"] and s["kind"] in ("analyse", "draft")
+                 and s["status"] == "done"]
+        context = "\n\n".join(f"## Step {s['idx']}: {s['title']}\n{s['output'][:3000]}" for s in prior)
+        total = len(self.steps(m["id"]))
+        system = agent.build_system_prompt() + "\n\n" + STEP_PROMPT.format(
+            idx=step["idx"], total=total, objective=m["objective"], title=step["title"],
+            instructions=step["instructions"] or "")
+        user = (f"Earlier steps:\n{context}\n\n" if context else "") + f"Now complete: {step['title']}"
+        attempts = step["attempts"] + 1
+        self._set_step(step["id"], attempts=attempts)
+        try:
+            resp = self.router.chat(system, [{"role": "user", "content": user}])
+        except Exception as exc:  # noqa: BLE001
+            return self._step_failed(m, step, attempts, f"Model call failed: {exc}")
+        if resp.provider == "offline":
+            msg = "No language model is connected, so this step cannot produce real work. Install Ollama " \
+                  "(or add a Claude/OpenAI key) and retry the mission."
+            self._set_step(step["id"], status="blocked", error=msg, provider="offline", finished_at=now_iso())
+            self._event(m["id"], "step.blocked", msg, step["id"])
+            self._verify(self.get(m["id"]))  # type: ignore[arg-type]
+            return "wait"
+        text = resp.text.strip()
+        if not text:
+            return self._step_failed(m, step, attempts, "The model returned an empty deliverable")
+        name = f"step-{step['idx']:02d}.md"
+        path = Path(m["workspace_dir"]) / name
+        path.write_text(f"# Step {step['idx']}: {step['title']}\n\n_Agent: {agent.name} · model: "
+                        f"{resp.provider}/{resp.model}_\n\n{text}\n", encoding="utf-8")
+        self._set_step(step["id"], status="done", output=text, artifact=name, error="",
+                       provider=f"{resp.provider}/{resp.model}", finished_at=now_iso())
+        self._event(m["id"], "step.done", f"Step {step['idx']} done by {agent.name} ({name})", step["id"])
+        return "ok"
+
+    def _step_failed(self, m: dict[str, Any], step: dict[str, Any], attempts: int, error: str) -> str:
+        if attempts < MAX_ATTEMPTS:
+            self._set_step(step["id"], status="pending", error=error)
+            self._event(m["id"], "step.retry", f"Step {step['idx']} attempt {attempts} failed: {error}", step["id"])
+            if self.threaded:
+                time.sleep(min(2 ** attempts, 8))
+            return "ok"
+        self._set_step(step["id"], status="failed", error=error, finished_at=now_iso())
+        self._event(m["id"], "step.failed", f"Step {step['idx']} failed after {attempts} attempts: {error}",
+                    step["id"])
+        self._verify(self.get(m["id"]), failed=True)  # type: ignore[arg-type]
+        return "wait"
+
+    # ---- verification and receipt ------------------------------------------------------
+    def _check(self, c: Criterion, m: dict[str, Any], steps: list[dict[str, Any]]) -> tuple[bool, str]:
+        work = [s for s in steps if s["kind"] != "verify"]
+        target = next((s for s in steps if s["idx"] == c.step), None) if c.step else None
+        ws = Path(m["workspace_dir"])
+        if c.check == "steps_completed":
+            done = sum(1 for s in work if s["status"] == "done")
+            return done == len(work), f"{done}/{len(work)} steps done"
+        if c.check == "approval_obtained":
+            gates = [s for s in steps if s["kind"] == "approval"]
+            ok = bool(gates) and all(s["status"] == "done" for s in gates)
+            return ok, "approved" if ok else "not approved"
+        if target is None:
+            return False, f"step {c.step} not found"
+        if c.check == "artifact_exists":
+            ok = bool(target["artifact"]) and (ws / target["artifact"]).is_file()
+            return ok, target["artifact"] or "no file"
+        if c.check == "min_length":
+            n = len(target["output"] or "")
+            return n >= int(c.value or 0), f"{n} characters"
+        if c.check == "artifact_contains":
+            ok = str(c.value or "").lower() in (target["output"] or "").lower()
+            return ok, "found" if ok else "missing"
+        return False, "unknown check"
+
+    def _verify(self, m: dict[str, Any], failed: bool = False) -> None:
+        steps = self.steps(m["id"])
+        criteria = [Criterion(**c) for c in m["plan"].get("acceptance", [])]
+        results = []
+        for c in criteria:
+            ok, detail = self._check(c, m, steps)
+            results.append({"id": c.id, "description": c.description, "passed": ok, "detail": detail})
+        work = [s for s in steps if s["kind"] in ("analyse", "draft")]
+        if failed or any(s["status"] == "failed" for s in steps):
+            status = "failed" if not any(s["status"] == "done" for s in work) else "partial"
+        elif any(s["status"] == "blocked" for s in steps):
+            status = "blocked"
+        elif results and all(r["passed"] for r in results):
+            status = "completed"
+        else:
+            status = "partial"
+        for s in steps:
+            if s["kind"] == "verify" and s["status"] in ("pending", "running"):
+                self._set_step(s["id"], status="done" if status == "completed" else "skipped",
+                               output=f"{sum(r['passed'] for r in results)}/{len(results)} criteria passed",
+                               finished_at=now_iso())
+        self._finish(m["id"], status, "" if status == "completed" else "See the receipt for what is missing",
+                     results)
+
+    def _finish(self, mission_id: str, status: str, error: str, results: list | None = None) -> None:
+        m = self.db._one("SELECT * FROM missions WHERE id = ?", (mission_id,))
+        if not m:
+            return
+        steps = self.steps(mission_id)
+        for s in steps:
+            if status == "cancelled" and s["status"] in ("pending", "running", "waiting"):
+                self._set_step(s["id"], status="skipped")
+        steps = self.steps(mission_id)
+        started = datetime.fromisoformat(m["started_at"] or m["created_at"])
+        finished = now_iso()
+        models: dict[str, int] = {}
+        for s in steps:
+            if s["provider"]:
+                models[s["provider"]] = models.get(s["provider"], 0) + 1
+        receipt = {
+            "status": status,
+            "objective": m["objective"],
+            "planner": m["plan"].get("planner"),
+            "steps": [{"idx": s["idx"], "title": s["title"], "agent_id": s["agent_id"], "status": s["status"],
+                       "attempts": s["attempts"], "artifact": s["artifact"], "error": s["error"]} for s in steps],
+            "agents": sorted({s["agent_id"] for s in steps}),
+            "files": [s["artifact"] for s in steps if s["artifact"]],
+            "criteria": results or [],
+            "failures": [f"Step {s['idx']}: {s['error']}" for s in steps if s["error"]],
+            "approvals": [s["approval_id"] for s in steps if s["approval_id"]],
+            "model_usage": models,
+            "tests": [],  # filled by execution tools in Milestone 4
+            "duration_seconds": int((datetime.fromisoformat(finished) - started).total_seconds()),
+            "external_actions": "none (AURA does not act outside the mission workspace in this version)",
+        }
+        done = sum(1 for s in steps if s["status"] in ("done", "skipped"))
+        self._set(mission_id, status=status, error=error, receipt=receipt, finished_at=finished,
+                  progress=round(done / max(len(steps), 1), 3) if status != "completed" else 1.0)
+        ws = Path(m["workspace_dir"])
+        if ws.is_dir():
+            (ws / "RECEIPT.md").write_text(self._receipt_md(m["title"], receipt), encoding="utf-8")
+        self._event(mission_id, "finished", f"Mission {status}" + (f": {error}" if error else ""))
+        self.db.log_activity(f"mission.{status}", f"Mission {status}: {m['title']}", detail={"mission_id": mission_id})
+
+    @staticmethod
+    def _plan_md(objective: str, plan: dict[str, Any]) -> str:
+        lines = [f"# {plan['title']}", "", f"Objective: {objective}", "", f"Planner: {plan['planner']}", "",
+                 "## Steps"]
+        lines += [f"{i}. {s['title']} ({s['agent_id']}, {s['kind']})" for i, s in enumerate(plan["steps"], 1)]
+        lines += ["", "## Acceptance criteria"] + [f"- {c['description']}" for c in plan["acceptance"]]
+        if plan.get("assumptions"):
+            lines += ["", "## Assumptions"] + [f"- {a}" for a in plan["assumptions"]]
+        if plan.get("missing_information"):
+            lines += ["", "## Missing information"] + [f"- {a}" for a in plan["missing_information"]]
+        return "\n".join(lines) + "\n"
+
+    @staticmethod
+    def _receipt_md(title: str, r: dict[str, Any]) -> str:
+        lines = [f"# Execution receipt: {title}", "", f"Status: **{r['status']}**",
+                 f"Duration: {r['duration_seconds']} s", f"Agents: {', '.join(r['agents'])}",
+                 f"Models: {', '.join(f'{k} x{v}' for k, v in r['model_usage'].items()) or 'none'}",
+                 f"External actions: {r['external_actions']}", "", "## Steps"]
+        lines += [f"- {s['idx']}. {s['title']}: {s['status']}" + (f" ({s['error']})" if s["error"] else "")
+                  for s in r["steps"]]
+        lines += ["", "## Acceptance criteria"]
+        lines += [f"- [{'x' if c['passed'] else ' '}] {c['description']} ({c['detail']})" for c in r["criteria"]]
+        return "\n".join(lines) + "\n"

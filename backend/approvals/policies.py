@@ -44,6 +44,7 @@ POLICIES: dict[str, ActionPolicy] = {p.tool: p for p in [
     ActionPolicy("payments.purchase", "Make a purchase", Permission.APPROVAL, "high"),
     ActionPolicy("terminal.execute", "Execute terminal command", Permission.RESTRICTED, "high"),
     ActionPolicy("accounts.access", "Access private account", Permission.CONNECTION, "high"),
+    ActionPolicy("mission.checkpoint", "Approve mission checkpoint", Permission.APPROVAL, "medium"),
 ]}
 
 

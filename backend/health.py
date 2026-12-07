@@ -30,6 +30,14 @@ def _model(ct) -> ComponentHealth:
     return ComponentHealth(name="model", status="ok", detail=f"active: {active}", data=st)
 
 
+def _memory(ct) -> ComponentHealth:
+    emb = ct.supervisor.embedder
+    st = emb.status() if emb else {"mode": "keyword"}
+    detail = (f"semantic search with {st['model']}" if st["mode"] == "semantic" else
+              "keyword search (optional: ollama pull " + ct.settings.embed_model + " for semantic memory)")
+    return ComponentHealth(name="memory", status="ok", detail=detail, data=st)
+
+
 def _voice(ct) -> ComponentHealth:
     st = ct.voice.status()
     if not st["enabled"]:
@@ -61,7 +69,7 @@ def _data_dir(ct) -> ComponentHealth:
 
 
 def check(ct) -> ComponentsHealthOut:
-    comps = [f(ct) for f in (_database, _data_dir, _disk, _model, _voice)]
+    comps = [f(ct) for f in (_database, _data_dir, _disk, _model, _memory, _voice)]
     overall = "down" if any(c.status == "down" for c in comps if c.name in ("database", "data_dir")) else \
         "degraded" if any(c.status != "ok" for c in comps) else "ok"
     try:

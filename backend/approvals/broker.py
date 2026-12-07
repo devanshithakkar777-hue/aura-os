@@ -33,6 +33,7 @@ class ApprovalBroker:
     def __init__(self, db: Database, ttl_hours: int = 72) -> None:
         self.db = db
         self.ttl = timedelta(hours=ttl_hours)
+        self.listeners: list = []  # called after every decision (desktop, voice, expiry)
 
     def evaluate(self, agent: AgentProfile, tool: str) -> Evaluation:
         policy = get_policy(tool)
@@ -80,7 +81,17 @@ class ApprovalBroker:
                 self.db.log_activity("approval.expired", f"Approval expired: {a['action_type']}",
                                      agent_id=a["agent_id"], detail={"approval_id": a["id"]})
                 count += 1
+        if count:
+            self._notify()
         return count
+
+    def _notify(self) -> None:
+        for fn in self.listeners:
+            try:
+                fn()
+            except Exception:  # noqa: BLE001 - a listener must never break a decision
+                import logging
+                logging.getLogger("aura.approvals").exception("approval listener failed")
 
     def list(self, status: str | None = None) -> list[dict[str, Any]]:
         self.expire_stale()
@@ -100,6 +111,7 @@ class ApprovalBroker:
         self.db.update_approval(approval_id, {"status": status, "decision_note": note, "decided_at": now_iso()})
         self.db.log_activity(f"approval.{status}", f"You {status} {a['action_type']} ({via})",
                              agent_id=a["agent_id"], detail={"approval_id": approval_id, "via": via})
+        self._notify()
         return self.db.get_approval(approval_id)  # type: ignore[return-value]
 
     def approve(self, approval_id: str, via: str = "desktop") -> dict[str, Any]:

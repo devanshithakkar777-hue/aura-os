@@ -16,7 +16,7 @@ from typing import Any, Iterator
 from backend.memory.migrations import current_version, migrate
 
 
-JSON_FIELDS = {"meta", "arguments", "detail"}
+JSON_FIELDS = {"meta", "arguments", "detail", "plan", "receipt"}
 
 
 def now_iso() -> str:
@@ -135,6 +135,28 @@ class Database:
         sql += " ORDER BY created_at DESC LIMIT ?"
         params.append(limit)
         return self._all(sql, tuple(params))
+
+    def recent_messages_all(self, limit: int, exclude_conversation: str | None = None) -> list[dict[str, Any]]:
+        if exclude_conversation:
+            return self._all("SELECT * FROM messages WHERE conversation_id != ? ORDER BY created_at DESC LIMIT ?",
+                             (exclude_conversation, limit))
+        return self._all("SELECT * FROM messages ORDER BY created_at DESC LIMIT ?", (limit,))
+
+    # ---- semantic vectors -------------------------------------------------
+    def get_vectors(self, ref_ids: list[str], model: str) -> dict[str, list[float]]:
+        if not ref_ids:
+            return {}
+        marks = ",".join("?" for _ in ref_ids)
+        with self.connect() as conn:
+            rows = conn.execute(f"SELECT ref_id, vector FROM memory_vectors WHERE model = ? AND ref_id IN ({marks})",
+                                [model, *ref_ids]).fetchall()
+        return {r["ref_id"]: json.loads(r["vector"]) for r in rows}
+
+    def put_vector(self, ref_id: str, ref_type: str, model: str, vector: list[float]) -> None:
+        with self.connect() as conn:
+            conn.execute("INSERT OR REPLACE INTO memory_vectors (ref_id, ref_type, model, vector, created_at) "
+                         "VALUES (?, ?, ?, ?, ?)", (ref_id, ref_type, model,
+                                                    json.dumps([round(x, 6) for x in vector]), now_iso()))
 
     # ---- tasks -----------------------------------------------------------
     def create_task(self, title: str, *, notes: str = "", priority: str = "medium", agent_id: str | None = None,
