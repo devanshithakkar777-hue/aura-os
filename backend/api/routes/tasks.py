@@ -5,6 +5,8 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from backend.contracts import TaskOut
+
 router = APIRouter(prefix="/tasks")
 Status = Literal["todo", "in_progress", "done"]
 Priority = Literal["low", "medium", "high"]
@@ -27,12 +29,12 @@ class TaskPatch(BaseModel):
     due_date: str | None = None
 
 
-@router.get("")
+@router.get("", response_model=list[TaskOut])
 def list_tasks(request: Request, status: Status | None = None):
     return request.app.state.container.db.list_tasks(status)
 
 
-@router.post("")
+@router.post("", response_model=TaskOut)
 def create_task(body: TaskIn, request: Request):
     db = request.app.state.container.db
     t = db.create_task(body.title, notes=body.notes, priority=body.priority, due_date=body.due_date,
@@ -41,7 +43,7 @@ def create_task(body: TaskIn, request: Request):
     return t
 
 
-@router.patch("/{task_id}")
+@router.patch("/{task_id}", response_model=TaskOut)
 def update_task(task_id: str, body: TaskPatch, request: Request):
     db = request.app.state.container.db
     if not db.get_task(task_id):

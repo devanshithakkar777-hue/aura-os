@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { api } from "../lib/api";
 import { isTauri, useAura } from "../lib/store";
+import type { ComponentsHealth } from "../lib/types";
 
 type Profile = Awaited<ReturnType<typeof api.profile>>;
 
@@ -17,11 +18,13 @@ function Row({ label, ok, detail }: { label: string; ok: boolean; detail?: strin
 export function SettingsPanel() {
   const a = useAura();
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [health, setHealth] = useState<ComponentsHealth | null>(null);
   const [autostart, setAutostart] = useState<boolean | null>(null);
   const [key, setKey] = useState({ name: "ANTHROPIC_API_KEY", value: "" });
   useEffect(() => {
     if (!a.settingsOpen) return;
     api.profile().then(setProfile).catch(() => undefined);
+    api.components().then(setHealth).catch(() => undefined);
     if (isTauri) void import("@tauri-apps/plugin-autostart").then((m) => m.isEnabled()).then(setAutostart).catch(() => setAutostart(null));
   }, [a.settingsOpen]);
 
@@ -84,6 +87,12 @@ export function SettingsPanel() {
             <Row label="Wake word · “Hey AURA”" ok={v.wake.ready} detail={v.wake.reason} />
             <div className="mt-1 text-[11px] text-slate-500">Voice: {v.persona.voice}. Personality: {v.persona.personality}.</div>
           </>}
+
+          <div className="panel-title mt-5">System health</div>
+          {health ? <>
+            <div className="text-xs text-slate-400">Overall: {health.status} · v{health.version} · schema v{health.schema_version} · up {Math.round(health.uptime_seconds / 60)} min</div>
+            {health.components.map((c) => <Row key={c.name} label={c.name} ok={c.status === "ok"} detail={c.detail} />)}
+          </> : <div className="text-xs text-slate-500">Unavailable</div>}
 
           <div className="panel-title mt-5">Profile</div>
           {profile && <div className="space-y-1 text-xs text-slate-400">

@@ -10,6 +10,8 @@ from pathlib import Path
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 
+from backend.observability import current_request_id
+
 
 def configure_logging(logs_dir: Path) -> None:
     logs_dir.mkdir(parents=True, exist_ok=True)
@@ -29,5 +31,6 @@ class RequestLogMiddleware(BaseHTTPMiddleware):
         response = await call_next(request)
         ms = round((time.perf_counter() - start) * 1000, 1)
         logging.getLogger("aura.http").info(json.dumps(
-            {"method": request.method, "path": request.url.path, "status": response.status_code, "ms": ms}))
+            {"method": request.method, "path": request.url.path, "status": response.status_code, "ms": ms,
+             "request_id": current_request_id()}))
         return response

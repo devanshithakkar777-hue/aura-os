@@ -45,6 +45,7 @@ class Settings:
     data_dir: Path = field(default_factory=default_data_dir)
     profile_id: str = "default"  # every user's data lives under data/profiles/<profile_id>/
     edition: str = "personal"  # commercial seam: see backend/licensing
+    api_token: str = ""  # set by the desktop shell per launch; empty = open (dev, 127.0.0.1 only)
     host: str = "127.0.0.1"
     port: int = 8765
     # Model routing
@@ -115,6 +116,7 @@ class Settings:
         s.data_dir = data_dir.resolve()
         s.profile_id = re.sub(r"[^a-zA-Z0-9_-]", "", _env("AURA_PROFILE", s.profile_id)) or "default"
         s.edition = _env("AURA_EDITION", s.edition).lower()
+        s.api_token = _env("AURA_API_TOKEN")
         s.host = _env("AURA_HOST", s.host)
         s.port = int(_env("AURA_PORT", str(s.port)))
         s.provider = _env("AURA_PROVIDER", s.provider).lower() or "auto"

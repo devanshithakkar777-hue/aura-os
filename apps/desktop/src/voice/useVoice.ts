@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
-import { api, WS_ROOT } from "../lib/api";
+import { api, apiToken, WS_ROOT } from "../lib/api";
 import type { ConverseResult } from "../lib/types";
 import { encodeWav } from "./wav";
 
@@ -222,7 +222,8 @@ export function useVoice({ levelRef, getConversationId, onStage, onResult, wakeA
   // ---------------------------------------------------------------- wake word
   const connectWake = useCallback(async () => {
     if (!(await openMic())) return;
-    const ws = new WebSocket(`${WS_ROOT}/voice/wake`);
+    const token = await apiToken();
+    const ws = new WebSocket(`${WS_ROOT}/voice/wake${token ? `?token=${encodeURIComponent(token)}` : ""}`);
     ws.binaryType = "arraybuffer";
     ws.onmessage = (e) => {
       const msg = JSON.parse(e.data as string) as { event: string; reason?: string };

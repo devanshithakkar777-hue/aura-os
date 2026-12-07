@@ -169,9 +169,14 @@ function useAuraState() {
   useEffect(() => {
     if (!isTauri) return;
     let unlisten: (() => void) | undefined;
-    void import("@tauri-apps/api/event").then(({ listen }) =>
-      listen("aura://emergency-stop", () => void emergencyStop()).then((u) => { unlisten = u; }));
-    return () => unlisten?.();
+    let unlistenStatus: (() => void) | undefined;
+    void import("@tauri-apps/api/event").then(({ listen }) => {
+      void listen("aura://emergency-stop", () => void emergencyStop()).then((u) => { unlisten = u; });
+      void listen<string>("aura://backend-status", (e) => setNotice(e.payload === "failed"
+        ? "AURA Core keeps crashing and was not restarted. See %LOCALAPPDATA%\\AURA\\logs\\aura.log."
+        : "AURA Core stopped unexpectedly and is restarting…")).then((u) => { unlistenStatus = u; });
+    });
+    return () => { unlisten?.(); unlistenStatus?.(); };
   }, [emergencyStop]);
 
   return {

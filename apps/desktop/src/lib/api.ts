@@ -1,5 +1,5 @@
 import type {
-  Activity, Agent, Approval, Conversation, ConverseResult, Health, Message, ModelStatus, Task, TurnResult, VoiceStatus,
+  Activity, Agent, Approval, ComponentsHealth, Conversation, ConverseResult, Health, Message, ModelStatus, Task, TurnResult, VoiceStatus,
 } from "./types";
 
 export const API_BASE: string = (import.meta.env.VITE_AURA_API as string | undefined) ?? "http://127.0.0.1:8765";
@@ -7,23 +7,52 @@ export const API_BASE: string = (import.meta.env.VITE_AURA_API as string | undef
 export const API_ROOT = `${API_BASE}/api/v1`;
 export const WS_ROOT = API_ROOT.replace(/^http/, "ws");
 
+let tokenPromise: Promise<string> | null = null;
+
+/** Per-launch API token from the desktop shell (empty in browser/dev mode, where the backend is open). */
+export function apiToken(): Promise<string> {
+  if (!tokenPromise) {
+    tokenPromise = "__TAURI_INTERNALS__" in window
+      ? import("@tauri-apps/api/core").then(({ invoke }) => invoke<string>("backend_token")).catch(() => "")
+      : Promise.resolve("");
+  }
+  return tokenPromise;
+}
+
+async function authHeaders(): Promise<Record<string, string>> {
+  const t = await apiToken();
+  return t ? { Authorization: `Bearer ${t}` } : {};
+}
+
+/** Error carrying the backend's structured envelope ({error: {code, message, request_id}}). */
+export class ApiError extends Error {
+  constructor(message: string, public status: number, public code?: string, public requestId?: string) {
+    super(message);
+  }
+}
+
+async function toError(res: Response): Promise<ApiError> {
+  try {
+    const body = await res.json();
+    const e = body.error ?? {};
+    return new ApiError(e.message ?? body.detail ?? res.statusText, res.status, e.code, e.request_id);
+  } catch {
+    return new ApiError(res.statusText || `HTTP ${res.status}`, res.status);
+  }
+}
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(API_ROOT + path, {
     ...init,
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+    headers: { "Content-Type": "application/json", ...(await authHeaders()), ...(init?.headers ?? {}) },
   });
-  if (!res.ok) {
-    let detail = res.statusText;
-    try {
-      detail = (await res.json()).detail ?? detail;
-    } catch { /* not json */ }
-    throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
-  }
+  if (!res.ok) throw await toError(res);
   return res.json() as Promise<T>;
 }
 
 export const api = {
   health: () => req<Health>("/health"),
+  components: () => req<ComponentsHealth>("/health/components"),
   agents: () => req<Agent[]>("/agents"),
   models: () => req<ModelStatus>("/models/status"),
   chat: (message: string, conversation_id?: string | null, agent_id?: string | null) =>
@@ -55,15 +84,16 @@ export const api = {
   converse: async (wav: Blob, conversation_id?: string | null): Promise<ConverseResult> => {
     const q = conversation_id ? `?conversation_id=${encodeURIComponent(conversation_id)}` : "";
     const res = await fetch(`${API_ROOT}/voice/converse${q}`, {
-      method: "POST", body: wav, headers: { "Content-Type": "audio/wav" },
+      method: "POST", body: wav, headers: { "Content-Type": "audio/wav", ...(await authHeaders()) },
     });
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail ?? res.statusText);
+    if (!res.ok) throw await toError(res);
     return res.json();
   },
   /** Returns WAV audio from Piper, or null when the desktop should use a Windows system voice. */
   speak: async (text: string, language: string): Promise<ArrayBuffer | null> => {
     const res = await fetch(`${API_ROOT}/voice/speak`, {
-      method: "POST", body: JSON.stringify({ text, language }), headers: { "Content-Type": "application/json" },
+      method: "POST", body: JSON.stringify({ text, language }),
+      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
     });
     if (res.status === 204 || !res.ok) return null;
     return res.arrayBuffer();

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
+import secrets
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -11,7 +13,9 @@ from backend import __version__
 API_VERSION = "1"
 API_PREFIX = f"/api/v{API_VERSION}"  # versioned contract; breaking changes go to /api/v2
 from backend.api.deps import Container, build_container
+from backend.api.errors import error_response, install_error_handlers
 from backend.api.middleware.logging import RequestLogMiddleware, configure_logging
+from backend.observability import new_request_id, reset_request_id, set_request_id
 from backend.api.routes import approvals, core, system, tasks, voice
 
 
@@ -28,16 +32,33 @@ def create_app(container: Container | None = None) -> FastAPI:
     app = FastAPI(title="AURA Core", version=__version__, lifespan=lifespan)
     app.state.container = container
     app.add_middleware(RequestLogMiddleware)
-    app.add_middleware(CORSMiddleware, allow_origins=list(container.settings.allowed_origins),
-                       allow_methods=["*"], allow_headers=["*"], expose_headers=["X-AURA-Fallback", "X-AURA-API-Version"])
     for r in (core.router, tasks.router, approvals.router, voice.router, system.router):
         app.include_router(r, prefix=API_PREFIX)
 
+    install_error_handlers(app)
+
     @app.middleware("http")
-    async def api_version_header(request, call_next):
-        response = await call_next(request)
+    async def request_context(request, call_next):
+        # Local API token (set by the desktop shell). Dev runs without a token stay open on 127.0.0.1.
+        token = container.settings.api_token
+        if token and request.method != "OPTIONS" and request.url.path.startswith(API_PREFIX) \
+                and not request.url.path.endswith("/health"):
+            supplied = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+            if not secrets.compare_digest(supplied, token):
+                return error_response(401, "unauthorized", "Missing or invalid AURA API token")
+        rid = request.headers.get("x-request-id") or new_request_id()
+        tok = set_request_id(rid)
+        try:
+            response = await call_next(request)
+        finally:
+            reset_request_id(tok)
         response.headers["X-AURA-API-Version"] = API_VERSION
+        response.headers["X-Request-ID"] = rid
         return response
+
+    # Added last = outermost, so CORS headers are present even on 401/500 responses.
+    app.add_middleware(CORSMiddleware, allow_origins=list(container.settings.allowed_origins),
+                       allow_methods=["*"], allow_headers=["*"], expose_headers=["X-AURA-Fallback", "X-AURA-API-Version", "X-Request-ID"])
     return app
 
 

@@ -7,6 +7,9 @@ from pydantic import BaseModel
 from backend import __version__
 from backend.orchestrator.state import TurnInput, TurnResult
 from backend.tools import catalogue
+from backend import health as health_monitor
+from backend.contracts import (ActivityOut, AgentOut, ComponentsHealthOut, ConversationOut, HealthOut,
+                               MessageOut)
 
 router = APIRouter()
 
@@ -15,14 +18,19 @@ def c(request: Request):
     return request.app.state.container
 
 
-@router.get("/health")
+@router.get("/health", response_model=HealthOut)
 def health(request: Request):
     ct = c(request)
     return {"status": "ok", "version": __version__, "agents": len(ct.registry),
             "model": ct.router.status()["active"], "stats": ct.db.stats()}
 
 
-@router.get("/agents")
+@router.get("/health/components", response_model=ComponentsHealthOut)
+def health_components(request: Request):
+    return health_monitor.check(c(request))
+
+
+@router.get("/agents", response_model=list[AgentOut])
 def agents(request: Request):
     ct = c(request)
     counts: dict[str, int] = {}
@@ -58,12 +66,12 @@ def chat(turn: TurnInput, request: Request):
     return ct.supervisor.handle(turn)
 
 
-@router.get("/conversations")
+@router.get("/conversations", response_model=list[ConversationOut])
 def conversations(request: Request):
     return c(request).db.list_conversations()
 
 
-@router.get("/conversations/{conv_id}/messages")
+@router.get("/conversations/{conv_id}/messages", response_model=list[MessageOut])
 def messages(conv_id: str, request: Request):
     ct = c(request)
     if not ct.db.get_conversation(conv_id):
@@ -75,7 +83,7 @@ class Rename(BaseModel):
     title: str
 
 
-@router.patch("/conversations/{conv_id}")
+@router.patch("/conversations/{conv_id}", response_model=ConversationOut)
 def rename(conv_id: str, body: Rename, request: Request):
     ct = c(request)
     if not ct.db.get_conversation(conv_id):
@@ -92,7 +100,7 @@ def delete_conversation(conv_id: str, request: Request):
     return {"ok": True}
 
 
-@router.get("/activity")
+@router.get("/activity", response_model=list[ActivityOut])
 def activity(request: Request, limit: int = 200, agent_id: str | None = None):
     return c(request).db.list_activity(min(limit, 1000), agent_id)
 

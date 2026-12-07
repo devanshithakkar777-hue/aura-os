@@ -1,106 +1,25 @@
 export type CoreState = "idle" | "listening" | "thinking" | "executing" | "speaking" | "error";
 export type Dashboard = "command" | "research" | "coding" | "personal";
 
-export interface Agent {
-  id: string;
-  name: string;
-  category: string;
-  description: string;
-  keywords: string[];
-  capabilities: string[];
-  allowed_tools: string[];
-  memory_namespace: string;
-  activity_count: number;
-}
+import type { components } from "./contracts.gen";
 
-export interface Message {
-  id: string;
-  conversation_id: string;
-  role: "user" | "assistant";
-  content: string;
-  agent_id: string | null;
-  provider: string | null;
-  model: string | null;
-  meta: Record<string, unknown>;
-  created_at: string;
-}
-
-export interface Conversation {
-  id: string;
-  title: string;
-  created_at: string;
-  updated_at: string;
-  message_count: number;
-}
-
-export interface Task {
-  id: string;
-  title: string;
-  notes: string;
-  status: "todo" | "in_progress" | "done";
-  priority: "low" | "medium" | "high";
-  agent_id: string | null;
-  conversation_id: string | null;
-  due_date: string | null;
-  created_at: string;
-}
-
-export interface Approval {
-  id: string;
-  agent_id: string;
-  action_type: string;
-  tool: string;
-  summary: string;
-  arguments: Record<string, unknown>;
-  risk: "low" | "medium" | "high";
-  status: "pending" | "approved" | "rejected" | "cancelled" | "expired";
-  conversation_id: string | null;
-  decision_note: string;
-  created_at: string;
-  expires_at: string;
-}
-
-export interface Activity {
-  id: string;
-  kind: string;
-  agent_id: string | null;
-  summary: string;
-  detail: Record<string, unknown>;
-  created_at: string;
-}
-
-export interface Route {
-  primary: string;
-  supporting: string[];
-  scores: Record<string, number>;
-  reason: string;
-}
-
-export interface TurnResult {
-  conversation_id: string;
-  user_message: Message;
-  assistant_message: Message;
-  route: Route;
-  tasks_created: Task[];
-  approvals_requested: Approval[];
-  approval_decision: Approval | null;
-  blocked: string[];
-  speak_text: string;
-  language: string;
-}
+type S = components["schemas"];
+// Generated from the backend's Pydantic contracts (python scripts/export_contracts.py).
+export type Agent = S["AgentOut"];
+export type Message = S["MessageOut"];
+export type Conversation = S["ConversationOut"];
+export type Task = S["TaskOut"];
+export type Approval = S["ApprovalOut"];
+export type Activity = S["ActivityOut"];
+export type Route = S["RouteDecision"];
+export type TurnResult = S["TurnResult"];
+export type Health = S["HealthOut"];
+export type ComponentsHealth = S["ComponentsHealthOut"];
 
 export interface ConverseResult {
   transcript: { text: string; language: string; probability: number; duration: number };
   result: TurnResult | null;
   tts_available?: boolean;
-}
-
-export interface Health {
-  status: string;
-  version: string;
-  agents: number;
-  model: string;
-  stats: { conversations: number; messages: number; open_tasks: number; pending_approvals: number };
 }
 
 export interface ModelStatus {

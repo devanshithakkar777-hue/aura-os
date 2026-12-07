@@ -13,71 +13,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS conversations (
-    id TEXT PRIMARY KEY,
-    title TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS messages (
-    id TEXT PRIMARY KEY,
-    conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
-    role TEXT NOT NULL,
-    content TEXT NOT NULL,
-    agent_id TEXT,
-    provider TEXT,
-    model TEXT,
-    meta TEXT NOT NULL DEFAULT '{}',
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id, created_at);
-CREATE TABLE IF NOT EXISTS tasks (
-    id TEXT PRIMARY KEY,
-    title TEXT NOT NULL,
-    notes TEXT NOT NULL DEFAULT '',
-    status TEXT NOT NULL DEFAULT 'todo',
-    priority TEXT NOT NULL DEFAULT 'medium',
-    agent_id TEXT,
-    conversation_id TEXT,
-    due_date TEXT,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS approvals (
-    id TEXT PRIMARY KEY,
-    agent_id TEXT NOT NULL,
-    action_type TEXT NOT NULL,
-    tool TEXT NOT NULL,
-    summary TEXT NOT NULL,
-    arguments TEXT NOT NULL DEFAULT '{}',
-    risk TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'pending',
-    conversation_id TEXT,
-    decision_note TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL,
-    expires_at TEXT NOT NULL,
-    decided_at TEXT
-);
-CREATE INDEX IF NOT EXISTS idx_approvals_status ON approvals(status, created_at);
-CREATE TABLE IF NOT EXISTS activity (
-    id TEXT PRIMARY KEY,
-    kind TEXT NOT NULL,
-    agent_id TEXT,
-    summary TEXT NOT NULL,
-    detail TEXT NOT NULL DEFAULT '{}',
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_activity_time ON activity(created_at);
-CREATE TABLE IF NOT EXISTS memories (
-    id TEXT PRIMARY KEY,
-    namespace TEXT NOT NULL,
-    kind TEXT NOT NULL DEFAULT 'semantic',
-    content TEXT NOT NULL,
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_memories_ns ON memories(namespace);
-"""
+from backend.memory.migrations import current_version, migrate
+
 
 JSON_FIELDS = {"meta", "arguments", "detail"}
 
@@ -107,8 +44,7 @@ class Database:
         self.path = str(path)
         if self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
-        with self.connect() as conn:
-            conn.executescript(SCHEMA)
+        self.applied_migrations = migrate(self.path)
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:
@@ -248,8 +184,15 @@ class Database:
     # ---- activity --------------------------------------------------------
     def log_activity(self, kind: str, summary: str, *, agent_id: str | None = None,
                      detail: dict[str, Any] | None = None) -> dict[str, Any]:
+        from backend.observability import current_request_id
+
         return self._insert("activity", {"id": new_id("act"), "kind": kind, "agent_id": agent_id,
-                                         "summary": summary[:300], "detail": detail or {}, "created_at": now_iso()})
+                                         "summary": summary[:300], "detail": detail or {}, "created_at": now_iso(),
+                                         "request_id": current_request_id()})
+
+    def schema_version(self) -> int:
+        with self.connect() as conn:
+            return current_version(conn)
 
     def list_activity(self, limit: int = 200, agent_id: str | None = None) -> list[dict[str, Any]]:
         if agent_id:

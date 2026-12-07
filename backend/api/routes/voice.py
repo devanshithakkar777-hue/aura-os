@@ -7,6 +7,7 @@ WS   /api/voice/wake                             -> stream PCM, receive {"event"
 from __future__ import annotations
 
 import asyncio
+import secrets
 import json
 
 from fastapi import APIRouter, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
@@ -81,9 +82,12 @@ async def speak(body: SpeakIn, request: Request):
 
 
 @router.websocket("/wake")
-async def wake(ws: WebSocket):
-    await ws.accept()
+async def wake(ws: WebSocket, token: str = ""):
     ct = ws.app.state.container
+    if ct.settings.api_token and not secrets.compare_digest(token, ct.settings.api_token):
+        await ws.close(code=4401)
+        return
+    await ws.accept()
     try:
         if not ct.settings.voice_enabled:
             raise WakeWordUnavailable("voice is disabled")
