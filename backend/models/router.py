@@ -74,7 +74,8 @@ class ModelRouter:
         return {
             "mode": self.settings.provider,
             "active": self.candidates()[0].name,
-            "ollama": {"host": self.settings.ollama_host, "model": self.settings.ollama_model, **self.ollama.status()},
+            "ollama": {"host": self.settings.ollama_host, **(st := self.ollama.status()),
+                       "model": st.get("active_model") or self.settings.ollama_model},
             "anthropic": {"configured": self.anthropic.available(), "model": self.settings.anthropic_model},
             "openai": {"configured": self.openai.available(), "model": self.settings.openai_model},
         }

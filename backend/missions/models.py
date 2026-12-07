@@ -12,7 +12,8 @@ MissionStatus = Literal["planning", "running", "awaiting_approval", "paused", "c
                         "failed", "cancelled"]
 StepKind = Literal["analyse", "draft", "tool", "approval", "verify"]
 StepStatus = Literal["pending", "running", "waiting", "done", "failed", "blocked", "skipped"]
-CheckType = Literal["steps_completed", "artifact_exists", "artifact_contains", "approval_obtained", "min_length"]
+CheckType = Literal["steps_completed", "artifact_exists", "artifact_contains", "approval_obtained", "min_length",
+                    "max_length"]
 
 TERMINAL = {"completed", "partial", "blocked", "failed", "cancelled"}
 
@@ -40,6 +41,7 @@ class MissionPlan(BaseModel):
     acceptance: list[Criterion] = Field(default_factory=list)
     assumptions: list[str] = Field(default_factory=list)
     missing_information: list[str] = Field(default_factory=list)
+    constraints: dict[str, Any] = Field(default_factory=dict)  # e.g. {"max_chars": 1500, "note": "short"}
     planner: str = "template"
 
     @field_validator("steps")

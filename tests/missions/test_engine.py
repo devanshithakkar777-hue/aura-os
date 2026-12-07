@@ -238,3 +238,33 @@ def test_rejected_tool_step_blocks(settings):
     m = ct.missions.create(MissionIn(objective="Inspect my repo", require_checkpoint_approval=False))
     ct.broker.reject(ct.broker.list("pending")[0]["id"])
     assert ct.missions.get(m["id"])["status"] == "blocked"
+
+
+def test_meta_steps_dropped_and_final_deliverable_graded(settings):
+    plan = ('{"title": "Bio", "steps": [{"title": "Draft the bio", "agent_id": "career", "kind": "draft"},'
+            ' {"title": "Save and Review", "agent_id": "personal", "kind": "draft"}]}')
+    ct = make(settings, WorkRouter(plan_json=plan))
+    m = ct.missions.create(MissionIn(objective="Write a bio for my portfolio", require_checkpoint_approval=False))
+    assert [s["title"] for s in m["steps"]] == ["Draft the bio", "Verify the outcome against its acceptance criteria"]
+    assert m["receipt"]["deliverable"] == "DELIVERABLE.md"
+    assert (Path(m["workspace_dir"]) / "DELIVERABLE.md").read_text().count("Deliverable.") == 1
+
+
+def test_short_constraint_enforced(settings):
+    from backend.missions.planner import objective_constraints
+    assert objective_constraints("Write a short intro")["max_chars"] == 1500
+    assert objective_constraints("Write it in 100 words")["max_chars"] == 800
+    assert objective_constraints("Plan my semester") == {}
+
+    class Long(WorkRouter):
+        def chat(self, system, messages):
+            r = super().chat(system, messages)
+            if "FINAL deliverable" in system:
+                assert "Length: short" in system
+                r.text = "y" * 3000  # model ignored the length
+            return r
+    ct = make(settings, Long())
+    m = ct.missions.create(MissionIn(objective="Write a short intro about me", require_checkpoint_approval=False))
+    assert m["status"] == "partial"
+    c5 = next(c for c in m["receipt"]["criteria"] if c["id"] == "c5")
+    assert not c5["passed"] and "3000" in c5["detail"]

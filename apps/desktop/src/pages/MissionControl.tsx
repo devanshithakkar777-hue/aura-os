@@ -42,7 +42,7 @@ export function MissionControl() {
   const m = detail;
   const gate = m?.steps.find((s) => s.status === "waiting" && s.approval_id);
   const receipt = m?.receipt as undefined | { criteria?: { id: string; description: string; passed: boolean; detail: string }[];
-    duration_seconds?: number; model_usage?: Record<string, number>; external_actions?: string; failures?: string[] };
+    duration_seconds?: number; model_usage?: Record<string, number>; external_actions?: string; failures?: string[]; deliverable?: string | null };
 
   return (
     <Workspace title="Missions" subtitle="Plan → steps with agents → checkpoints → verification → receipt. Deliverables stay in each mission's folder."
@@ -126,6 +126,7 @@ export function MissionControl() {
                     <div>Receipt: <b className="text-slate-200">{m.status}</b> in {receipt.duration_seconds}s</div>
                     <div>Models: {Object.entries(receipt.model_usage ?? {}).map(([k, v]) => `${k} ×${v}`).join(", ") || "none"}</div>
                     <div>External actions: {receipt.external_actions}</div>
+                    {receipt.deliverable && <button className="mr-3 text-aura-soft hover:underline" onClick={() => api.missionFile(m.id, receipt.deliverable!).then((text) => setFile({ name: receipt.deliverable!, text }))}>Open final deliverable</button>}
                     <button className="text-aura-soft hover:underline" onClick={() => api.missionFile(m.id, "RECEIPT.md").then((text) => setFile({ name: "RECEIPT.md", text }))}>Open RECEIPT.md</button>
                   </div>
                 )}

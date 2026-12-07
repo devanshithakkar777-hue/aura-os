@@ -68,8 +68,20 @@ def _data_dir(ct) -> ComponentHealth:
         return ComponentHealth(name="data_dir", status="down", detail=f"not writable: {exc}")
 
 
+def _tls_env(ct) -> ComponentHealth:
+    import os
+    from pathlib import Path
+    bad = [f"{n}={os.environ[n]}" for n in ("CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "SSL_CERT_FILE")
+           if os.environ.get(n) and not Path(os.environ[n]).exists()]
+    if bad:
+        return ComponentHealth(name="certificates", status="degraded",
+                               detail="Certificate variable points to a missing file: " + "; ".join(bad) +
+                                      ". Cloud models and web pages may fail. Remove it in Environment Variables.")
+    return ComponentHealth(name="certificates", status="ok", detail="system certificates")
+
+
 def check(ct) -> ComponentsHealthOut:
-    comps = [f(ct) for f in (_database, _data_dir, _disk, _model, _memory, _voice)]
+    comps = [f(ct) for f in (_database, _data_dir, _disk, _model, _memory, _voice, _tls_env)]
     overall = "down" if any(c.status == "down" for c in comps if c.name in ("database", "data_dir")) else \
         "degraded" if any(c.status != "ok" for c in comps) else "ok"
     try:

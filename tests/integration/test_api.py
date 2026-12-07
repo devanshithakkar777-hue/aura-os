@@ -1,3 +1,5 @@
+from pathlib import Path
+import pytest
 import io
 import struct
 import wave
@@ -57,6 +59,7 @@ def test_voice_status_and_tts_fallback(client):
 
 
 def test_wake_socket_reports_unavailable_without_model(client):
+    pytest.importorskip("openwakeword")  # optional voice extra
     with client.websocket_connect("/api/v1/voice/wake") as ws:
         msg = ws.receive_json()
         assert msg["event"] == "unavailable" and "hey_aura.onnx" in msg["reason"]
@@ -81,6 +84,7 @@ def test_voice_disabled(client, container):
 
 
 def test_wav_decode_resamples():
+    pytest.importorskip("numpy")  # optional voice extra
     from backend.voice.audio import wav_to_float32
     samples, dur = wav_to_float32(_wav(0.5, rate=48000))
     assert abs(dur - 0.5) < 0.01 and samples.dtype.name == "float32"
@@ -106,7 +110,7 @@ def test_emergency_stop_blocks_actions(client, container):
 
 def test_profile_scoping_entitlements_and_secrets(client, settings):
     p = client.get("/api/v1/system/profile").json()
-    assert p["profile_id"] == "default" and p["profile_dir"].endswith("profiles/default")
+    assert p["profile_id"] == "default" and Path(p["profile_dir"]).parts[-2:] == ("profiles", "default")
     assert settings.db_path.is_relative_to(settings.profile_dir)
     assert p["entitlements"]["edition"] == "personal"
     r = client.post("/api/v1/system/secrets", json={"name": "OPENAI_API_KEY", "value": "sk-test"}).json()
@@ -127,3 +131,11 @@ def test_starter_edition_limits_specialist_agents(container):
     container.supervisor.entitlements = Entitlements("starter")
     res = container.supervisor.handle(TurnInput(message="Debug my Python API error"))
     assert res.route.primary == "personal"
+
+
+def test_ollama_falls_back_to_installed_model():
+    from backend.models.ollama import pick_model
+    assert pick_model("qwen3:4b", ["qwen3:4b", "llama3:8b"]) == "qwen3:4b"
+    assert pick_model("qwen3:4b", ["nomic-embed-text:latest", "qwen2.5-coder:7b"]) == "qwen2.5-coder:7b"
+    assert pick_model("qwen3:4b", ["nomic-embed-text:latest"]) is None
+    assert pick_model("qwen3", ["qwen3:8b"]) == "qwen3:8b"

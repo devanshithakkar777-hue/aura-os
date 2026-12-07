@@ -60,7 +60,31 @@ Rules: 2 to 6 steps. agent_id must be one of: AGENTS.
 Tool steps are optional and only for: browser.fetch {"url"} (read a public page the user named),
 files.read {"path"}, files.list {"path"}, terminal.execute {"command"} (tests/builds inside the mission folder).
 Tool steps that need approval pause until the user approves. AURA cannot send messages, pay or submit forms.
-Never invent URLs: use browser.fetch only for addresses given in the objective. Do not invent facts."""
+Never invent URLs: use browser.fetch only for addresses given in the objective. Do not invent facts.
+Do not add steps for saving, storing, exporting, presenting or "reviewing" the result: AURA saves every
+deliverable itself and verifies it. The LAST analyse/draft step must produce the complete final deliverable
+and respect any length or format the user asked for."""
+
+META_STEP = re.compile(r"^\s*(?:save|store|export|upload|present|deliver|share|publish|file)\b|"
+                       r"\b(?:save|store) (?:and|&) (?:review|share|present)\b|^\s*(?:final )?review(?: and save)?\s*$",
+                       re.I)
+
+
+def objective_constraints(objective: str) -> dict:
+    """Length/format constraints you stated, so the final step follows them and verification checks them."""
+    t = objective.lower()
+    m = re.search(r"\b(?:under|within|at most|max(?:imum)?|no more than|in)\s+(\d{2,4})\s+words\b", t) or \
+        re.search(r"\b(\d{2,4})[- ]words?\b", t)
+    if m:
+        n = int(m.group(1))
+        return {"max_chars": n * 8, "min_chars": min(200, n * 3), "note": f"about {n} words or fewer"}
+    if re.search(r"\btweet\b", t):
+        return {"max_chars": 280, "min_chars": 40, "note": "tweet length (280 characters)"}
+    if re.search(r"\b(?:one|a single|a) paragraph\b", t):
+        return {"max_chars": 1200, "min_chars": 80, "note": "one paragraph"}
+    if re.search(r"\b(?:short|brief|concise|quick|summary of)\b", t):
+        return {"max_chars": 1500, "min_chars": 80, "note": "short"}
+    return {}
 
 
 def infer_kind(objective: str) -> str:
@@ -75,15 +99,25 @@ def _title(objective: str) -> str:
     return (first[:77] + "...") if len(first) > 80 else (first if len(first) >= 3 else "Mission")
 
 
-def default_acceptance(plan: MissionPlan) -> list[Criterion]:
-    crit = [Criterion(id="c1", description="Every planned step finished", check="steps_completed")]
+def final_step(plan: MissionPlan) -> int | None:
     work = [i for i, s in enumerate(plan.steps, 1) if s.kind in ("analyse", "draft")]
-    if work:
-        last = work[-1]
-        crit.append(Criterion(id="c2", description=f"Step {last} produced a deliverable file", check="artifact_exists",
-                              step=last))
-        crit.append(Criterion(id="c3", description=f"Step {last} deliverable is substantive (200+ characters)",
-                              check="min_length", step=last, value=200))
+    return work[-1] if work else None
+
+
+def default_acceptance(plan: MissionPlan) -> list[Criterion]:
+    """Criteria are checked against the FINAL deliverable (the last analyse/draft step)."""
+    crit = [Criterion(id="c1", description="Every planned step finished", check="steps_completed")]
+    last = final_step(plan)
+    if last:
+        c = plan.constraints
+        lo = int(c.get("min_chars", 200))
+        crit.append(Criterion(id="c2", description="The final deliverable was written to a file",
+                              check="artifact_exists", step=last))
+        crit.append(Criterion(id="c3", description=f"The final deliverable is substantive ({lo}+ characters)",
+                              check="min_length", step=last, value=lo))
+        if c.get("max_chars"):
+            crit.append(Criterion(id="c5", description=f"The final deliverable respects your length ({c['note']})",
+                                  check="max_length", step=last, value=int(c["max_chars"])))
     if any(s.kind == "approval" for s in plan.steps):
         crit.append(Criterion(id="c4", description="You approved the checkpoint", check="approval_obtained"))
     return crit
@@ -102,7 +136,8 @@ def template_plan(registry: AgentRegistry, objective: str, kind: str, checkpoint
     specialist = plan_route(registry, objective, None).primary
     steps = [PlannedStep(title=t, kind=k, agent_id=a or specialist, instructions="")  # type: ignore[arg-type]
              for t, k, a in TEMPLATES.get(kind, TEMPLATES["general"])]
-    plan = MissionPlan(title=_title(objective), steps=_with_checkpoint(steps, checkpoint), planner="template")
+    plan = MissionPlan(title=_title(objective), steps=_with_checkpoint(steps, checkpoint), planner="template",
+                       constraints=objective_constraints(objective))
     plan.acceptance = default_acceptance(plan)
     return plan
 
@@ -143,11 +178,16 @@ def model_plan(router, registry: AgentRegistry, objective: str, kind: str, check
         return None
     try:
         data = _extract_json(resp.text)
-        steps = [_planned(registry, s, objective) for s in data.get("steps", [])][:6]
+        raw = [s for s in data.get("steps", []) if isinstance(s, dict)]
+        dropped = [s.get("title") for s in raw if META_STEP.search(str(s.get("title", ""))) and s.get("kind") != "tool"]
+        steps = [_planned(registry, s, objective) for s in raw if s.get("title") not in dropped][:6]
+        if dropped:
+            log.info("dropped meta steps AURA does itself: %s", dropped)
         plan = MissionPlan(title=str(data.get("title") or _title(objective))[:120],
                            steps=_with_checkpoint(steps, checkpoint),
                            assumptions=[str(a) for a in data.get("assumptions", [])][:6],
                            missing_information=[str(a) for a in data.get("missing_information", [])][:6],
+                           constraints=objective_constraints(objective),
                            planner=f"{resp.provider}:{resp.model}")
     except (ValueError, ValidationError, TypeError, AttributeError) as exc:
         log.info("model plan rejected, using template: %s", exc)
