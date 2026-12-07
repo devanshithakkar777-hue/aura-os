@@ -17,5 +17,5 @@ def remember(db: Database, content: str, namespace: str = PROFILE_NAMESPACE, kin
 def recall(db: Database, namespaces: list[str], limit: int = 8) -> list[str]:
     facts: list[str] = []
     for ns in namespaces:
-        facts.extend(m["content"] for m in db.list_memories(ns))
+        facts.extend(m["content"] for m in db.list_memories(ns))  # expired memories are excluded
     return facts[:limit]

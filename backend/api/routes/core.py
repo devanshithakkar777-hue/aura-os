@@ -2,14 +2,14 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from backend import __version__
 from backend.orchestrator.state import TurnInput, TurnResult
 from backend.tools import catalogue
 from backend import health as health_monitor
 from backend.contracts import (ActivityOut, AgentOut, ComponentsHealthOut, ConversationOut, HealthOut,
-                               MessageOut)
+                               MemoryOut, MessageOut)
 
 router = APIRouter()
 
@@ -101,23 +101,61 @@ def delete_conversation(conv_id: str, request: Request):
 
 
 @router.get("/activity", response_model=list[ActivityOut])
-def activity(request: Request, limit: int = 200, agent_id: str | None = None):
-    return c(request).db.list_activity(min(limit, 1000), agent_id)
+def activity(request: Request, limit: int = 200, agent_id: str | None = None, kind: str | None = None):
+    rows = c(request).db.list_activity(min(limit, 1000) if not kind else 1000, agent_id)
+    if kind:  # prefix filter, e.g. kind=approval. or kind=system.
+        rows = [r for r in rows if r["kind"].startswith(kind)][:limit]
+    return rows
 
 
 class MemoryIn(BaseModel):
-    content: str
+    content: str = Field(min_length=1, max_length=4000)
     namespace: str = "user:profile"
+    expires_at: str | None = None
 
 
-@router.get("/memories")
-def memories(request: Request, namespace: str | None = None):
-    return c(request).db.list_memories(namespace)
+class MemoryPatch(BaseModel):
+    content: str | None = Field(None, min_length=1, max_length=4000)
+    namespace: str | None = None
+    expires_at: str | None = None  # "" clears expiry
 
 
-@router.post("/memories")
+@router.get("/memories", response_model=list[MemoryOut])
+def memories(request: Request, namespace: str | None = None, q: str | None = None, include_expired: bool = False):
+    return c(request).db.list_memories(namespace, q, include_expired)
+
+
+@router.post("/memories", response_model=MemoryOut)
 def add_memory(body: MemoryIn, request: Request):
     ct = c(request)
-    m = ct.db.add_memory(body.namespace, body.content.strip())
+    m = ct.db.add_memory(body.namespace, body.content.strip(), expires_at=body.expires_at)
     ct.db.log_activity("memory.saved", f"Saved to memory: {body.content[:80]}", agent_id="knowledge")
     return m
+
+
+@router.patch("/memories/{memory_id}", response_model=MemoryOut)
+def edit_memory(memory_id: str, body: MemoryPatch, request: Request):
+    ct = c(request)
+    if not ct.db.get_memory(memory_id):
+        raise HTTPException(404, "memory not found")
+    m = ct.db.update_memory(memory_id, body.content, body.expires_at, body.namespace)
+    ct.db.log_activity("memory.corrected", f"You corrected a memory: {(body.content or '')[:80]}", agent_id="knowledge")
+    return m
+
+
+@router.delete("/memories/{memory_id}")
+def delete_memory(memory_id: str, request: Request):
+    ct = c(request)
+    if not ct.db.get_memory(memory_id):
+        raise HTTPException(404, "memory not found")
+    ct.db.delete_memory(memory_id)
+    ct.db.log_activity("memory.deleted", "You deleted a memory", agent_id="knowledge")
+    return {"ok": True}
+
+
+@router.get("/search")
+def search(request: Request, q: str):
+    """Search past conversations (Memory Explorer)."""
+    from backend.memory.embeddings import tokenize
+    terms = tokenize(q)[:8] or [q.strip().lower()]
+    return c(request).db.search_messages(terms, limit=50)

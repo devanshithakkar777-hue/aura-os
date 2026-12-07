@@ -16,6 +16,7 @@
     "@react-three/postprocessing": "^3.2.2",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-autostart": "^2.7.0",
+    "@tauri-apps/plugin-notification": "^2.8.1",
     "framer-motion": "^15.0.1",
     "gsap": "^3.15.1",
     "postprocessing": "^6.39.6",

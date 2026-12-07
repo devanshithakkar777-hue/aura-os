@@ -201,14 +201,45 @@ class Database:
         return self._all("SELECT * FROM activity ORDER BY created_at DESC, rowid DESC LIMIT ?", (limit,))
 
     # ---- memories --------------------------------------------------------
-    def add_memory(self, namespace: str, content: str, kind: str = "semantic") -> dict[str, Any]:
+    def add_memory(self, namespace: str, content: str, kind: str = "semantic", source: str = "user",
+                   expires_at: str | None = None) -> dict[str, Any]:
+        ts = now_iso()
         return self._insert("memories", {"id": new_id("mem"), "namespace": namespace, "kind": kind,
-                                         "content": content, "created_at": now_iso()})
+                                         "content": content, "created_at": ts, "updated_at": ts,
+                                         "source": source, "expires_at": expires_at})
 
-    def list_memories(self, namespace: str | None = None) -> list[dict[str, Any]]:
+    def get_memory(self, memory_id: str) -> dict[str, Any] | None:
+        return self._one("SELECT * FROM memories WHERE id = ?", (memory_id,))
+
+    def list_memories(self, namespace: str | None = None, query: str | None = None,
+                      include_expired: bool = False) -> list[dict[str, Any]]:
+        sql, params = "SELECT * FROM memories WHERE 1=1", []
         if namespace:
-            return self._all("SELECT * FROM memories WHERE namespace = ? ORDER BY created_at DESC", (namespace,))
-        return self._all("SELECT * FROM memories ORDER BY created_at DESC")
+            sql += " AND namespace = ?"
+            params.append(namespace)
+        if query:
+            sql += " AND LOWER(content) LIKE ?"
+            params.append(f"%{query.lower()}%")
+        if not include_expired:
+            sql += " AND (expires_at IS NULL OR expires_at > ?)"
+            params.append(now_iso())
+        return self._all(sql + " ORDER BY created_at DESC", tuple(params))
+
+    def update_memory(self, memory_id: str, content: str | None = None, expires_at: str | None = None,
+                      namespace: str | None = None) -> dict[str, Any] | None:
+        fields: dict[str, Any] = {"updated_at": now_iso()}
+        if content is not None:
+            fields["content"] = content
+        if expires_at is not None:
+            fields["expires_at"] = expires_at or None
+        if namespace:
+            fields["namespace"] = namespace
+        self._update("memories", memory_id, fields)
+        return self.get_memory(memory_id)
+
+    def delete_memory(self, memory_id: str) -> None:
+        with self.connect() as conn:
+            conn.execute("DELETE FROM memories WHERE id = ?", (memory_id,))
 
     def stats(self) -> dict[str, int]:
         with self.connect() as conn:

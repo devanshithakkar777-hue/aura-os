@@ -19,7 +19,7 @@ export function AgentInspector() {
       {agent && (
         <motion.div key={agent.id} initial={{ opacity: 0, x: -30, rotateY: 12 }} animate={{ opacity: 1, x: 0, rotateY: 0 }}
           exit={{ opacity: 0, x: -30 }} transition={{ type: "spring", stiffness: 220, damping: 24 }}
-          className="holo absolute left-68 top-24 z-30 w-96 p-5" style={{ borderColor: AGENT_COLORS[agent.id] }}>
+          className="holo absolute left-82 top-24 z-30 w-96 p-5" style={{ borderColor: AGENT_COLORS[agent.id] }}>
           <div className="flex items-start justify-between">
             <div>
               <div className="text-[10px] uppercase tracking-[0.2em] text-slate-400">{agent.category}</div>

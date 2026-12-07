@@ -24,7 +24,7 @@ class AgentProfile(BaseModel):
 
     def build_system_prompt(self) -> str:
         base = (
-            f"You are the {self.name} inside AURA, Devanshi's personal AI operating system. "
+            f"You are the {self.name} inside AURA, the user's personal AI operating system. "
             f"Your remit: {self.description} "
         )
         if self.capabilities:

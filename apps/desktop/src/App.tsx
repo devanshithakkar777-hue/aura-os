@@ -8,6 +8,14 @@ import { TaskPanel } from "./dashboard/TaskPanel";
 import { useAura } from "./lib/store";
 import { ConversationPanel } from "./pages/ConversationPanel";
 import { SettingsPanel } from "./settings/SettingsPanel";
+import { AnimatePresence } from "framer-motion";
+import { NavRail } from "./components/NavRail";
+import { Integrations } from "./pages/Integrations";
+import { MemoryExplorer } from "./pages/MemoryExplorer";
+import { Onboarding } from "./pages/Onboarding";
+import { ProfilePage } from "./pages/ProfilePage";
+import { SecurityCentre } from "./pages/SecurityCentre";
+import { SystemMonitor } from "./pages/SystemMonitor";
 
 export default function App() {
   const a = useAura();
@@ -16,13 +24,24 @@ export default function App() {
       <AuraScene />
       <div className="scanlines pointer-events-none absolute inset-0 z-[5]" />
       <TopBar />
-      <AgentPanel />
-      <TaskPanel />
-      <AgentInspector />
+      <NavRail />
+      {a.screen === "command" && <>
+        <AgentPanel />
+        <TaskPanel />
+        <AgentInspector />
+        <ApprovalCards />
+      </>}
+      <AnimatePresence mode="wait">
+        {a.screen === "memory" && <MemoryExplorer key="memory" />}
+        {a.screen === "security" && <SecurityCentre key="security" />}
+        {a.screen === "system" && <SystemMonitor key="system" />}
+        {a.screen === "integrations" && <Integrations key="integrations" />}
+        {a.screen === "profile" && <ProfilePage key="profile" />}
+      </AnimatePresence>
       <ConversationPanel />
-      <ApprovalCards />
       <CommandBar />
       <SettingsPanel />
+      {a.online && a.onboarded === false && <Onboarding />}
       {!a.online && (
         <div className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 translate-y-36 text-center text-sm text-slate-400">
           Waiting for AURA Core on 127.0.0.1:8765…

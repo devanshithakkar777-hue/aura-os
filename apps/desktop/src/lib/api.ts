@@ -1,5 +1,5 @@
 import type {
-  Activity, Agent, Approval, ComponentsHealth, Conversation, ConverseResult, Health, Message, ModelStatus, Task, TurnResult, VoiceStatus,
+  Activity, Agent, Approval, ComponentsHealth, Conversation, Memory, Metrics, Policy, Profile, Recommendation, Tool, ConverseResult, Health, Message, ModelStatus, Task, TurnResult, VoiceStatus,
 } from "./types";
 
 export const API_BASE: string = (import.meta.env.VITE_AURA_API as string | undefined) ?? "http://127.0.0.1:8765";
@@ -79,6 +79,23 @@ export const api = {
     secrets: { backend: string; configured: Record<string, boolean> } }>("/system/profile"),
   setSecret: (name: string, value: string) =>
     req<{ backend: string; configured: Record<string, boolean> }>("/system/secrets", { method: "POST", body: JSON.stringify({ name, value }) }),
+  getProfile: () => req<Profile>("/profile"),
+  saveProfile: (p: Profile) => req<Profile>("/profile", { method: "PUT", body: JSON.stringify(p) }),
+  resetProfile: () => req<Profile>("/profile/reset", { method: "POST" }),
+  recommendation: () => req<Recommendation>("/profile/recommendation"),
+  metrics: () => req<Metrics>("/system/metrics"),
+  memories: (q = "", includeExpired = false) =>
+    req<Memory[]>(`/memories?include_expired=${includeExpired}${q ? `&q=${encodeURIComponent(q)}` : ""}`),
+  addMemory: (content: string, expires_at?: string | null) =>
+    req<Memory>("/memories", { method: "POST", body: JSON.stringify({ content, expires_at }) }),
+  editMemory: (id: string, patch: { content?: string; expires_at?: string }) =>
+    req<Memory>(`/memories/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  deleteMemory: (id: string) => req<{ ok: boolean }>(`/memories/${id}`, { method: "DELETE" }),
+  search: (q: string) => req<Message[]>(`/search?q=${encodeURIComponent(q)}`),
+  audit: (kind = "", limit = 200) => req<Activity[]>(`/activity?limit=${limit}${kind ? `&kind=${encodeURIComponent(kind)}` : ""}`),
+  allApprovals: () => req<Approval[]>("/approvals"),
+  policies: () => req<Policy[]>("/approvals/policies"),
+  tools: () => req<Tool[]>("/tools"),
   resume: () => req<{ halted: boolean }>("/system/resume", { method: "POST" }),
   voiceStatus: () => req<VoiceStatus>("/voice/status"),
   converse: async (wav: Blob, conversation_id?: string | null): Promise<ConverseResult> => {

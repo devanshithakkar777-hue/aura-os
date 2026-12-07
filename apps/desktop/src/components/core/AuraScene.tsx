@@ -7,9 +7,18 @@ import { AgentConstellation } from "./AgentConstellation";
 import { EnergyFlow, ListeningRings, NeuralParticles } from "./StateEffects";
 import { DASHBOARDS, STATE_COLORS } from "../../lib/agentMeta";
 import { useAura } from "../../lib/store";
+import { FallbackCore, SceneBoundary, webglAvailable } from "./SceneBoundary";
 
 /** Real-time 3D command centre. Drag to rotate, scroll to zoom, click the core to talk. */
 export function AuraScene() {
+  const aura = useAura();
+  const state = aura.halted && aura.coreState === "idle" ? "error" : aura.coreState;
+  const fallback = <FallbackCore state={state} onClick={() => aura.setChatOpen(true)} />;
+  if (!webglAvailable()) return fallback;
+  return <SceneBoundary fallback={fallback}><Scene3D /></SceneBoundary>;
+}
+
+function Scene3D() {
   const aura = useAura();
   const reduced = aura.settings.reducedEffects;
   const dash = DASHBOARDS[aura.dashboard];

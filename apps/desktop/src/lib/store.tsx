@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "./api";
 import type {
-  Activity, Agent, Approval, CoreState, ConverseResult, Dashboard, Health, Message, ModelStatus, Route, Task, TurnResult, VoiceStatus,
+  Activity, Agent, Approval, CoreState, ConverseResult, Dashboard, Health, Message, ModelStatus, Route, Screen, Task, TurnResult, VoiceStatus,
 } from "./types";
 import { useVoice } from "../voice/useVoice";
 
@@ -13,11 +13,22 @@ interface Settings {
 }
 
 function loadSettings(): Settings {
+  // Respect Windows "Animation effects" off / prefers-reduced-motion on first run.
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   try {
-    return { reducedEffects: false, speakTypedReplies: false, ...JSON.parse(localStorage.getItem("aura.settings") ?? "{}") };
+    return { reducedEffects: reduced, speakTypedReplies: false, ...JSON.parse(localStorage.getItem("aura.settings") ?? "{}") };
   } catch {
-    return { reducedEffects: false, speakTypedReplies: false };
+    return { reducedEffects: reduced, speakTypedReplies: false };
   }
+}
+
+async function notify(title: string, body: string) {
+  if (!isTauri || !document.hidden) return;
+  try {
+    const n = await import("@tauri-apps/plugin-notification");
+    if (!(await n.isPermissionGranted()) && (await n.requestPermission()) !== "granted") return;
+    n.sendNotification({ title, body });
+  } catch { /* notifications unavailable */ }
 }
 
 function useAuraState() {
@@ -39,6 +50,9 @@ function useAuraState() {
   const [chatOpen, setChatOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [halted, setHalted] = useState(false);
+  const [screen, setScreen] = useState<Screen>("command");
+  const [onboarded, setOnboarded] = useState<boolean | null>(null);
+  const seenApprovals = useRef<Set<string> | null>(null);
   const [settings, setSettingsState] = useState<Settings>(loadSettings);
   const levelRef = useRef(0);
   const convRef = useRef(conversationId);
@@ -63,6 +77,11 @@ function useAuraState() {
         api.health(), api.tasks(), api.approvals("pending"), api.activity(60), api.system(),
       ]);
       setHealth(h); setTasks(t); setApprovals(a); setActivity(act); setHalted(sys.halted);
+      if (seenApprovals.current) {
+        const fresh = a.filter((x) => !seenApprovals.current!.has(x.id));
+        if (fresh.length) void notify("AURA needs your approval", `${fresh[0].action_type}: ${fresh[0].summary.slice(0, 120)}`);
+      }
+      seenApprovals.current = new Set(a.map((x) => x.id));
       setOnline(true);
     } catch {
       setOnline(false);
@@ -77,6 +96,7 @@ function useAuraState() {
         const [ag, m, v] = await Promise.all([api.agents(), api.models(), api.voiceStatus()]);
         if (!alive) return;
         setAgents(ag); setModels(m); setVoiceStatus(v);
+        api.getProfile().then((p) => setOnboarded(Boolean(p.onboarding_complete))).catch(() => setOnboarded(true));
         if (convRef.current) setMessages(await api.messages(convRef.current).catch(() => { setConversationId(null); return []; }));
         await refresh();
       } catch {
@@ -183,7 +203,7 @@ function useAuraState() {
     online, health, models, voiceStatus, agents, tasks, approvals, activity, messages, conversationId, coreState,
     notice, setNotice, route, dashboard, setDashboard, selectedAgent, setSelectedAgent, chatOpen, setChatOpen,
     settingsOpen, setSettingsOpen, settings, setSettings, levelRef, voice, sendText, newConversation,
-    openConversation, decide, refresh, halted, emergencyStop, resume,
+    openConversation, decide, refresh, halted, emergencyStop, resume, screen, setScreen, onboarded, setOnboarded,
   };
 }
 

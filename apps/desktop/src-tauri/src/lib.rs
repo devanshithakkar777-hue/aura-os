@@ -1,6 +1,7 @@
 //! AURA desktop shell.
 //! - Starts the bundled Python backend (aura-backend.exe) in the user session, unless one is already running.
 //! - Closing the window hides AURA to the system tray; the backend keeps running.
+//! - Global emergency stop: Ctrl+Shift+F12 (works while AURA is hidden).
 //! - Tray menu: Open, Emergency stop, Quit. Single instance. Optional start with Windows (--minimized).
 //! - User data lives in %LOCALAPPDATA%\AURA, outside the install folder, so updates and uninstall keep it.
 
@@ -15,6 +16,7 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
+use tauri_plugin_global_shortcut::ShortcutState;
 
 const BACKEND_ADDR: &str = "127.0.0.1:8765";
 
@@ -127,6 +129,18 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--minimized"])))
+        .plugin(tauri_plugin_notification::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_shortcuts(["ctrl+shift+F12"])
+                .expect("valid emergency-stop shortcut")
+                .with_handler(|app, _shortcut, event| {
+                    if event.state == ShortcutState::Pressed {
+                        emergency_stop(app);
+                    }
+                })
+                .build(),
+        )
         .invoke_handler(tauri::generate_handler![backend_token])
         .setup(|app| {
             // A backend already listening (dev: scripts\\start_backend.bat) runs without a token.

@@ -15,6 +15,22 @@ export type Route = S["RouteDecision"];
 export type TurnResult = S["TurnResult"];
 export type Health = S["HealthOut"];
 export type ComponentsHealth = S["ComponentsHealthOut"];
+export type Memory = S["MemoryOut"];
+export type Profile = S["PersonalProfile"];
+export type Screen = "command" | "missions" | "memory" | "security" | "system" | "integrations" | "profile";
+
+export interface Gpu { name: string; vram_total_mb: number | null; vram_used_mb: number | null; utilization_pct: number | null; temperature_c: number | null }
+export interface Metrics {
+  hardware: { os: string; machine: string; cpu: string; cpu_cores: number; cpu_threads: number; ram_total_gb: number };
+  cpu_pct: number; ram_used_gb: number; ram_pct: number; disk_free_gb: number; disk_total_gb: number;
+  backend_rss_mb: number; gpus: Gpu[];
+}
+export interface Recommendation {
+  hardware: Metrics["hardware"]; gpus: Gpu[]; disk_free_gb: number;
+  recommended: { model: string; size_gb: number; reason: string }; installed_models: string[]; command: string;
+}
+export interface Policy { tool: string; label: string; permission: string; risk: string }
+export interface Tool { name: string; description: string; implemented: boolean; label: string; permission: string; risk: string }
 
 export interface ConverseResult {
   transcript: { text: string; language: string; probability: number; duration: number };

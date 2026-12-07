@@ -130,3 +130,14 @@ class ErrorBody(Out):
 class ErrorOut(Out):
     error: ErrorBody
     detail: str
+
+
+class MemoryOut(Out):
+    id: str
+    namespace: str
+    kind: str
+    content: str
+    source: str
+    created_at: str
+    updated_at: str | None = None
+    expires_at: str | None = None

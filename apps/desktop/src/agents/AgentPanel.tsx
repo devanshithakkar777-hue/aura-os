@@ -8,7 +8,7 @@ export function AgentPanel() {
   const list = a.agents.filter((ag) => !dash.agents || dash.agents.includes(ag.id));
   const groups = list.reduce<Record<string, typeof list>>((acc, ag) => ((acc[ag.category] ??= []).push(ag), acc), {});
   return (
-    <aside className="glass panel absolute left-4 top-20 bottom-36 z-10 w-60 overflow-y-auto p-3">
+    <aside className="glass panel absolute left-18 top-20 bottom-36 z-10 w-60 overflow-y-auto p-3">
       <div className="panel-title">Agent ecosystem <span className="text-cyan-300/50">{list.length}</span></div>
       {Object.entries(groups).map(([cat, items]) => (
         <div key={cat} className="mb-3">

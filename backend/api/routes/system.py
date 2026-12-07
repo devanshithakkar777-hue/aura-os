@@ -59,3 +59,9 @@ def set_secret(body: SecretIn, request: Request):
         raise HTTPException(400, str(exc)) from exc
     ct.db.log_activity("secret.updated", f"{'Saved' if body.value else 'Removed'} {body.name}", agent_id="security")
     return ct.secrets.status()
+
+
+@router.get("/metrics")
+def metrics(request: Request):
+    from backend import system_metrics
+    return system_metrics.snapshot(request.app.state.container.settings.data_dir)

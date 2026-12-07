@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Main window: core APIs and the start-with-Windows toggle only.",
   "windows": ["main"],
-  "permissions": ["core:default", "autostart:allow-enable", "autostart:allow-disable", "autostart:allow-is-enabled"]
+  "permissions": ["core:default", "autostart:allow-enable", "autostart:allow-disable", "autostart:allow-is-enabled", "notification:default"]
 }
