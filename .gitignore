@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+data/profiles/
+data/models/
+data/database/
+data/logs/
+!data/**/.gitkeep
+build/
+dist-backend/
+*.spec.bak
+node_modules/
+apps/desktop/dist/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+.pytest_cache/

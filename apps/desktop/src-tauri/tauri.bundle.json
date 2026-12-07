@@ -1,0 +1,7 @@
+{
+  "bundle": {
+    "resources": {
+      "../../../dist-backend/aura-backend/**/*": "backend/"
+    }
+  }
+}

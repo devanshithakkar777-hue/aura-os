@@ -1,0 +1,5 @@
+# Optional local voice stack. AURA runs without these (push-to-talk and wake word stay disabled).
+faster-whisper>=1.1
+piper-tts>=1.3
+openwakeword>=0.6
+numpy>=1.26

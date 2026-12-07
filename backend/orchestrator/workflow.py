@@ -1,0 +1,101 @@
+"""Turn workflow helpers: detect tasks, sensitive actions and spoken approval decisions.
+
+Everything detected here is checked by the approval broker before anything happens.
+"""
+from __future__ import annotations
+
+import re
+
+from backend.orchestrator.state import DetectedAction
+
+WEEKDAYS = "monday|tuesday|wednesday|thursday|friday|saturday|sunday"
+DUE = re.compile(rf"\b(?:due|by|before|on)\s+(today|tomorrow|tonight|next week|{WEEKDAYS}|\d{{1,2}}(?:st|nd|rd|th)?\s+\w+|\d{{4}}-\d{{2}}-\d{{2}})\b", re.I)
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+
+TASK_PATTERNS = [
+    re.compile(r"\badd\s+(?:a\s+)?task(?:\s+to)?[:\s]+(?P<t>.+)", re.I),
+    re.compile(r"\b(?:create|make)\s+a\s+task\s+(?:to\s+|for\s+)?(?P<t>.+)", re.I),
+    re.compile(r"\bremind me to\s+(?P<t>.+)", re.I),
+    re.compile(r"\b(?:todo|to-do)[:\s]+(?P<t>.+)", re.I),
+    re.compile(r"\badd\s+(?P<t>(?!it\b|this\b|that\b).+?)\s+to\s+my\s+(?:tasks|task list|to-?do(?: list)?)", re.I),
+]
+ADD_IT = re.compile(r"\badd\s+(?:it|this|that)\s+to\s+my\s+(?:tasks|task list|to-?do(?: list)?)", re.I)
+
+NEGATED_SEND = re.compile(r"\b(?:don'?t|do not|not yet|never|without)\s+(?:\w+\s+){0,2}send", re.I)
+
+SENSITIVE = [
+    ("email.send", re.compile(r"\bsend\b.*\b(?:email|mail|message|reply)\b|\b(?:email|mail)\b.*\bsend\b|\bsend it\b", re.I),
+     "Send an email"),
+    ("forms.submit", re.compile(r"\bsubmit\b.*\b(?:application|form)\b|\bapply\s+(?:to|for)\b.*\bfor me\b", re.I),
+     "Submit an application"),
+    ("github.modify", re.compile(r"\b(?:push|merge|commit|force[- ]push|delete branch)\b.*\b(?:github|repo|repository|branch|main)\b", re.I),
+     "Modify a GitHub repository"),
+    ("files.delete", re.compile(r"\b(?:delete|remove|erase|wipe)\b.*\b(?:file|files|folder|directory|documents?)\b", re.I),
+     "Delete files"),
+    ("payments.purchase", re.compile(r"\b(?:buy|purchase|order|pay for|subscribe to)\b", re.I),
+     "Make a purchase"),
+    ("terminal.execute", re.compile(r"\b(?:run|execute)\b.*\b(?:command|script|terminal|powershell|cmd)\b", re.I),
+     "Execute a terminal command"),
+    ("calendar.create_event", re.compile(r"\b(?:schedule|book|add)\b.*\b(?:meeting|event|call)\b.*\b(?:calendar|invite)\b", re.I),
+     "Create a calendar event"),
+]
+
+APPROVE = re.compile(r"^\s*(?:yes[,!.\s]*)?(?:i\s+)?(?:approve|approved|confirm|go ahead|do it)\b", re.I)
+REJECT = re.compile(r"^\s*(?:no[,!.\s]*)?(?:i\s+)?(?:reject|rejected|deny|cancel|don'?t do it|stop)\b", re.I)
+
+
+def _clean(title: str) -> str:
+    title = re.split(r"(?<=[.!?])\s", title.strip(), maxsplit=1)[0]
+    return title.strip(" .!?\"'")[:200]
+
+
+def _due(text: str) -> str | None:
+    m = DUE.search(text)
+    return m.group(1).lower() if m else None
+
+
+def detect_tasks(message: str) -> list[DetectedAction]:
+    found: list[DetectedAction] = []
+    if ADD_IT.search(message):
+        before = message[: ADD_IT.search(message).start()].strip()  # type: ignore[union-attr]
+        sentences = [s for s in re.split(r"(?<=[.!?])\s+", before) if s.strip()]
+        if sentences:
+            title = sentences[-1].strip(" .!?")
+            title = re.sub(r"^(?:i\s+have|i've got|there is|there's)\s+(?:an?\s+)?", "", title, flags=re.I)
+            found.append(DetectedAction(tool="tasks.create_draft", summary=title[:1].upper() + title[1:200],
+                                        arguments={"due_date": _due(before)}))
+        return found
+    for pat in TASK_PATTERNS:
+        m = pat.search(message)
+        if m:
+            title = _clean(m.group("t"))
+            if title:
+                found.append(DetectedAction(tool="tasks.create_draft", summary=title[:1].upper() + title[1:],
+                                            arguments={"due_date": _due(message)}))
+            break
+    return found
+
+
+def detect_sensitive(message: str) -> list[DetectedAction]:
+    found: list[DetectedAction] = []
+    for tool, pat, label in SENSITIVE:
+        if tool == "email.send" and NEGATED_SEND.search(message):
+            continue
+        if pat.search(message):
+            args: dict = {"request": message[:500]}
+            emails = EMAIL.findall(message)
+            if emails and tool == "email.send":
+                args["recipients"] = emails
+            found.append(DetectedAction(tool=tool, summary=f"{label}: {message[:160]}", arguments=args))
+    return found
+
+
+def detect_approval_reply(message: str) -> str | None:
+    """Return 'approve' or 'reject' if the whole message is a short spoken/typed decision."""
+    if len(message.split()) > 8:
+        return None
+    if REJECT.search(message):
+        return "reject"
+    if APPROVE.search(message):
+        return "approve"
+    return None

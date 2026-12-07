@@ -1,0 +1,198 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { api } from "./api";
+import type {
+  Activity, Agent, Approval, CoreState, ConverseResult, Dashboard, Health, Message, ModelStatus, Route, Task, TurnResult, VoiceStatus,
+} from "./types";
+import { useVoice } from "../voice/useVoice";
+
+export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+interface Settings {
+  reducedEffects: boolean;
+  speakTypedReplies: boolean;
+}
+
+function loadSettings(): Settings {
+  try {
+    return { reducedEffects: false, speakTypedReplies: false, ...JSON.parse(localStorage.getItem("aura.settings") ?? "{}") };
+  } catch {
+    return { reducedEffects: false, speakTypedReplies: false };
+  }
+}
+
+function useAuraState() {
+  const [online, setOnline] = useState(false);
+  const [health, setHealth] = useState<Health | null>(null);
+  const [models, setModels] = useState<ModelStatus | null>(null);
+  const [voiceStatus, setVoiceStatus] = useState<VoiceStatus | null>(null);
+  const [agents, setAgents] = useState<Agent[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [approvals, setApprovals] = useState<Approval[]>([]);
+  const [activity, setActivity] = useState<Activity[]>([]);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [conversationId, setConversationId] = useState<string | null>(localStorage.getItem("aura.conversation"));
+  const [coreState, setCoreState] = useState<CoreState>("idle");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [route, setRoute] = useState<Route | null>(null);
+  const [dashboard, setDashboard] = useState<Dashboard>("command");
+  const [selectedAgent, setSelectedAgent] = useState<string | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [halted, setHalted] = useState(false);
+  const [settings, setSettingsState] = useState<Settings>(loadSettings);
+  const levelRef = useRef(0);
+  const convRef = useRef(conversationId);
+  const execTimer = useRef<number>(0);
+
+  const setSettings = (patch: Partial<Settings>) =>
+    setSettingsState((s) => {
+      const next = { ...s, ...patch };
+      localStorage.setItem("aura.settings", JSON.stringify(next));
+      return next;
+    });
+
+  useEffect(() => {
+    convRef.current = conversationId;
+    if (conversationId) localStorage.setItem("aura.conversation", conversationId);
+    else localStorage.removeItem("aura.conversation");
+  }, [conversationId]);
+
+  const refresh = useCallback(async () => {
+    try {
+      const [h, t, a, act, sys] = await Promise.all([
+        api.health(), api.tasks(), api.approvals("pending"), api.activity(60), api.system(),
+      ]);
+      setHealth(h); setTasks(t); setApprovals(a); setActivity(act); setHalted(sys.halted);
+      setOnline(true);
+    } catch {
+      setOnline(false);
+    }
+  }, []);
+
+  // Initial load + polling (backend may still be starting when the window opens).
+  useEffect(() => {
+    let alive = true;
+    const boot = async () => {
+      try {
+        const [ag, m, v] = await Promise.all([api.agents(), api.models(), api.voiceStatus()]);
+        if (!alive) return;
+        setAgents(ag); setModels(m); setVoiceStatus(v);
+        if (convRef.current) setMessages(await api.messages(convRef.current).catch(() => { setConversationId(null); return []; }));
+        await refresh();
+      } catch {
+        if (alive) window.setTimeout(boot, 1500);
+      }
+    };
+    void boot();
+    const id = window.setInterval(() => {
+      void refresh();
+      api.models().then(setModels).catch(() => undefined);
+    }, 5000);
+    return () => { alive = false; window.clearInterval(id); };
+  }, [refresh]);
+
+  const flash = (state: CoreState, ms: number) => {
+    window.clearTimeout(execTimer.current);
+    setCoreState(state);
+    execTimer.current = window.setTimeout(() => setCoreState((s) => (s === state ? "idle" : s)), ms);
+  };
+
+  const applyTurn = useCallback((r: TurnResult) => {
+    setConversationId(r.conversation_id);
+    setMessages((prev) => {
+      const base = convRef.current === r.conversation_id ? prev : [];
+      return [...base.filter((m) => m.id !== r.user_message.id), r.user_message, r.assistant_message];
+    });
+    setRoute(r.route);
+    if (r.blocked.length) setNotice(`Blocked: ${r.blocked.join("; ")}`);
+    if (r.tasks_created.length || r.approvals_requested.length || r.approval_decision) flash("executing", 1800);
+    void refresh();
+  }, [refresh]);
+
+  const onStage = useCallback((stage: "listening" | "thinking" | "speaking" | "idle" | "error", note?: string) => {
+    if (stage === "error") { flash("error", 4000); setNotice(note ?? "Something went wrong"); return; }
+    if (note) setNotice(note);
+    setCoreState((s) => (stage === "idle" && s === "executing" ? s : stage));
+  }, []);
+
+  const onVoiceResult = useCallback((r: ConverseResult) => { if (r.result) applyTurn(r.result); }, [applyTurn]);
+
+  const voice = useVoice({
+    levelRef,
+    getConversationId: () => convRef.current,
+    onStage,
+    onResult: onVoiceResult,
+    wakeAvailable: Boolean(voiceStatus?.wake_word),
+  });
+
+  const sendText = useCallback(async (text: string, agentId?: string | null) => {
+    const msg = text.trim();
+    if (!msg) return;
+    voice.stopSpeaking();
+    setCoreState("thinking");
+    setNotice(null);
+    try {
+      const r = await api.chat(msg, convRef.current, agentId ?? null);
+      applyTurn(r);
+      if (settings.speakTypedReplies) await voice.speak(r.speak_text, r.language);
+      else setCoreState((s) => (s === "thinking" ? "idle" : s));
+    } catch (err) {
+      flash("error", 4000);
+      setNotice((err as Error).message);
+    }
+  }, [applyTurn, settings.speakTypedReplies, voice]);
+
+  const newConversation = () => { setConversationId(null); setMessages([]); setRoute(null); };
+  const openConversation = async (id: string) => { setConversationId(id); setMessages(await api.messages(id)); setChatOpen(true); };
+
+  const decide = async (id: string, decision: "approve" | "reject") => {
+    try {
+      await (decision === "approve" ? api.approve(id) : api.reject(id));
+      flash("executing", 1200);
+    } catch (err) { setNotice((err as Error).message); }
+    void refresh();
+  };
+
+  const emergencyStop = useCallback(async () => {
+    voice.stopSpeaking();
+    if (!voice.muted) voice.toggleMute();
+    try { await api.emergencyStop(); } catch { /* backend may be down */ }
+    setHalted(true);
+    flash("error", 3000);
+    setNotice("Emergency stop: microphone off, pending approvals cancelled, actions paused.");
+    void refresh();
+  }, [refresh, voice]);
+
+  const resume = async () => { await api.resume(); setHalted(false); setNotice(null); void refresh(); };
+
+  // Tray menu "Emergency stop" arrives as a Tauri event.
+  useEffect(() => {
+    if (!isTauri) return;
+    let unlisten: (() => void) | undefined;
+    void import("@tauri-apps/api/event").then(({ listen }) =>
+      listen("aura://emergency-stop", () => void emergencyStop()).then((u) => { unlisten = u; }));
+    return () => unlisten?.();
+  }, [emergencyStop]);
+
+  return {
+    online, health, models, voiceStatus, agents, tasks, approvals, activity, messages, conversationId, coreState,
+    notice, setNotice, route, dashboard, setDashboard, selectedAgent, setSelectedAgent, chatOpen, setChatOpen,
+    settingsOpen, setSettingsOpen, settings, setSettings, levelRef, voice, sendText, newConversation,
+    openConversation, decide, refresh, halted, emergencyStop, resume,
+  };
+}
+
+export type Aura = ReturnType<typeof useAuraState>;
+const Ctx = createContext<Aura | null>(null);
+
+export function AuraProvider({ children }: { children: ReactNode }) {
+  const value = useAuraState();
+  const memo = useMemo(() => value, [value]);
+  return <Ctx.Provider value={memo}>{children}</Ctx.Provider>;
+}
+
+export function useAura(): Aura {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useAura outside AuraProvider");
+  return v;
+}

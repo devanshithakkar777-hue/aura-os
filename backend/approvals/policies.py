@@ -1,0 +1,56 @@
+"""Permission classification for every action an agent can propose.
+
+AUTOMATIC  - runs without asking (scoped, local, reversible).
+APPROVAL   - goes to the approval queue; v0.1 records the decision but never executes.
+RESTRICTED - approval plus a high-risk flag (terminal commands).
+CONNECTION - needs an explicit account connection first (none exist in v0.1).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import Enum
+
+
+class Permission(str, Enum):
+    AUTOMATIC = "automatic"
+    APPROVAL = "approval"
+    RESTRICTED = "restricted"
+    CONNECTION = "connection"
+
+
+@dataclass(frozen=True)
+class ActionPolicy:
+    tool: str
+    label: str
+    permission: Permission
+    risk: str  # low | medium | high
+
+
+POLICIES: dict[str, ActionPolicy] = {p.tool: p for p in [
+    ActionPolicy("filesystem.search", "Search local files", Permission.AUTOMATIC, "low"),
+    ActionPolicy("memory.search", "Search AURA memory", Permission.AUTOMATIC, "low"),
+    ActionPolicy("documents.summarise", "Summarise documents", Permission.AUTOMATIC, "low"),
+    ActionPolicy("code.generate_sandbox", "Generate code in sandbox", Permission.AUTOMATIC, "low"),
+    ActionPolicy("tasks.create_draft", "Create task", Permission.AUTOMATIC, "low"),
+    ActionPolicy("email.create_draft", "Create email draft", Permission.AUTOMATIC, "low"),
+    ActionPolicy("audit.read", "Read audit log", Permission.AUTOMATIC, "low"),
+    ActionPolicy("browser.search", "Web research", Permission.CONNECTION, "low"),
+    ActionPolicy("calendar.read", "Read calendar", Permission.CONNECTION, "low"),
+    ActionPolicy("calendar.create_event", "Create calendar event", Permission.APPROVAL, "medium"),
+    ActionPolicy("email.send", "Send email", Permission.APPROVAL, "high"),
+    ActionPolicy("forms.submit", "Submit application", Permission.APPROVAL, "high"),
+    ActionPolicy("github.modify", "Modify GitHub repository", Permission.APPROVAL, "high"),
+    ActionPolicy("files.delete", "Delete files", Permission.APPROVAL, "high"),
+    ActionPolicy("payments.purchase", "Make a purchase", Permission.APPROVAL, "high"),
+    ActionPolicy("terminal.execute", "Execute terminal command", Permission.RESTRICTED, "high"),
+    ActionPolicy("accounts.access", "Access private account", Permission.CONNECTION, "high"),
+]}
+
+
+def get_policy(tool: str) -> ActionPolicy:
+    """Unknown tools are treated as restricted: deny by default, never auto-run."""
+    return POLICIES.get(tool) or ActionPolicy(tool, tool, Permission.RESTRICTED, "high")
+
+
+def requires_approval(tool: str) -> bool:
+    return get_policy(tool).permission in (Permission.APPROVAL, Permission.RESTRICTED)

@@ -1,0 +1,71 @@
+import type {
+  Activity, Agent, Approval, Conversation, ConverseResult, Health, Message, ModelStatus, Task, TurnResult, VoiceStatus,
+} from "./types";
+
+export const API_BASE: string = (import.meta.env.VITE_AURA_API as string | undefined) ?? "http://127.0.0.1:8765";
+/** Versioned API contract (backend mounts every route under /api/v1). */
+export const API_ROOT = `${API_BASE}/api/v1`;
+export const WS_ROOT = API_ROOT.replace(/^http/, "ws");
+
+async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(API_ROOT + path, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+  });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      detail = (await res.json()).detail ?? detail;
+    } catch { /* not json */ }
+    throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  health: () => req<Health>("/health"),
+  agents: () => req<Agent[]>("/agents"),
+  models: () => req<ModelStatus>("/models/status"),
+  chat: (message: string, conversation_id?: string | null, agent_id?: string | null) =>
+    req<TurnResult>("/chat", { method: "POST", body: JSON.stringify({ message, conversation_id, agent_id }) }),
+  conversations: () => req<Conversation[]>("/conversations"),
+  messages: (id: string) => req<Message[]>(`/conversations/${id}/messages`),
+  deleteConversation: (id: string) => req<{ ok: boolean }>(`/conversations/${id}`, { method: "DELETE" }),
+  tasks: () => req<Task[]>("/tasks"),
+  createTask: (title: string, priority: Task["priority"] = "medium") =>
+    req<Task>("/tasks", { method: "POST", body: JSON.stringify({ title, priority }) }),
+  updateTask: (id: string, patch: Partial<Task>) =>
+    req<Task>(`/tasks/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  deleteTask: (id: string) => req<{ ok: boolean }>(`/tasks/${id}`, { method: "DELETE" }),
+  approvals: (status?: string) => req<Approval[]>(`/approvals${status ? `?status=${status}` : ""}`),
+  approve: (id: string) => req<Approval>(`/approvals/${id}/approve`, { method: "POST" }),
+  reject: (id: string, reason = "") =>
+    req<Approval>(`/approvals/${id}/reject`, { method: "POST", body: JSON.stringify({ reason }) }),
+  editApproval: (id: string, summary: string) =>
+    req<Approval>(`/approvals/${id}`, { method: "PATCH", body: JSON.stringify({ summary }) }),
+  activity: (limit = 60) => req<Activity[]>(`/activity?limit=${limit}`),
+  system: () => req<{ halted: boolean; data_dir: string; version: string }>("/system"),
+  emergencyStop: () => req<{ halted: boolean; cancelled: number }>("/system/emergency-stop", { method: "POST" }),
+  profile: () => req<{ profile_id: string; profile_dir: string; entitlements: { edition: string; note: string };
+    secrets: { backend: string; configured: Record<string, boolean> } }>("/system/profile"),
+  setSecret: (name: string, value: string) =>
+    req<{ backend: string; configured: Record<string, boolean> }>("/system/secrets", { method: "POST", body: JSON.stringify({ name, value }) }),
+  resume: () => req<{ halted: boolean }>("/system/resume", { method: "POST" }),
+  voiceStatus: () => req<VoiceStatus>("/voice/status"),
+  converse: async (wav: Blob, conversation_id?: string | null): Promise<ConverseResult> => {
+    const q = conversation_id ? `?conversation_id=${encodeURIComponent(conversation_id)}` : "";
+    const res = await fetch(`${API_ROOT}/voice/converse${q}`, {
+      method: "POST", body: wav, headers: { "Content-Type": "audio/wav" },
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail ?? res.statusText);
+    return res.json();
+  },
+  /** Returns WAV audio from Piper, or null when the desktop should use a Windows system voice. */
+  speak: async (text: string, language: string): Promise<ArrayBuffer | null> => {
+    const res = await fetch(`${API_ROOT}/voice/speak`, {
+      method: "POST", body: JSON.stringify({ text, language }), headers: { "Content-Type": "application/json" },
+    });
+    if (res.status === 204 || !res.ok) return null;
+    return res.arrayBuffer();
+  },
+};
