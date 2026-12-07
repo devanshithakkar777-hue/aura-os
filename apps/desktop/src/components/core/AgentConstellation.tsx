@@ -12,33 +12,41 @@ interface Props {
   selected: string | null;
   onSelect: (id: string) => void;
   reduced: boolean;
+  halo?: boolean; // compact ring above the orb (Command Centre layout)
 }
 
 /** 15 agents orbiting the core. Routed agents light up and connect with animated energy beams. */
-export function AgentConstellation({ agents, route, visible, selected, onSelect, reduced }: Props) {
+export function AgentConstellation({ agents, route, visible, selected, onSelect, reduced, halo = false }: Props) {
   const group = useRef<THREE.Group>(null);
   const positions = useMemo(() => {
     const out: Record<string, THREE.Vector3> = {};
     agents.forEach((a, i) => {
       const t = (i / agents.length) * Math.PI * 2;
-      const tilt = Math.sin(t * 3) * 0.55;
-      out[a.id] = new THREE.Vector3(Math.cos(t) * 3.1, tilt, Math.sin(t) * 3.1);
+      const tilt = Math.sin(t * 3) * (halo ? 0.12 : 0.55);
+      const r = halo ? 2.25 : 3.1;
+      out[a.id] = new THREE.Vector3(Math.cos(t) * r, (halo ? 2.25 : 0) + tilt, Math.sin(t) * r);
     });
     return out;
-  }, [agents]);
+  }, [agents, halo]);
 
   useFrame((_, dt) => { if (group.current) group.current.rotation.y += dt * 0.04; });
 
   const active = new Set(route ? [route.primary, ...route.supporting] : []);
   return (
     <group ref={group}>
+      {halo && (
+        <mesh position={[0, 2.25, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[2.25, 0.006, 6, 160]} />
+          <meshBasicMaterial color="#5ee7ff" transparent opacity={0.35} toneMapped={false} />
+        </mesh>
+      )}
       {agents.map((a) => (
         <AgentNode key={a.id} agent={a} position={positions[a.id]} active={active.has(a.id)}
           primary={route?.primary === a.id} dimmed={visible !== null && !visible.has(a.id)}
-          selected={selected === a.id} onSelect={onSelect} showLabel={!reduced} />
+          selected={selected === a.id} onSelect={onSelect} showLabel={!reduced && !halo} size={halo ? 0.55 : 1} />
       ))}
       {route && [route.primary, ...route.supporting].map((id) => positions[id] && (
-        <Beam key={`core-${id}`} from={new THREE.Vector3(0, 0, 0)} to={positions[id]} color={AGENT_COLORS[id]} />
+        <Beam key={`core-${id}`} from={new THREE.Vector3(0, halo ? 0.45 : 0, 0)} to={positions[id]} color={AGENT_COLORS[id]} />
       ))}
       {route && route.supporting.map((id) => positions[id] && positions[route.primary] && (
         <Beam key={`collab-${id}`} from={positions[route.primary]} to={positions[id]} color="#ffffff" thin />
@@ -47,9 +55,9 @@ export function AgentConstellation({ agents, route, visible, selected, onSelect,
   );
 }
 
-function AgentNode({ agent, position, active, primary, dimmed, selected, onSelect, showLabel }: {
+function AgentNode({ agent, position, active, primary, dimmed, selected, onSelect, showLabel, size = 1 }: {
   agent: Agent; position: THREE.Vector3; active: boolean; primary: boolean; dimmed: boolean; selected: boolean;
-  onSelect: (id: string) => void; showLabel: boolean;
+  onSelect: (id: string) => void; showLabel: boolean; size?: number;
 }) {
   const mesh = useRef<THREE.Mesh>(null);
   const [hover, setHover] = useState(false);
@@ -58,7 +66,7 @@ function AgentNode({ agent, position, active, primary, dimmed, selected, onSelec
     if (!mesh.current) return;
     const base = primary ? 0.26 : active ? 0.2 : 0.13;
     const pulse = active ? Math.sin(state.clock.elapsedTime * 4) * 0.03 : 0;
-    const s = (hover || selected ? base * 1.3 : base) + pulse;
+    const s = ((hover || selected ? base * 1.3 : base) + pulse) * size;
     mesh.current.scale.lerp(new THREE.Vector3(s, s, s), 0.15);
   });
   return (

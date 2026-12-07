@@ -9,14 +9,14 @@ const KIND_ICON: Record<string, string> = {
   "approval.rejected": "✕", "input.voice": "◉", "input.text": "›", "voice.wake": "◎", "action.blocked": "⛔",
 };
 
-export function TaskPanel() {
+export function TaskPanel({ embedded = false }: { embedded?: boolean }) {
   const a = useAura();
   const [title, setTitle] = useState("");
   const dash = DASHBOARDS[a.dashboard];
   const tasks = a.tasks.filter((t) => !dash.agents || !t.agent_id || dash.agents.includes(t.agent_id));
   const toggle = async (id: string, done: boolean) => { await api.updateTask(id, { status: done ? "done" : "todo" }); void a.refresh(); };
   return (
-    <aside className="absolute right-4 top-20 bottom-36 z-10 flex w-80 flex-col gap-3">
+    <aside className={embedded ? "grid h-full grid-cols-2 gap-4" : "absolute right-4 top-20 bottom-36 z-10 flex w-80 flex-col gap-3"}>
       <section className="glass panel flex min-h-0 flex-1 flex-col p-3">
         <div className="panel-title">Active tasks <span className="text-cyan-300/50">{tasks.filter((t) => t.status !== "done").length}</span></div>
         <form className="mb-2 flex gap-2" onSubmit={async (e) => {
@@ -46,7 +46,7 @@ export function TaskPanel() {
           {!tasks.length && <div className="text-xs text-slate-500">No tasks. Try “Remind me to revise DBMS tomorrow”.</div>}
         </div>
       </section>
-      <section className="glass panel flex h-[42%] min-h-0 flex-col p-3">
+      <section className={`glass panel flex min-h-0 flex-col p-3 ${embedded ? "" : "h-[42%]"}`}>
         <div className="panel-title">Execution monitor</div>
         <div className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1 font-mono text-[11px]">
           {a.activity.map((x) => (

@@ -462,6 +462,44 @@
         "title": "HealthOut",
         "type": "object"
       },
+      "Insight": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "info",
+              "warn",
+              "action"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "severity",
+          "title",
+          "detail",
+          "target"
+        ],
+        "title": "Insight",
+        "type": "object"
+      },
       "MemoryIn": {
         "properties": {
           "content": {
@@ -856,6 +894,56 @@
           "steps"
         ],
         "title": "MissionOut",
+        "type": "object"
+      },
+      "OverviewOut": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/WorldEdge"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "insights": {
+            "items": {
+              "$ref": "#/components/schemas/Insight"
+            },
+            "title": "Insights",
+            "type": "array"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/WorldNode"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "today": {
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "display_name",
+          "today",
+          "insights",
+          "nodes",
+          "edges",
+          "counts"
+        ],
+        "title": "OverviewOut",
         "type": "object"
       },
       "PersonalProfile": {
@@ -1577,6 +1665,76 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WorldEdge": {
+        "properties": {
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "target"
+        ],
+        "title": "WorldEdge",
+        "type": "object"
+      },
+      "WorldNode": {
+        "properties": {
+          "connected": {
+            "default": true,
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "you",
+              "project",
+              "goal",
+              "tasks",
+              "missions",
+              "memories",
+              "conversations",
+              "agents",
+              "integration"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "type",
+          "count",
+          "connected"
+        ],
+        "title": "WorldNode",
         "type": "object"
       }
     }
@@ -2701,6 +2859,54 @@
           }
         },
         "summary": "Models Status"
+      }
+    },
+    "/api/v1/overview": {
+      "get": {
+        "description": "Command Centre insights and the Your World graph (today = your local date, YYYY-MM-DD).",
+        "operationId": "overview_api_v1_overview_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "today",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Today"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Overview"
       }
     },
     "/api/v1/profile": {

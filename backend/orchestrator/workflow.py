@@ -99,3 +99,18 @@ def detect_approval_reply(message: str) -> str | None:
     if APPROVE.search(message):
         return "approve"
     return None
+
+
+MISSION_RE = re.compile(
+    r"^\s*(?:hey aura[,!]?\s*)?(?:please\s+)?(?:start|begin|launch|create|run)\s+(?:a\s+|new\s+|a new\s+)?"
+    r"(?:(research|build|create|automate|analy[sz]e|plan|execute|learn)\s+)?mission\s*(?:to|for|:|on|about)?\s+(.{5,})",
+    re.I | re.S)
+
+
+def detect_mission(message: str) -> tuple[str, str] | None:
+    """'Start a mission to research X' -> ("research"|"general", objective). Typed and spoken alike."""
+    m = MISSION_RE.match(message)
+    if not m:
+        return None
+    kind = (m.group(1) or "general").lower().replace("analyse", "analyze")
+    return kind, m.group(2).strip().rstrip(".")

@@ -1,29 +1,56 @@
 import { useAura } from "../lib/store";
 import type { Screen } from "../lib/types";
 
-const ITEMS: { id: Screen; label: string; icon: string }[] = [
+type Item = { id: Screen; label: string; icon: string } | { id: null; label: string; icon: string; milestone: string };
+
+// Items without an engine yet are shown as "coming in Milestone 5" and are not clickable.
+const ITEMS: Item[] = [
   { id: "command", label: "Command Centre", icon: "◉" },
-  { id: "memory", label: "Memory Explorer", icon: "◈" },
-  { id: "profile", label: "Personal Profile", icon: "☺" },
-  { id: "security", label: "Security Centre", icon: "⛨" },
-  { id: "system", label: "System Monitor", icon: "▤" },
+  { id: "missions", label: "Missions", icon: "⟐" },
+  { id: "agents", label: "Agents", icon: "✦" },
+  { id: "tasks", label: "Tasks", icon: "☑" },
+  { id: null, label: "Workspaces", icon: "▣", milestone: "M5" },
+  { id: null, label: "Skill Forge", icon: "⚒", milestone: "M5" },
+  { id: null, label: "World Model", icon: "◍", milestone: "M5" },
+  { id: null, label: "Simulation Lab", icon: "⚗", milestone: "M5" },
+  { id: "memory", label: "Memory", icon: "◈" },
   { id: "integrations", label: "Integrations", icon: "⇄" },
+  { id: "security", label: "Security", icon: "⛨" },
+  { id: "system", label: "System Monitor", icon: "▤" },
+  { id: "profile", label: "Profile", icon: "☺" },
 ];
 
 export function NavRail() {
   const a = useAura();
+  const badge: Partial<Record<Screen, number>> = {
+    security: a.approvals.length,
+    missions: a.missions.filter((m) => ["running", "planning", "awaiting_approval", "paused"].includes(m.status)).length,
+    tasks: a.tasks.filter((t) => t.status !== "done").length,
+  };
   return (
-    <nav className="glass absolute left-3 top-20 bottom-28 z-30 flex w-12 flex-col items-center gap-1 rounded-2xl py-2">
-      {ITEMS.map((it) => (
-        <button key={it.id} title={it.label} aria-label={it.label} onClick={() => a.setScreen(it.id)}
-          className={`grid h-9 w-9 place-items-center rounded-xl text-base transition ${a.screen === it.id ? "bg-cyan-400/20 text-cyan-100 shadow-[0_0_14px_rgba(94,231,255,0.35)]" : "text-slate-400 hover:bg-white/5 hover:text-cyan-100"}`}>
-          {it.icon}
+    <nav className="glass nav absolute left-3 top-16 bottom-4 z-30 flex w-48 flex-col gap-0.5 rounded-2xl p-2">
+      {ITEMS.map((it) => it.id === null ? (
+        <div key={it.label} title={`${it.label} is built in Milestone 5`} aria-disabled
+          className="nav-item cursor-default opacity-35">
+          <span className="w-5 text-center">{it.icon}</span>
+          <span className="flex-1 truncate">{it.label}</span>
+          <span className="rounded border border-slate-600/50 px-1 text-[9px] text-slate-400">{it.milestone}</span>
+        </div>
+      ) : (
+        <button key={it.id} onClick={() => a.setScreen(it.id)} aria-current={a.screen === it.id}
+          className={`nav-item ${a.screen === it.id ? "nav-item--on" : ""}`}>
+          <span className="w-5 text-center">{it.icon}</span>
+          <span className="flex-1 truncate text-left">{it.label}</span>
+          {!!badge[it.id] && <span className={`rounded-full px-1.5 text-[10px] ${it.id === "security" ? "bg-amber-400/20 text-amber-200" : "bg-cyan-400/15 text-cyan-200"}`}>{badge[it.id]}</span>}
         </button>
       ))}
-      {a.approvals.length > 0 && (
-        <button onClick={() => a.setScreen("security")} title="Pending approvals"
-          className="mt-auto grid h-7 w-7 place-items-center rounded-full bg-amber-400/20 text-[11px] text-amber-200">{a.approvals.length}</button>
-      )}
+      <div className="mt-auto rounded-xl border border-cyan-400/10 p-2 text-[10px] leading-relaxed text-slate-500">
+        <div className="flex items-center gap-1.5 text-slate-300">
+          <span className={`h-1.5 w-1.5 rounded-full ${a.halted ? "bg-red-400" : a.online ? "bg-emerald-400" : "bg-slate-500"}`} />
+          {a.halted ? "Emergency stop on" : a.online ? "All actions approval-first" : "Core offline"}
+        </div>
+        <div className="mt-0.5">Local data · {a.models?.active === "ollama" ? a.models.ollama.model : a.models?.active ?? "…"}</div>
+      </div>
     </nav>
   );
 }

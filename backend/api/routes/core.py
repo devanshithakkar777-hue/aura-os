@@ -1,6 +1,10 @@
 """Health, agents, models, chat, conversations, activity."""
 from __future__ import annotations
 
+from datetime import date
+
+from backend.overview import OverviewOut, build as build_overview
+
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
@@ -151,6 +155,12 @@ def delete_memory(memory_id: str, request: Request):
     ct.db.delete_memory(memory_id)
     ct.db.log_activity("memory.deleted", "You deleted a memory", agent_id="knowledge")
     return {"ok": True}
+
+
+@router.get("/overview", response_model=OverviewOut)
+def overview(request: Request, today: date | None = None):
+    """Command Centre insights and the Your World graph (today = your local date, YYYY-MM-DD)."""
+    return build_overview(c(request), today)
 
 
 @router.get("/search")

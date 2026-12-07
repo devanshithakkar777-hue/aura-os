@@ -57,3 +57,28 @@ def test_model_recommendation_rules():
     assert system_metrics.recommend_model(16, [], 100)["model"] == "qwen3:4b"
     assert system_metrics.recommend_model(8, [], 100)["model"] == "qwen3:1.7b"
     assert system_metrics.recommend_model(32, rtx4060, 3)["model"] == "qwen3:1.7b"
+
+
+def test_overview_insights_and_world(client):
+    client.put("/api/v1/profile", json={"display_name": "Devanshi", "projects": ["BizIQ", "FinAura"],
+                                        "goals": ["Grow BizIQ to 100 users"], "onboarding_complete": True})
+    client.post("/api/v1/tasks", json={"title": "Fix BizIQ login", "due_date": "2026-01-01"})
+    client.post("/api/v1/tasks", json={"title": "Revise DBMS", "due_date": "2026-12-07"})
+    o = client.get("/api/v1/overview?today=2026-12-07").json()
+    assert o["display_name"] == "Devanshi"
+    ids = {i["id"] for i in o["insights"]}
+    assert {"tasks.overdue", "tasks.today"} <= ids
+    nodes = {n["id"]: n for n in o["nodes"]}
+    assert nodes["you"]["label"] == "Devanshi"
+    assert nodes["project:0"]["label"] == "BizIQ" and nodes["project:0"]["count"] == 1
+    assert nodes["integration:calendar"]["connected"] is False
+    edges = {(e["source"], e["target"]) for e in o["edges"]}
+    assert ("goal:0", "project:0") in edges and ("project:0", "tasks") in edges
+    assert o["counts"]["open_tasks"] == 2
+
+
+def test_overview_empty_is_honest(client):
+    o = client.get("/api/v1/overview").json()
+    ids = {i["id"] for i in o["insights"]}
+    assert "profile.setup" in ids
+    assert all(n["count"] in (0, None, 15) for n in o["nodes"])

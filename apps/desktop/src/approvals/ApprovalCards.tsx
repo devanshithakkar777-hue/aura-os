@@ -10,7 +10,7 @@ export function ApprovalCards() {
   const [editing, setEditing] = useState<string | null>(null);
   const [text, setText] = useState("");
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-36 z-20 flex justify-center gap-4 px-80" style={{ perspective: 900 }}>
+    <div className="pointer-events-none absolute inset-x-0 bottom-[220px] z-20 flex justify-center gap-4 px-80" style={{ perspective: 900 }}>
       <AnimatePresence>
         {a.approvals.slice(0, 3).map((ap, i) => (
           <motion.div key={ap.id} initial={{ opacity: 0, y: 40, rotateX: 35, scale: 0.9 }}

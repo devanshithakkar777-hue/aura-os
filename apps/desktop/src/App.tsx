@@ -1,10 +1,13 @@
 import { AgentInspector } from "./agents/AgentInspector";
-import { AgentPanel } from "./agents/AgentPanel";
 import { ApprovalCards } from "./approvals/ApprovalCards";
 import { CommandBar } from "./components/CommandBar";
 import { AuraScene } from "./components/core/AuraScene";
 import { TopBar } from "./components/TopBar";
-import { TaskPanel } from "./dashboard/TaskPanel";
+import { CommandHome } from "./command/CommandHome";
+import { MissionComposer } from "./command/MissionComposer";
+import { AgentsPage } from "./pages/AgentsPage";
+import { MissionControl } from "./pages/MissionControl";
+import { TasksPage } from "./pages/TasksPage";
 import { useAura } from "./lib/store";
 import { ConversationPanel } from "./pages/ConversationPanel";
 import { SettingsPanel } from "./settings/SettingsPanel";
@@ -26,12 +29,14 @@ export default function App() {
       <TopBar />
       <NavRail />
       {a.screen === "command" && <>
-        <AgentPanel />
-        <TaskPanel />
+        <CommandHome />
         <AgentInspector />
         <ApprovalCards />
       </>}
       <AnimatePresence mode="wait">
+        {a.screen === "missions" && <MissionControl key="missions" />}
+        {a.screen === "agents" && <AgentsPage key="agents" />}
+        {a.screen === "tasks" && <TasksPage key="tasks" />}
         {a.screen === "memory" && <MemoryExplorer key="memory" />}
         {a.screen === "security" && <SecurityCentre key="security" />}
         {a.screen === "system" && <SystemMonitor key="system" />}
@@ -41,6 +46,7 @@ export default function App() {
       <ConversationPanel />
       <CommandBar />
       <SettingsPanel />
+      <MissionComposer />
       {a.online && a.onboarded === false && <Onboarding />}
       {!a.online && (
         <div className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 translate-y-36 text-center text-sm text-slate-400">

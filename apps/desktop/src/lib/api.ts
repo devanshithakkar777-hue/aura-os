@@ -1,5 +1,5 @@
 import type {
-  Activity, Agent, Approval, ComponentsHealth, Conversation, Memory, Metrics, Policy, Profile, Recommendation, Tool, ConverseResult, Health, Message, ModelStatus, Task, TurnResult, VoiceStatus,
+  Activity, Agent, Approval, ComponentsHealth, Mission, MissionEvent, MissionKind, Overview, Conversation, Memory, Metrics, Policy, Profile, Recommendation, Tool, ConverseResult, Health, Message, ModelStatus, Task, TurnResult, VoiceStatus,
 } from "./types";
 
 export const API_BASE: string = (import.meta.env.VITE_AURA_API as string | undefined) ?? "http://127.0.0.1:8765";
@@ -74,7 +74,7 @@ export const api = {
     req<Approval>(`/approvals/${id}`, { method: "PATCH", body: JSON.stringify({ summary }) }),
   activity: (limit = 60) => req<Activity[]>(`/activity?limit=${limit}`),
   system: () => req<{ halted: boolean; data_dir: string; version: string }>("/system"),
-  emergencyStop: () => req<{ halted: boolean; cancelled: number }>("/system/emergency-stop", { method: "POST" }),
+  emergencyStop: () => req<{ halted: boolean; cancelled: number; missions_paused: number }>("/system/emergency-stop", { method: "POST" }),
   profile: () => req<{ profile_id: string; profile_dir: string; entitlements: { edition: string; note: string };
     secrets: { backend: string; configured: Record<string, boolean> } }>("/system/profile"),
   setSecret: (name: string, value: string) =>
@@ -98,6 +98,19 @@ export const api = {
   tools: () => req<Tool[]>("/tools"),
   resume: () => req<{ halted: boolean }>("/system/resume", { method: "POST" }),
   voiceStatus: () => req<VoiceStatus>("/voice/status"),
+  overview: (today: string) => req<Overview>(`/overview?today=${today}`),
+  missions: (status?: string) => req<Mission[]>(`/missions${status ? `?status=${status}` : ""}`),
+  mission: (id: string) => req<Mission>(`/missions/${id}`),
+  missionEvents: (id: string) => req<MissionEvent[]>(`/missions/${id}/events`),
+  createMission: (objective: string, kind: MissionKind, require_checkpoint_approval: boolean) =>
+    req<Mission>("/missions", { method: "POST", body: JSON.stringify({ objective, kind, require_checkpoint_approval }) }),
+  cancelMission: (id: string) => req<Mission>(`/missions/${id}/cancel`, { method: "POST" }),
+  retryMission: (id: string) => req<Mission>(`/missions/${id}/retry`, { method: "POST" }),
+  missionFile: async (id: string, name: string): Promise<string> => {
+    const res = await fetch(`${API_ROOT}/missions/${id}/files/${encodeURIComponent(name)}`, { headers: await authHeaders() });
+    if (!res.ok) throw await toError(res);
+    return res.text();
+  },
   converse: async (wav: Blob, conversation_id?: string | null): Promise<ConverseResult> => {
     const q = conversation_id ? `?conversation_id=${encodeURIComponent(conversation_id)}` : "";
     const res = await fetch(`${API_ROOT}/voice/converse${q}`, {

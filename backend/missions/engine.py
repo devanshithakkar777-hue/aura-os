@@ -161,7 +161,7 @@ class MissionEngine:
             if s["status"] in ("failed", "blocked", "running") or s["kind"] == "verify":
                 self._set_step(s["id"], status="pending", attempts=0, error="")
         self._cancel.discard(mission_id)
-        self._set(mission_id, status="running", error="", finished_at=None, receipt={})
+        self._set(mission_id, status="running", error="", finished_at=None, receipt={}, started_at=now_iso())
         self._event(mission_id, "retry", "Retrying from the last checkpoint")
         self.start(mission_id)
         return self.get(mission_id)  # type: ignore[return-value]
@@ -383,8 +383,11 @@ class MissionEngine:
                 self._set_step(s["id"], status="done" if status == "completed" else "skipped",
                                output=f"{sum(r['passed'] for r in results)}/{len(results)} criteria passed",
                                finished_at=now_iso())
-        self._finish(m["id"], status, "" if status == "completed" else "See the receipt for what is missing",
-                     results)
+        first_error = next((s["error"] for s in steps if s["error"] and s["status"] in ("blocked", "failed")), "")
+        failed_checks = [r["description"] for r in results if not r["passed"]]
+        error = "" if status == "completed" else first_error or (
+            "Not met: " + "; ".join(failed_checks) if failed_checks else "See the receipt")
+        self._finish(m["id"], status, error, results)
 
     def _finish(self, mission_id: str, status: str, error: str, results: list | None = None) -> None:
         m = self.db._one("SELECT * FROM missions WHERE id = ?", (mission_id,))

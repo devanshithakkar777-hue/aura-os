@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "./api";
 import type {
-  Activity, Agent, Approval, CoreState, ConverseResult, Dashboard, Health, Message, ModelStatus, Route, Screen, Task, TurnResult, VoiceStatus,
+  Activity, Agent, Approval, CoreState, ConverseResult, Dashboard, Health, Message, Metrics, Mission, MissionKind, ModelStatus, Overview, Route, Screen, Task, TurnResult, VoiceStatus,
 } from "./types";
 import { useVoice } from "../voice/useVoice";
 
@@ -31,6 +31,11 @@ async function notify(title: string, body: string) {
   } catch { /* notifications unavailable */ }
 }
 
+/** Your local calendar date (due dates are local, not UTC). */
+export function localDate(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 function useAuraState() {
   const [online, setOnline] = useState(false);
   const [health, setHealth] = useState<Health | null>(null);
@@ -52,6 +57,11 @@ function useAuraState() {
   const [halted, setHalted] = useState(false);
   const [screen, setScreen] = useState<Screen>("command");
   const [onboarded, setOnboarded] = useState<boolean | null>(null);
+  const [missions, setMissions] = useState<Mission[]>([]);
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [metrics, setMetrics] = useState<Metrics | null>(null);
+  const [composer, setComposer] = useState<{ kind: MissionKind; objective: string } | null>(null);
+  const [focusMission, setFocusMission] = useState<string | null>(null);
   const seenApprovals = useRef<Set<string> | null>(null);
   const [settings, setSettingsState] = useState<Settings>(loadSettings);
   const levelRef = useRef(0);
@@ -73,10 +83,11 @@ function useAuraState() {
 
   const refresh = useCallback(async () => {
     try {
-      const [h, t, a, act, sys] = await Promise.all([
-        api.health(), api.tasks(), api.approvals("pending"), api.activity(60), api.system(),
+      const [h, t, a, act, sys, ms, ov] = await Promise.all([
+        api.health(), api.tasks(), api.approvals("pending"), api.activity(60), api.system(), api.missions(),
+        api.overview(localDate()),
       ]);
-      setHealth(h); setTasks(t); setApprovals(a); setActivity(act); setHalted(sys.halted);
+      setHealth(h); setTasks(t); setApprovals(a); setActivity(act); setHalted(sys.halted); setMissions(ms); setOverview(ov);
       if (seenApprovals.current) {
         const fresh = a.filter((x) => !seenApprovals.current!.has(x.id));
         if (fresh.length) void notify("AURA needs your approval", `${fresh[0].action_type}: ${fresh[0].summary.slice(0, 120)}`);
@@ -108,7 +119,10 @@ function useAuraState() {
       void refresh();
       api.models().then(setModels).catch(() => undefined);
     }, 5000);
-    return () => { alive = false; window.clearInterval(id); };
+    const metricsTick = () => { if (!document.hidden) api.metrics().then(setMetrics).catch(() => undefined); };
+    metricsTick();
+    const mid = window.setInterval(metricsTick, 3000);
+    return () => { alive = false; window.clearInterval(id); window.clearInterval(mid); };
   }, [refresh]);
 
   const flash = (state: CoreState, ms: number) => {
@@ -183,6 +197,23 @@ function useAuraState() {
     void refresh();
   }, [refresh, voice]);
 
+  // Poll faster while a mission is running so progress animates in near real time.
+  const missionRunning = missions.some((m) => m.status === "running" || m.status === "planning");
+  useEffect(() => {
+    if (!missionRunning) return;
+    const id = window.setInterval(() => { api.missions().then(setMissions).catch(() => undefined); }, 1500);
+    return () => window.clearInterval(id);
+  }, [missionRunning]);
+
+  const startMission = async (objective: string, kind: MissionKind, checkpoint: boolean) => {
+    const m = await api.createMission(objective, kind, checkpoint);
+    setComposer(null);
+    setFocusMission(m.id);
+    flash("executing", 1500);
+    void refresh();
+    return m;
+  };
+
   const resume = async () => { await api.resume(); setHalted(false); setNotice(null); void refresh(); };
 
   // Tray menu "Emergency stop" arrives as a Tauri event.
@@ -204,10 +235,18 @@ function useAuraState() {
     notice, setNotice, route, dashboard, setDashboard, selectedAgent, setSelectedAgent, chatOpen, setChatOpen,
     settingsOpen, setSettingsOpen, settings, setSettings, levelRef, voice, sendText, newConversation,
     openConversation, decide, refresh, halted, emergencyStop, resume, screen, setScreen, onboarded, setOnboarded,
+    missions, overview, metrics, composer, setComposer, startMission, focusMission, setFocusMission, missionRunning,
   };
 }
 
 export type Aura = ReturnType<typeof useAuraState>;
+
+/** What the core shows: the emergency stop and running missions are real states too. */
+export function displayState(a: Aura): CoreState {
+  if (a.halted && a.coreState === "idle") return "error";
+  if (a.coreState === "idle" && a.missionRunning) return "executing";
+  return a.coreState;
+}
 const Ctx = createContext<Aura | null>(null);
 
 export function AuraProvider({ children }: { children: ReactNode }) {

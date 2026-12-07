@@ -8,7 +8,7 @@ export function Workspace({ title, subtitle, actions, children }: {
   return (
     <motion.section initial={{ opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 16 }} transition={{ type: "spring", stiffness: 210, damping: 26 }}
-      className="holo absolute left-20 right-4 top-16 bottom-28 z-20 flex flex-col overflow-hidden">
+      className="holo absolute left-[216px] right-4 top-16 bottom-28 z-20 flex flex-col overflow-hidden">
       <header className="flex items-end justify-between border-b border-cyan-400/10 px-6 py-4">
         <div>
           <h1 className="text-xl font-semibold text-cyan-50">{title}</h1>

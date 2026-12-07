@@ -17,7 +17,14 @@ export type Health = S["HealthOut"];
 export type ComponentsHealth = S["ComponentsHealthOut"];
 export type Memory = S["MemoryOut"];
 export type Profile = S["PersonalProfile"];
-export type Screen = "command" | "missions" | "memory" | "security" | "system" | "integrations" | "profile";
+export type Mission = S["MissionOut"];
+export type MissionStep = S["StepOut"];
+export type MissionEvent = S["EventOut"];
+export type Overview = S["OverviewOut"];
+export type Insight = S["Insight"];
+export type WorldNode = S["WorldNode"];
+export type MissionKind = Mission["kind"];
+export type Screen = "command" | "missions" | "agents" | "tasks" | "memory" | "security" | "system" | "integrations" | "profile";
 
 export interface Gpu { name: string; vram_total_mb: number | null; vram_used_mb: number | null; utilization_pct: number | null; temperature_c: number | null }
 export interface Metrics {

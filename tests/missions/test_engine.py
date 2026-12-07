@@ -183,3 +183,19 @@ def test_mission_api(client, container):
     assert client.get("/api/v1/missions?status=active").status_code == 200
     assert client.post(f"/api/v1/missions/{mid}/cancel").status_code == 409
     assert client.get("/api/v1/missions/msn_nope").status_code == 404
+
+
+def test_detect_mission_phrases():
+    from backend.orchestrator.workflow import detect_mission
+    assert detect_mission("Start a mission to research scholarships in Germany") == ("general", "research scholarships in Germany")
+    assert detect_mission("Hey AURA, launch a plan mission for my exam week") == ("plan", "my exam week")
+    assert detect_mission("what is a mission statement") is None
+
+
+def test_chat_starts_mission(settings):
+    ct = make(settings, WorkRouter())
+    r = ct.supervisor.handle(__import__("backend.orchestrator.state", fromlist=["TurnInput"]).TurnInput(
+        message="Start a mission to write a blog post about Pune", source="text"))
+    ms = ct.missions.list()
+    assert len(ms) == 1 and ms[0]["conversation_id"] == r.conversation_id
+    assert any("Started mission" in n for n in r.assistant_message.meta["notes"])

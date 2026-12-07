@@ -45,5 +45,9 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
     supervisor.embedder = Embedder(settings.ollama_host, settings.embed_model, db)
     missions = MissionEngine(db, registry, router, broker, supervisor, settings.missions_dir,
                              threaded=threaded_missions)
+    from backend.missions.models import MissionIn
+
+    supervisor.mission_starter = lambda objective, kind, cid: missions.create(
+        MissionIn(objective=objective, kind=kind, conversation_id=cid))
     return Container(settings, db, registry, router, broker, supervisor, VoiceService(settings), secrets,
                      entitlements, missions)

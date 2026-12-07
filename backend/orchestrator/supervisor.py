@@ -69,6 +69,7 @@ class Supervisor:
         self.entitlements = entitlements or Entitlements()
         self.halted = False  # set by the emergency stop
         self.embedder = None  # semantic memory (set by the container); keyword fallback when None
+        self.mission_starter = None  # callable(objective, kind, conversation_id) -> mission, set by the container
 
     # ------------------------------------------------------------------
     def handle(self, turn: TurnInput) -> TurnResult:
@@ -104,6 +105,19 @@ class Supervisor:
             blocked.append("emergency stop is active: no actions taken")
             notes.append("Emergency stop is active, so AURA took no actions. Resume from the status bar.")
             detected_tasks, detected_sensitive = [], []
+        mission_req = workflow.detect_mission(turn.message)
+        if mission_req and self.mission_starter is not None:
+            if self.halted:
+                blocked.append("emergency stop is active: mission not started")
+            else:
+                try:
+                    kind, objective = mission_req
+                    mission = self.mission_starter(objective, kind, cid)
+                    notes.append(f"Started mission \"{mission['title']}\" with {len(mission['steps'])} steps "
+                                 f"(status: {mission['status']}). Progress is on the Missions screen.")
+                    detected_tasks = []  # the mission covers it
+                except Exception as exc:  # noqa: BLE001
+                    blocked.append(f"mission not started: {exc}")
         for action in detected_tasks:
             owner = self.registry.get(TOOL_OWNERS["tasks.create_draft"])
             ev = self.broker.evaluate(owner, action.tool)
