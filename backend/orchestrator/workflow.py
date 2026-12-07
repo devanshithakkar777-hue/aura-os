@@ -36,6 +36,8 @@ SENSITIVE = [
      "Make a purchase"),
     ("terminal.execute", re.compile(r"\b(?:run|execute)\b.*\b(?:command|script|terminal|powershell|cmd)\b", re.I),
      "Execute a terminal command"),
+    ("browser.fetch", re.compile(r"\b(?:read|open|fetch|look at|summari[sz]e|check)\b.*https?://", re.I),
+     "Read a web page"),
     ("calendar.create_event", re.compile(r"\b(?:schedule|book|add)\b.*\b(?:meeting|event|call)\b.*\b(?:calendar|invite)\b", re.I),
      "Create a calendar event"),
 ]
@@ -76,6 +78,25 @@ def detect_tasks(message: str) -> list[DetectedAction]:
     return found
 
 
+QUOTED = re.compile(r"`([^`]{1,500})`|\"([^\"]{1,500})\"")
+URL = re.compile(r"https?://[^\s<>\"')]+")
+EXECUTABLE_FROM_CHAT = {"terminal.execute", "files.delete", "browser.fetch"}
+
+
+def _exact_args(tool: str, message: str) -> dict | None:
+    """Executable tools need exact arguments from you: a command or path in `backticks` or
+    "quotes", or a full link. Without them AURA asks instead of guessing."""
+    quoted = next((a or b for a, b in QUOTED.findall(message)), None)
+    if tool == "terminal.execute":
+        return {"command": quoted} if quoted else None
+    if tool == "files.delete":
+        return {"path": quoted} if quoted else None
+    if tool == "browser.fetch":
+        m = URL.search(message)
+        return {"url": m.group(0).rstrip(".,")} if m else None
+    return {}
+
+
 def detect_sensitive(message: str) -> list[DetectedAction]:
     found: list[DetectedAction] = []
     for tool, pat, label in SENSITIVE:
@@ -83,6 +104,9 @@ def detect_sensitive(message: str) -> list[DetectedAction]:
             continue
         if pat.search(message):
             args: dict = {"request": message[:500]}
+            if tool in EXECUTABLE_FROM_CHAT:
+                exact = _exact_args(tool, message)
+                args = exact if exact is not None else {"request": message[:500], "incomplete": True}
             emails = EMAIL.findall(message)
             if emails and tool == "email.send":
                 args["recipients"] = emails

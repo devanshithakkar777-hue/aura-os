@@ -13,7 +13,7 @@ from backend.agents.base import AgentProfile
 from backend.approvals.policies import Permission, get_policy
 from backend.memory.store import Database, new_id, now_iso
 
-EXECUTION_NOTE = "Decision recorded. AURA v0.1 never executes external actions."
+EXECUTION_NOTE = "Decision recorded."
 
 
 class ApprovalError(ValueError):
@@ -34,6 +34,7 @@ class ApprovalBroker:
         self.db = db
         self.ttl = timedelta(hours=ttl_hours)
         self.listeners: list = []  # called after every decision (desktop, voice, expiry)
+        self.executor = None  # ToolService.execute_approved: runs approved local tools
 
     def evaluate(self, agent: AgentProfile, tool: str) -> Evaluation:
         policy = get_policy(tool)
@@ -109,13 +110,17 @@ class ApprovalBroker:
     def _decide(self, approval_id: str, status: str, note: str, via: str) -> dict[str, Any]:
         a = self._pending(approval_id)
         self.db.update_approval(approval_id, {"status": status, "decision_note": note, "decided_at": now_iso()})
+        if status == "approved" and self.executor is not None:
+            # Runs only what you approved, with the arguments shown on the card.
+            fields = self.executor(self.db.get_approval(approval_id))
+            if fields:
+                self.db.update_approval(approval_id, fields)
         self.db.log_activity(f"approval.{status}", f"You {status} {a['action_type']} ({via})",
                              agent_id=a["agent_id"], detail={"approval_id": approval_id, "via": via})
         self._notify()
         return self.db.get_approval(approval_id)  # type: ignore[return-value]
 
     def approve(self, approval_id: str, via: str = "desktop") -> dict[str, Any]:
-        # Intentionally no execution path here.
         return self._decide(approval_id, "approved", EXECUTION_NOTE, via)
 
     def reject(self, approval_id: str, reason: str = "", via: str = "desktop") -> dict[str, Any]:

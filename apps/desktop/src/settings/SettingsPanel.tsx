@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { api } from "../lib/api";
 import { isTauri, useAura } from "../lib/store";
 import type { ComponentsHealth } from "../lib/types";
+import { FolderAccess } from "./FolderAccess";
 
 type Profile = Awaited<ReturnType<typeof api.profile>>;
 
@@ -87,6 +88,9 @@ export function SettingsPanel() {
             <Row label="Wake word · “Hey AURA”" ok={v.wake.ready} detail={v.wake.reason} />
             <div className="mt-1 text-[11px] text-slate-500">Voice: {v.persona.voice}. Personality: {v.persona.personality}.</div>
           </>}
+
+          <div className="panel-title mt-5">Folders AURA may use</div>
+          <FolderAccess />
 
           <div className="panel-title mt-5">System health</div>
           {health ? <>

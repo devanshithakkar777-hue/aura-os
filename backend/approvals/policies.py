@@ -1,7 +1,9 @@
 """Permission classification for every action an agent can propose.
 
 AUTOMATIC  - runs without asking (scoped, local, reversible).
-APPROVAL   - goes to the approval queue; v0.1 records the decision but never executes.
+APPROVAL   - goes to the approval queue; local tools run only after you approve (Milestone 4).
+             Tools that reach other people or money (email, forms, payments, GitHub) stay
+             record-only until a connector exists and you enable it.
 RESTRICTED - approval plus a high-risk flag (terminal commands).
 CONNECTION - needs an explicit account connection first (none exist in v0.1).
 """
@@ -40,11 +42,16 @@ POLICIES: dict[str, ActionPolicy] = {p.tool: p for p in [
     ActionPolicy("email.send", "Send email", Permission.APPROVAL, "high"),
     ActionPolicy("forms.submit", "Submit application", Permission.APPROVAL, "high"),
     ActionPolicy("github.modify", "Modify GitHub repository", Permission.APPROVAL, "high"),
-    ActionPolicy("files.delete", "Delete files", Permission.APPROVAL, "high"),
+    ActionPolicy("files.delete", "Move files to AURA's trash", Permission.APPROVAL, "high"),
     ActionPolicy("payments.purchase", "Make a purchase", Permission.APPROVAL, "high"),
     ActionPolicy("terminal.execute", "Execute terminal command", Permission.RESTRICTED, "high"),
     ActionPolicy("accounts.access", "Access private account", Permission.CONNECTION, "high"),
     ActionPolicy("mission.checkpoint", "Approve mission checkpoint", Permission.APPROVAL, "medium"),
+    ActionPolicy("files.read", "Read a local file", Permission.AUTOMATIC, "low"),
+    ActionPolicy("files.list", "List a local folder", Permission.AUTOMATIC, "low"),
+    ActionPolicy("files.write", "Write a local file", Permission.APPROVAL, "medium"),
+    ActionPolicy("browser.fetch", "Open a web page (read-only)", Permission.APPROVAL, "low"),
+    ActionPolicy("desktop.open", "Open a file or link on your desktop", Permission.APPROVAL, "medium"),
 ]}
 
 

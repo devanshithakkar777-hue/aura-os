@@ -79,6 +79,9 @@ class ApprovalOut(Out):
     created_at: str
     expires_at: str
     decided_at: str | None = None
+    execution_status: Literal["not_executed", "succeeded", "failed", "not_executable"] = "not_executed"
+    result: dict[str, Any] = Field(default_factory=dict)
+    executed_at: str | None = None
 
 
 class ActivityOut(Out):

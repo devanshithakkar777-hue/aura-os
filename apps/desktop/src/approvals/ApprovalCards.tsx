@@ -4,7 +4,10 @@ import { AGENT_COLORS } from "../lib/agentMeta";
 import { api } from "../lib/api";
 import { useAura } from "../lib/store";
 
-/** Approval requests float above the command bar as holographic cards. Approving never executes in v0.1. */
+/** Approval requests float above the command bar as holographic cards. Approving runs local tools exactly as shown;
+ *  actions that reach other people or money have no connector and are only recorded. */
+const EXECUTABLE = new Set(["files.write", "files.delete", "terminal.execute", "browser.fetch", "desktop.open"]);
+
 export function ApprovalCards() {
   const a = useAura();
   const [editing, setEditing] = useState<string | null>(null);
@@ -29,7 +32,8 @@ export function ApprovalCards() {
             )}
             <div className="mt-2 font-mono text-[10px] text-slate-500">
               tool: {ap.tool}
-              {Object.entries(ap.arguments).filter(([k]) => k !== "request").map(([k, v]) => <div key={k}>{k}: {JSON.stringify(v)}</div>)}
+              {Object.entries(ap.arguments).filter(([k]) => !["request", "content"].includes(k)).map(([k, v]) => <div key={k} className="break-all">{k}: {JSON.stringify(v)}</div>)}
+              {typeof ap.arguments.content === "string" && <pre className="mt-1 max-h-20 overflow-y-auto whitespace-pre-wrap rounded bg-black/30 p-1">{String(ap.arguments.content).slice(0, 600)}</pre>}
             </div>
             <div className="mt-3 flex gap-2">
               {editing === ap.id ? (
@@ -42,7 +46,7 @@ export function ApprovalCards() {
                 </>
               )}
             </div>
-            <div className="mt-2 text-[10px] text-slate-500">Say “approve” or “reject”. AURA v0.1 records decisions only; nothing is sent.</div>
+            <div className="mt-2 text-[10px] text-slate-500">Say “approve” or “reject”. {EXECUTABLE.has(ap.tool) ? "Approving runs this on your computer exactly as shown." : ap.tool === "mission.checkpoint" ? "Approving lets the mission continue." : "No connector: approving records the decision; nothing is sent."}</div>
           </motion.div>
         ))}
       </AnimatePresence>

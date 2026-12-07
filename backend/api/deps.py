@@ -11,6 +11,7 @@ from backend.licensing import Entitlements
 from backend.memory.embeddings import Embedder
 from backend.memory.store import Database
 from backend.missions.engine import MissionEngine
+from backend.tools.service import ToolService
 from backend.models.router import ModelRouter
 from backend.orchestrator.supervisor import Supervisor
 from backend.voice.service import VoiceService
@@ -28,6 +29,7 @@ class Container:
     secrets: SecretStore
     entitlements: Entitlements
     missions: MissionEngine
+    tools: ToolService
 
 
 def build_container(settings: Settings | None = None, router: ModelRouter | None = None,
@@ -43,11 +45,12 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
     broker = ApprovalBroker(db, settings.approval_ttl_hours)
     supervisor = Supervisor(db, registry, router, broker, entitlements)
     supervisor.embedder = Embedder(settings.ollama_host, settings.embed_model, db)
+    tools = ToolService(db, settings, broker, registry, supervisor)
     missions = MissionEngine(db, registry, router, broker, supervisor, settings.missions_dir,
-                             threaded=threaded_missions)
+                             threaded=threaded_missions, tools=tools)
     from backend.missions.models import MissionIn
 
     supervisor.mission_starter = lambda objective, kind, cid: missions.create(
         MissionIn(objective=objective, kind=kind, conversation_id=cid))
     return Container(settings, db, registry, router, broker, supervisor, VoiceService(settings), secrets,
-                     entitlements, missions)
+                     entitlements, missions, tools)

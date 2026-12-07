@@ -167,6 +167,28 @@
             "title": "Decision Note",
             "type": "string"
           },
+          "executed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Executed At"
+          },
+          "execution_status": {
+            "default": "not_executed",
+            "enum": [
+              "not_executed",
+              "succeeded",
+              "failed",
+              "not_executable"
+            ],
+            "title": "Execution Status",
+            "type": "string"
+          },
           "expires_at": {
             "title": "Expires At",
             "type": "string"
@@ -174,6 +196,11 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
           },
           "risk": {
             "enum": [
@@ -217,7 +244,10 @@
           "decision_note",
           "created_at",
           "expires_at",
-          "decided_at"
+          "decided_at",
+          "execution_status",
+          "result",
+          "executed_at"
         ],
         "title": "ApprovalOut",
         "type": "object"
@@ -415,6 +445,22 @@
           "created_at"
         ],
         "title": "EventOut",
+        "type": "object"
+      },
+      "Folders": {
+        "properties": {
+          "folders": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Folders",
+            "type": "array"
+          }
+        },
+        "required": [
+          "folders"
+        ],
+        "title": "Folders",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -1200,6 +1246,7 @@
             "enum": [
               "analyse",
               "draft",
+              "tool",
               "approval",
               "verify"
             ],
@@ -1496,6 +1543,38 @@
           }
         },
         "title": "TaskPatch",
+        "type": "object"
+      },
+      "ToolRequest": {
+        "properties": {
+          "agent_id": {
+            "default": "personal",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "arguments": {
+            "additionalProperties": true,
+            "title": "Arguments",
+            "type": "object"
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "title": "ToolRequest",
         "type": "object"
       },
       "TurnInput": {
@@ -3069,6 +3148,57 @@
         "summary": "Emergency Stop"
       }
     },
+    "/api/v1/system/folders": {
+      "get": {
+        "operationId": "get_folders_api_v1_system_folders_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Folders"
+      },
+      "put": {
+        "description": "Only you can change this (from Settings). Agents have no tool that edits it.",
+        "operationId": "put_folders_api_v1_system_folders_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Folders"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Folders"
+      }
+    },
     "/api/v1/system/metrics": {
       "get": {
         "operationId": "metrics_api_v1_system_metrics_get",
@@ -3343,6 +3473,92 @@
           }
         },
         "summary": "Tools"
+      }
+    },
+    "/api/v1/tools/runs": {
+      "get": {
+        "operationId": "tool_runs_api_v1_tools_runs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tool Runs"
+      }
+    },
+    "/api/v1/tools/{tool}/request": {
+      "post": {
+        "description": "Ask for a tool on behalf of an agent. Automatic tools run now; others become an approval.",
+        "operationId": "request_tool_api_v1_tools__tool__request_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tool",
+            "required": true,
+            "schema": {
+              "title": "Tool",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Tool"
       }
     },
     "/api/v1/voice/converse": {

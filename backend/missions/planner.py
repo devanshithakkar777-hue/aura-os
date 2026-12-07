@@ -54,10 +54,13 @@ TEMPLATES: dict[str, list[tuple[str, str, str | None]]] = {
 }
 
 PLAN_PROMPT = """You plan missions for AURA, a personal AI operating system. Reply with JSON only, no prose.
-Schema: {"title": str, "steps": [{"title": str, "agent_id": str, "kind": "analyse"|"draft", "instructions": str}],
-"assumptions": [str], "missing_information": [str]}
-Rules: 2 to 6 steps. agent_id must be one of: AGENTS. Steps produce written deliverables only; AURA cannot
-browse, send messages or change files outside the mission workspace in this version. Do not invent facts."""
+Schema: {"title": str, "steps": [{"title": str, "agent_id": str, "kind": "analyse"|"draft"|"tool",
+"instructions": str, "tool": str, "arguments": object}], "assumptions": [str], "missing_information": [str]}
+Rules: 2 to 6 steps. agent_id must be one of: AGENTS.
+Tool steps are optional and only for: browser.fetch {"url"} (read a public page the user named),
+files.read {"path"}, files.list {"path"}, terminal.execute {"command"} (tests/builds inside the mission folder).
+Tool steps that need approval pause until the user approves. AURA cannot send messages, pay or submit forms.
+Never invent URLs: use browser.fetch only for addresses given in the objective. Do not invent facts."""
 
 
 def infer_kind(objective: str) -> str:
@@ -111,6 +114,24 @@ def _extract_json(text: str) -> dict:
     return json.loads(match.group(0))
 
 
+PLANNABLE_TOOLS = {"browser.fetch", "files.read", "files.list", "terminal.execute"}
+
+
+def _planned(registry: AgentRegistry, s: dict, objective: str) -> PlannedStep:
+    agent = s.get("agent_id") if s.get("agent_id") in AGENT_IDS else "personal"
+    kind = s.get("kind") if s.get("kind") in ("analyse", "draft", "tool") else "draft"
+    tool, args = s.get("tool"), s.get("arguments") if isinstance(s.get("arguments"), dict) else {}
+    if kind == "tool":
+        url = str(args.get("url", ""))
+        if tool not in PLANNABLE_TOOLS or (tool == "browser.fetch" and url not in objective):
+            kind, tool, args = "draft", None, {}  # unknown tool or invented URL: downgrade to a written step
+        elif tool not in registry.get(agent).allowed_tools:
+            agent = next((a.id for a in registry.all() if tool in a.allowed_tools), agent)
+    return PlannedStep(title=str(s.get("title", "Step"))[:160], agent_id=agent, kind=kind,  # type: ignore[arg-type]
+                       instructions=str(s.get("instructions", ""))[:2000], tool=tool if kind == "tool" else None,
+                       arguments=args if kind == "tool" else {})
+
+
 def model_plan(router, registry: AgentRegistry, objective: str, kind: str, checkpoint: bool) -> MissionPlan | None:
     prompt = PLAN_PROMPT.replace("AGENTS", ", ".join(AGENT_IDS))
     try:
@@ -122,9 +143,7 @@ def model_plan(router, registry: AgentRegistry, objective: str, kind: str, check
         return None
     try:
         data = _extract_json(resp.text)
-        steps = [PlannedStep(**{**s, "agent_id": s.get("agent_id") if s.get("agent_id") in AGENT_IDS else "personal",
-                                "kind": s.get("kind") if s.get("kind") in ("analyse", "draft") else "draft"})
-                 for s in data.get("steps", [])][:6]
+        steps = [_planned(registry, s, objective) for s in data.get("steps", [])][:6]
         plan = MissionPlan(title=str(data.get("title") or _title(objective))[:120],
                            steps=_with_checkpoint(steps, checkpoint),
                            assumptions=[str(a) for a in data.get("assumptions", [])][:6],

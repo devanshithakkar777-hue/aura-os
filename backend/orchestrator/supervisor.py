@@ -34,6 +34,12 @@ TOOL_OWNERS = {
     "payments.purchase": "finance",
     "terminal.execute": "developer",
     "calendar.create_event": "executive",
+    "browser.fetch": "research",
+}
+NEEDS_EXACT = {
+    "terminal.execute": "Put the exact command in backticks, for example `npm test`, and say which folder.",
+    "files.delete": "Put the exact file path in backticks, for example `notes/old.md`.",
+    "browser.fetch": "Include the full link starting with https://.",
 }
 
 LANGUAGES = {"en": "English", "hi": "Hindi", "gu": "Gujarati", "de": "German"}
@@ -130,6 +136,10 @@ class Supervisor:
                 notes.append(f"Added task \"{task['title']}\"" + (f" (due {task['due_date']})" if task["due_date"] else ""))
 
         for action in detected_sensitive:
+            if action.arguments.get("incomplete"):
+                notes.append(f"Did not queue {action.tool}: {NEEDS_EXACT.get(action.tool, 'details are missing')} "
+                             "AURA never guesses commands, paths or links.")
+                continue
             owner = self.registry.get(TOOL_OWNERS.get(action.tool, agent.id))
             ev = self.broker.evaluate(owner, action.tool)
             if ev.decision == "queue":

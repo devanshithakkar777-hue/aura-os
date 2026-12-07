@@ -16,7 +16,7 @@ from typing import Any, Iterator
 from backend.memory.migrations import current_version, migrate
 
 
-JSON_FIELDS = {"meta", "arguments", "detail", "plan", "receipt"}
+JSON_FIELDS = {"meta", "arguments", "detail", "plan", "receipt", "result"}
 
 
 def now_iso() -> str:

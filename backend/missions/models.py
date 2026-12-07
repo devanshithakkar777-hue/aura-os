@@ -10,7 +10,7 @@ from backend.contracts import Out
 MissionKind = Literal["research", "build", "create", "automate", "analyze", "plan", "execute", "learn", "general"]
 MissionStatus = Literal["planning", "running", "awaiting_approval", "paused", "completed", "partial", "blocked",
                         "failed", "cancelled"]
-StepKind = Literal["analyse", "draft", "approval", "verify"]
+StepKind = Literal["analyse", "draft", "tool", "approval", "verify"]
 StepStatus = Literal["pending", "running", "waiting", "done", "failed", "blocked", "skipped"]
 CheckType = Literal["steps_completed", "artifact_exists", "artifact_contains", "approval_obtained", "min_length"]
 
@@ -30,6 +30,8 @@ class PlannedStep(BaseModel):
     agent_id: str
     kind: StepKind = "draft"
     instructions: str = Field("", max_length=2000)
+    tool: str | None = None  # for kind == "tool"
+    arguments: dict[str, Any] = Field(default_factory=dict)
 
 
 class MissionPlan(BaseModel):

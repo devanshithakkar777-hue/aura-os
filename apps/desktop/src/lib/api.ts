@@ -98,6 +98,8 @@ export const api = {
   tools: () => req<Tool[]>("/tools"),
   resume: () => req<{ halted: boolean }>("/system/resume", { method: "POST" }),
   voiceStatus: () => req<VoiceStatus>("/voice/status"),
+  folders: () => req<{ folders: string[]; documents_dir: string }>("/system/folders"),
+  setFolders: (folders: string[]) => req<{ folders: string[]; documents_dir: string }>("/system/folders", { method: "PUT", body: JSON.stringify({ folders }) }),
   overview: (today: string) => req<Overview>(`/overview?today=${today}`),
   missions: (status?: string) => req<Mission[]>(`/missions${status ? `?status=${status}` : ""}`),
   mission: (id: string) => req<Mission>(`/missions/${id}`),

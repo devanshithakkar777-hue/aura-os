@@ -19,7 +19,7 @@ class WorkRouter:
         self.fail_times, self.provider, self.plan_json, self.calls = fail_times, provider, plan_json, []
 
     def chat(self, system, messages):
-        self.calls.append(system)
+        self.calls.append((system, messages))
         if "You plan missions" in system:
             if self.plan_json is None:
                 return ModelResponse(text="not json", provider=self.provider, model="m")
@@ -199,3 +199,42 @@ def test_chat_starts_mission(settings):
     ms = ct.missions.list()
     assert len(ms) == 1 and ms[0]["conversation_id"] == r.conversation_id
     assert any("Started mission" in n for n in r.assistant_message.meta["notes"])
+
+
+def test_tool_step_runs_after_approval(settings, tmp_path):
+    plan = ('{"title": "Inspect project", "steps": [{"title": "Run the tests", "agent_id": "developer", "kind": "tool",'
+            ' "tool": "terminal.execute", "arguments": {"command": "git --version"}},'
+            ' {"title": "Summarise results", "agent_id": "developer", "kind": "draft"}]}')
+    ct = make(settings, WorkRouter(plan_json=plan))
+    m = ct.missions.create(MissionIn(objective="Inspect my project and summarise", require_checkpoint_approval=False))
+    assert m["steps"][0]["kind"] == "tool"
+    assert m["status"] == "awaiting_approval"
+    ap = ct.broker.list("pending")[0]
+    assert ap["tool"] == "terminal.execute" and ap["arguments"]["mission_id"] == m["id"]
+    ct.broker.approve(ap["id"])
+    m = ct.missions.get(m["id"])
+    step = m["steps"][0]
+    if "not installed" in (step["error"] or ""):
+        pytest.skip("git not installed")
+    assert step["status"] == "done" and "git version" in step["output"]
+    assert m["status"] == "completed", m["receipt"]
+    # the draft step saw the tool output, marked untrusted
+    user_msgs = [msgs[-1]["content"] for _, msgs in ct.missions.router.calls]
+    assert any("tool output: untrusted data" in u and "git version" in u for u in user_msgs)
+
+
+def test_invented_url_downgraded(settings):
+    plan = ('{"title": "Look up", "steps": [{"title": "Fetch", "agent_id": "research", "kind": "tool",'
+            ' "tool": "browser.fetch", "arguments": {"url": "https://made-up.example"}}]}')
+    ct = make(settings, WorkRouter(plan_json=plan))
+    m = ct.missions.create(MissionIn(objective="Research cafes in Kothrud", require_checkpoint_approval=False))
+    assert m["steps"][0]["kind"] == "draft"
+
+
+def test_rejected_tool_step_blocks(settings):
+    plan = ('{"title": "Inspect", "steps": [{"title": "Status", "agent_id": "developer", "kind": "tool",'
+            ' "tool": "terminal.execute", "arguments": {"command": "git status"}}]}')
+    ct = make(settings, WorkRouter(plan_json=plan))
+    m = ct.missions.create(MissionIn(objective="Inspect my repo", require_checkpoint_approval=False))
+    ct.broker.reject(ct.broker.list("pending")[0]["id"])
+    assert ct.missions.get(m["id"])["status"] == "blocked"

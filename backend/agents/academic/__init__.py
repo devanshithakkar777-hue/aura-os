@@ -8,5 +8,5 @@ PROFILE = AgentProfile(
     description='Syllabus tracking, exam preparation, assignments, CGPA calculations and academic planning at MIT-WPU.',
     keywords=["exam", "syllabus", "assignment", "cgpa", "gpa", "semester", "lecture", "course", "university", "college", "study", "quiz", "marks", "grade", "mit-wpu", "professor", "viva", "practical"],
     capabilities=["Track syllabus progress", "Plan exam revision", "Break down assignments", "Calculate CGPA"],
-    allowed_tools=["filesystem.search", "tasks.create_draft"],
+    allowed_tools=["filesystem.search", "tasks.create_draft", "files.read", "files.list"],
 )

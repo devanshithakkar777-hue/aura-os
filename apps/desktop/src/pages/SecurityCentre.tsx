@@ -37,7 +37,7 @@ export function SecurityCentre() {
               </div>
             ))}
           </div>
-          <p className="mt-3 text-[11px] text-slate-500">Policies live in code (backend/approvals/policies.py). Agents cannot change them. Approved actions are recorded; real execution arrives with Milestone 4 tools, each still gated here.</p>
+          <p className="mt-3 text-[11px] text-slate-500">Policies live in code (backend/approvals/policies.py). Agents cannot change them. Approved local tools (files, terminal, web page reads, opening files) run exactly as shown on the card, inside folders you allow. Email, forms, payments and GitHub have no connector, so approving them only records the decision.</p>
         </Card>
         <Card title={`Approvals (${history.length})`}>
           <div className="space-y-2">
@@ -48,6 +48,14 @@ export function SecurityCentre() {
                   <span className={ap.status === "pending" ? "text-amber-300" : ap.status === "approved" ? "text-emerald-300" : "text-slate-500"}>{ap.status}</span>
                 </div>
                 <div className="line-clamp-2 text-slate-400">{ap.summary}</div>
+                {ap.execution_status !== "not_executed" && (
+                  <details className="mt-1">
+                    <summary className={`cursor-pointer text-[10.5px] ${ap.execution_status === "succeeded" ? "text-emerald-300" : ap.execution_status === "failed" ? "text-red-300" : "text-slate-500"}`}>
+                      {ap.execution_status === "not_executable" ? "recorded only (no connector)" : `executed: ${ap.execution_status}`}
+                    </summary>
+                    {ap.result && "output" in ap.result && <pre className="mt-1 max-h-40 overflow-y-auto whitespace-pre-wrap rounded bg-black/30 p-1.5 font-mono text-[10px] text-slate-300">{String((ap.result as { output?: string }).output || (ap.result as { error?: string }).error || "")}</pre>}
+                  </details>
+                )}
                 {ap.status === "pending" && (
                   <div className="mt-1 flex gap-2">
                     <button className="btn btn--approve" onClick={() => void a.decide(ap.id, "approve")}>Approve</button>
@@ -63,7 +71,7 @@ export function SecurityCentre() {
           <select className="input mb-2 w-full" value={filter} onChange={(e) => setFilter(e.target.value)}>
             <option value="">Everything</option><option value="approval.">Approvals</option><option value="action.">Blocked actions</option>
             <option value="system.">System</option><option value="memory.">Memory</option><option value="profile.">Profile</option>
-            <option value="secret.">Secrets</option><option value="input.">Inputs</option>
+            <option value="secret.">Secrets</option><option value="tool">Tool runs</option><option value="mission.">Missions</option><option value="input.">Inputs</option>
           </select>
           <div className="space-y-1 font-mono text-[11px]">
             {audit.map((x) => (
