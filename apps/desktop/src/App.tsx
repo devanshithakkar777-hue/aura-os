@@ -23,7 +23,7 @@ import { SystemMonitor } from "./pages/SystemMonitor";
 export default function App() {
   const a = useAura();
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[#03040b] text-slate-100">
+    <div className="relative h-screen w-screen overflow-hidden text-slate-100">
       <AuraScene />
       <div className="scanlines pointer-events-none absolute inset-0 z-[5]" />
       <TopBar />

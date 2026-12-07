@@ -15,7 +15,7 @@ export function AgentsPage() {
         <div className="grid grid-cols-3 gap-3 xl:grid-cols-4">
           {a.agents.map((ag) => (
             <button key={ag.id} onClick={() => a.setSelectedAgent(ag.id)}
-              className={`rounded-2xl border p-3 text-left transition ${sel?.id === ag.id ? "border-cyan-400/40 bg-cyan-400/10" : "border-white/5 bg-white/[0.02] hover:bg-white/5"}`}>
+              className={`rounded-2xl border p-3 text-left transition ${sel?.id === ag.id ? "border-aura-line/40 bg-aura-violet/10" : "border-white/5 bg-white/[0.02] hover:bg-white/5"}`}>
               <div className="flex items-center gap-2">
                 <span className="glyph" style={{ color: AGENT_COLORS[ag.id], borderColor: AGENT_COLORS[ag.id] }}>{AGENT_GLYPH[ag.id]}</span>
                 <span className="text-[13px] text-slate-100">{ag.name.replace(" Agent", "")}</span>
@@ -32,12 +32,12 @@ export function AgentsPage() {
               <div className="mt-3 text-[10px] uppercase tracking-wider text-slate-500">Capabilities</div>
               <ul className="mt-1 list-disc pl-4 text-xs text-slate-300">{sel.capabilities.map((c) => <li key={c}>{c}</li>)}</ul>
               <div className="mt-3 text-[10px] uppercase tracking-wider text-slate-500">Tool scope</div>
-              <div className="mt-1 flex flex-wrap gap-1">{sel.allowed_tools.map((t) => <span key={t} className="tool-badge border-cyan-400/20 text-cyan-100">{t}</span>)}</div>
+              <div className="mt-1 flex flex-wrap gap-1">{sel.allowed_tools.map((t) => <span key={t} className="tool-badge border-aura-line/20 text-aura-ink">{t}</span>)}</div>
               <button className="btn mt-4" onClick={() => { a.setChatOpen(true); a.setScreen("command"); }}>Talk to AURA</button>
             </Card>
             <Card title="Mission work">
               {missionSteps.length ? missionSteps.map(({ m, s }) => (
-                <button key={s.id} className="block w-full truncate text-left text-xs text-slate-300 hover:text-cyan-100"
+                <button key={s.id} className="block w-full truncate text-left text-xs text-slate-300 hover:text-aura-ink"
                   onClick={() => { a.setFocusMission(m.id); a.setScreen("missions"); }}>{s.status === "done" ? "✓" : "○"} {s.title} <span className="text-slate-500">· {m.title}</span></button>
               )) : <div className="text-xs text-slate-500">No mission steps assigned yet.</div>}
             </Card>

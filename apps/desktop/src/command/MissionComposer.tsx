@@ -34,7 +34,7 @@ export function MissionComposer() {
           <motion.form initial={{ scale: 0.92, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95 }}
             onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void submit(); }}
             className="holo w-[min(620px,90vw)] p-6">
-            <h2 className="text-lg font-semibold text-cyan-50">New mission</h2>
+            <h2 className="text-lg font-semibold text-white">New mission</h2>
             <p className="mt-1 text-xs text-slate-400">AURA plans the steps, assigns agents, saves a checkpoint after each step
               and writes an execution receipt. Deliverables are files in the mission folder; nothing is sent or changed outside it.</p>
             <div className="mt-4 flex flex-wrap gap-1.5">
@@ -46,7 +46,7 @@ export function MissionComposer() {
             <textarea autoFocus value={objective} onChange={(e) => setObjective(e.target.value)} rows={4}
               placeholder={action ? `e.g. ${action.example}` : "Describe the outcome you want"} className="input mt-4 w-full resize-none" />
             <label className="mt-3 flex items-center gap-2 text-xs text-slate-300">
-              <input type="checkbox" checked={checkpoint} onChange={(e) => setCheckpoint(e.target.checked)} className="accent-cyan-400" />
+              <input type="checkbox" checked={checkpoint} onChange={(e) => setCheckpoint(e.target.checked)} className="accent-violet-500" />
               Pause after the first step so I can approve the direction
             </label>
             {offline && <p className="mt-3 rounded-lg border border-amber-400/30 bg-amber-400/10 p-2 text-xs text-amber-100">

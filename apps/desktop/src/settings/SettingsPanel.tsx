@@ -41,7 +41,7 @@ export function SettingsPanel() {
         <motion.div initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 40 }}
           className="holo absolute right-4 top-16 bottom-6 z-40 w-[420px] overflow-y-auto p-5">
           <div className="flex items-center justify-between">
-            <div className="text-lg font-semibold text-cyan-100">Settings</div>
+            <div className="text-lg font-semibold text-aura-ink">Settings</div>
             <button onClick={() => a.setSettingsOpen(false)} className="text-slate-400 hover:text-white">✕</button>
           </div>
 

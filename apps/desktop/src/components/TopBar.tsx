@@ -23,15 +23,15 @@ export function TopBar() {
       <div className="flex items-center gap-3">
         <div className="logo-orb" />
         <div>
-          <div className="text-sm font-semibold tracking-[0.35em] text-cyan-100">AURA</div>
-          <div className="text-[10px] uppercase tracking-[0.2em] text-cyan-300/60">Personal AI operating system</div>
+          <div className="text-sm font-semibold tracking-[0.35em] text-aura-ink">AURA</div>
+          <div className="text-[10px] uppercase tracking-[0.2em] text-aura-soft/60">Personal AI operating system</div>
         </div>
       </div>
 
       <nav className="glass ml-6 flex gap-1 rounded-full p-1">
         {(Object.keys(DASHBOARDS) as Dashboard[]).map((d) => (
           <button key={d} onClick={() => a.setDashboard(d)}
-            className={`rounded-full px-3 py-1 text-xs transition ${a.dashboard === d ? "bg-cyan-400/20 text-cyan-100" : "text-slate-400 hover:text-cyan-100"}`}>
+            className={`rounded-full px-3 py-1 text-xs transition ${a.dashboard === d ? "bg-aura-violet/20 text-aura-ink" : "text-slate-400 hover:text-aura-ink"}`}>
             {DASHBOARDS[d].label}
           </button>
         ))}

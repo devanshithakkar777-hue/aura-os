@@ -16,14 +16,14 @@ export const AGENT_GLYPH: Record<string, string> = {
 };
 
 export const DASHBOARDS: Record<Dashboard, { label: string; agents: string[] | null; hue: string }> = {
-  command: { label: "Command", agents: null, hue: "#5ee7ff" },
+  command: { label: "Command", agents: null, hue: "#8b5cf6" },
   research: { label: "Research", agents: ["research", "academic", "learning", "knowledge", "opportunity"], hue: "#7c9cff" },
   coding: { label: "Coding", agents: ["developer", "founder", "knowledge", "security"], hue: "#9dff6b" },
   personal: { label: "Personal", agents: ["personal", "executive", "productivity", "finance", "communication", "networking", "career"], hue: "#ff9bb5" },
 };
 
 export const STATE_COLORS = {
-  idle: "#5ee7ff",
+  idle: "#4cc9ff",
   listening: "#3dffd0",
   thinking: "#a77bff",
   executing: "#ffc857",

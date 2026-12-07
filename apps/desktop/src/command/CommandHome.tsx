@@ -6,7 +6,7 @@ import { useAura } from "../lib/store";
 import type { Mission, Screen } from "../lib/types";
 import { webglAvailable } from "../components/core/SceneBoundary";
 
-const SEV: Record<string, string> = { action: "text-amber-200 border-amber-400/30", warn: "text-orange-200 border-orange-400/30", info: "text-cyan-100 border-cyan-400/15" };
+const SEV: Record<string, string> = { action: "text-amber-200 border-amber-400/30", warn: "text-orange-200 border-orange-400/30", info: "text-aura-ink border-aura-line/15" };
 
 export function Stages({ m }: { m: Mission }) {
   return (
@@ -29,8 +29,8 @@ export function CommandHome() {
     <>
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
         className="pointer-events-none absolute left-[216px] right-[332px] top-16 z-10 text-center">
-        <h1 className="greeting text-[34px] text-cyan-50">{greeting()}{name ? `, ${name}` : ""}</h1>
-        <p className="mt-1 text-sm text-cyan-200/60">
+        <h1 className="greeting text-[34px] text-white">{greeting()}{name ? `, ${name}` : ""}</h1>
+        <p className="mt-1 text-sm text-aura-soft/60">
           {a.halted ? "Emergency stop is on. Resume from the top bar." : active.length
             ? `${active.length} mission${active.length > 1 ? "s" : ""} in progress. How can I help next?` : "How can I help you today?"}
         </p>
@@ -41,7 +41,7 @@ export function CommandHome() {
           {ACTIONS.map((x) => (
             <button key={x.kind} className="holo-card" onClick={() => a.setComposer({ kind: x.kind, objective: "" })}>
               <div className="icon">{x.icon}</div><div className="mt-3 font-semibold">{x.label}</div>
-              <div className="mt-1 text-[10.5px] text-cyan-100/60">{x.hint}</div>
+              <div className="mt-1 text-[10.5px] text-aura-ink/60">{x.hint}</div>
             </button>
           ))}
         </div>
@@ -49,7 +49,7 @@ export function CommandHome() {
 
       <aside className="absolute right-4 top-16 bottom-[212px] z-10 flex w-[312px] flex-col gap-3">
         <section className="glass panel p-3">
-          <div className="panel-title">Today's insights <span className="text-cyan-300/50">{new Date().toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}</span></div>
+          <div className="panel-title">Today's insights <span className="text-aura-soft/50">{new Date().toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}</span></div>
           <div className="space-y-1.5">
             {(a.overview?.insights ?? []).slice(0, 4).map((i) => (
               <button key={i.id} onClick={() => open(i.target)} className={`block w-full rounded-lg border bg-white/[0.02] px-2.5 py-1.5 text-left hover:bg-white/5 ${SEV[i.severity]}`}>
@@ -61,7 +61,7 @@ export function CommandHome() {
           </div>
         </section>
         <section className="glass panel min-h-0 flex-1 overflow-y-auto p-3">
-          <div className="panel-title">Ongoing missions <button className="text-cyan-300/70 hover:text-cyan-100" onClick={() => open("missions")}>View all</button></div>
+          <div className="panel-title">Ongoing missions <button className="text-aura-soft/70 hover:text-aura-ink" onClick={() => open("missions")}>View all</button></div>
           <div className="space-y-2">
             {active.slice(0, 4).map((m) => (
               <button key={m.id} onClick={() => { a.setFocusMission(m.id); open("missions"); }} className="block w-full text-left">
@@ -70,7 +70,7 @@ export function CommandHome() {
                   <span className={`status-pill status-pill--${m.status}`}>{m.status === "awaiting_approval" ? "approve" : m.status}</span>
                 </div>
                 <div className="mt-1 flex items-center gap-2">
-                  <div className="h-1 flex-1 rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-400" style={{ width: `${Math.round(m.progress * 100)}%` }} /></div>
+                  <div className="h-1 flex-1 rounded-full bg-white/10"><div className="h-full rounded-full bg-aura-cyan" style={{ width: `${Math.round(m.progress * 100)}%` }} /></div>
                   <span className="text-[10px] text-slate-400">{Math.round(m.progress * 100)}%</span>
                 </div>
               </button>
@@ -79,14 +79,14 @@ export function CommandHome() {
           </div>
         </section>
         <section className="glass panel p-3">
-          <div className="panel-title">Your world <span className="text-cyan-300/50">{a.overview ? a.overview.nodes.filter((n) => n.connected).length : 0} nodes</span></div>
+          <div className="panel-title">Your world <span className="text-aura-soft/50">{a.overview ? a.overview.nodes.filter((n) => n.connected).length : 0} nodes</span></div>
           <WorldGraph data={a.overview} onOpen={open} />
         </section>
       </aside>
 
       <section className="absolute bottom-[104px] left-[216px] right-4 z-10 grid h-[100px] grid-cols-[1.25fr_1.25fr_0.8fr] gap-3">
         <div className="glass panel overflow-hidden p-3">
-          <div className="panel-title">Specialist agents <button className="text-cyan-300/70 hover:text-cyan-100" onClick={() => open("agents")}>Agent Studio ›</button></div>
+          <div className="panel-title">Specialist agents <button className="text-aura-soft/70 hover:text-aura-ink" onClick={() => open("agents")}>Agent Studio ›</button></div>
           <div className="flex flex-wrap gap-1">
             {a.agents.map((ag) => (
               <button key={ag.id} title={`${ag.name}${lead === ag.id ? " (leading)" : assist.has(ag.id) ? " (assisting)" : ""}`}
@@ -101,7 +101,7 @@ export function CommandHome() {
           </div>
         </div>
         <div className="glass panel overflow-hidden p-3">
-          <div className="panel-title">Active missions <span className="text-cyan-300/50">{active.length}</span></div>
+          <div className="panel-title">Active missions <span className="text-aura-soft/50">{active.length}</span></div>
           {active[0] ? (
             <button className="block w-full text-left" onClick={() => { a.setFocusMission(active[0].id); open("missions"); }}>
               <div className="mb-1.5 flex justify-between text-[12px]"><span className="truncate text-slate-200">{active[0].title}</span>
@@ -114,7 +114,7 @@ export function CommandHome() {
           ) : <div className="text-xs text-slate-500">Stage progress appears here while a mission runs.</div>}
         </div>
         <div className="glass panel p-3">
-          <div className="panel-title">System <button className="text-cyan-300/70 hover:text-cyan-100" onClick={() => open("system")}>›</button></div>
+          <div className="panel-title">System <button className="text-aura-soft/70 hover:text-aura-ink" onClick={() => open("system")}>›</button></div>
           <div className="grid grid-cols-3 gap-2 text-center">
             <Gauge label="CPU" v={a.metrics?.cpu_pct} />
             <Gauge label="GPU" v={gpu?.utilization_pct ?? null} title={gpu ? gpu.name : "No NVIDIA GPU detected"} />
@@ -133,7 +133,7 @@ function Gauge({ label, v, title }: { label: string; v: number | null | undefine
     <div title={title}>
       <svg viewBox="0 0 36 36" className="mx-auto h-10 w-10 -rotate-90">
         <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="3" />
-        <circle cx="18" cy="18" r="15" fill="none" stroke={pct > 85 ? "#fbbf24" : "#5ee7ff"} strokeWidth="3"
+        <circle cx="18" cy="18" r="15" fill="none" stroke={pct > 85 ? "#fbbf24" : "#4cc9ff"} strokeWidth="3"
           strokeDasharray={`${(pct / 100) * c} ${c}`} strokeLinecap="round" style={{ transition: "stroke-dasharray .6s" }} />
       </svg>
       <div className="-mt-0.5 text-[10px] text-slate-400">{label} {v == null ? "n/a" : `${Math.round(v)}%`}</div>

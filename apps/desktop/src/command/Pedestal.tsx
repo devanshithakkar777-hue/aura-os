@@ -27,15 +27,15 @@ export function Pedestal({ state, progress, reduced }: { state: CoreState; progr
       {/* stepped base */}
       <mesh position={[0, -0.32, 0]}>
         <cylinderGeometry args={[2.0, 2.25, 0.28, reduced ? 48 : 96]} />
-        <meshStandardMaterial color="#0a1226" metalness={0.85} roughness={0.35} />
+        <meshStandardMaterial color="#0d0b2e" metalness={0.85} roughness={0.35} />
       </mesh>
       <mesh position={[0, -0.08, 0]}>
         <cylinderGeometry args={[1.55, 1.85, 0.22, reduced ? 48 : 96]} />
-        <meshStandardMaterial color="#0d1830" metalness={0.9} roughness={0.25} />
+        <meshStandardMaterial color="#130f3d" metalness={0.9} roughness={0.25} />
       </mesh>
       <mesh position={[0, 0.06, 0]}>
         <cylinderGeometry args={[1.25, 1.4, 0.08, reduced ? 48 : 96]} />
-        <meshStandardMaterial color="#111f3d" metalness={0.9} roughness={0.2} emissive="#0b2a55" emissiveIntensity={0.6} />
+        <meshStandardMaterial color="#1a1450" metalness={0.9} roughness={0.2} emissive="#3b1d8f" emissiveIntensity={0.6} />
       </mesh>
       {/* glowing rims that spin with state */}
       <group ref={rings} position={[0, 0.11, 0]}>
@@ -45,12 +45,12 @@ export function Pedestal({ state, progress, reduced }: { state: CoreState; progr
         </mesh>
         <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -0.19, 0]}>
           <torusGeometry args={[1.86, 0.012, 8, 128]} />
-          <meshBasicMaterial color="#3a7bff" toneMapped={false} transparent opacity={0.7} />
+          <meshBasicMaterial color="#a855f7" toneMapped={false} transparent opacity={0.7} />
         </mesh>
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <mesh key={i} position={[Math.cos((i / 6) * Math.PI * 2) * 1.7, -0.19, Math.sin((i / 6) * Math.PI * 2) * 1.7]}>
             <boxGeometry args={[0.12, 0.03, 0.04]} />
-            <meshBasicMaterial color="#8fe9ff" toneMapped={false} />
+            <meshBasicMaterial color="#c4b5fd" toneMapped={false} />
           </mesh>
         ))}
       </group>

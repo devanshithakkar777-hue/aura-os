@@ -43,8 +43,8 @@ export function MemoryExplorer() {
                   <span>{new Date(m.created_at).toLocaleDateString()}</span>
                   {m.expires_at && <span className="text-amber-300/80">expires {new Date(m.expires_at).toLocaleDateString()}</span>}
                   <span className="ml-auto flex gap-2">
-                    <button className="hover:text-cyan-200" onClick={() => setEditing({ id: m.id, text: m.content })}>Correct</button>
-                    <button className="hover:text-cyan-200" onClick={async () => {
+                    <button className="hover:text-aura-soft" onClick={() => setEditing({ id: m.id, text: m.content })}>Correct</button>
+                    <button className="hover:text-aura-soft" onClick={async () => {
                       const d = new Date(); d.setDate(d.getDate() + 30);
                       await api.editMemory(m.id, { expires_at: m.expires_at ? "" : d.toISOString() }); void load();
                     }}>{m.expires_at ? "Keep forever" : "Expire in 30 days"}</button>

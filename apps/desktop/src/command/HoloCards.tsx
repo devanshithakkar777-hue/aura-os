@@ -28,10 +28,10 @@ export function HoloCards({ onPick, busy, counts }: {
             distanceFactor={4.2} zIndexRange={[6, 0]}>
             <button className={`holo-card ${busy.has(a.kind) ? "holo-card--busy" : ""}`} onClick={() => onPick(a.kind)}
               aria-label={`Start a ${a.label} mission`}>
-              <div className="icon text-cyan-200">{a.icon}</div>
+              <div className="icon text-aura-soft">{a.icon}</div>
               <div className="mt-3 text-[15px] font-semibold tracking-wide">{a.label}</div>
-              <div className="mt-1 text-[10.5px] leading-snug text-cyan-100/60">{a.hint}</div>
-              <div className="mt-2 text-[10px] text-cyan-200/70">
+              <div className="mt-1 text-[10.5px] leading-snug text-aura-ink/60">{a.hint}</div>
+              <div className="mt-2 text-[10px] text-aura-soft/70">
                 {busy.has(a.kind) ? "● running" : counts[a.kind] ? `${counts[a.kind]} done` : "Start mission"}
               </div>
             </button>

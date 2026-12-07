@@ -2,8 +2,8 @@ import { useMemo } from "react";
 import type { Overview, WorldNode } from "../lib/types";
 
 const COLORS: Record<WorldNode["type"], string> = {
-  you: "#ffffff", project: "#ff6bd5", goal: "#ffcf5e", tasks: "#5ee7ff", missions: "#ffc857", memories: "#8ff3ff",
-  conversations: "#7c9cff", agents: "#9dff6b", integration: "#64748b",
+  you: "#ffffff", project: "#e25cff", goal: "#ffcf5e", tasks: "#4cc9ff", missions: "#a78bfa", memories: "#8ff3ff",
+  conversations: "#7c9cff", agents: "#9dff6b", integration: "#6b6a9a",
 };
 
 /** Your World: a radial graph of real records (profile projects and goals) and live counts.
@@ -30,7 +30,7 @@ export function WorldGraph({ data, onOpen }: { data: Overview | null; onOpen: (s
     <svg viewBox="0 0 300 184" className="h-[184px] w-full">
       {data.edges.map((e) => layout[e.source] && layout[e.target] && (
         <line key={`${e.source}-${e.target}`} x1={layout[e.source].x} y1={layout[e.source].y} x2={layout[e.target].x}
-          y2={layout[e.target].y} stroke="#5ee7ff" strokeOpacity={e.source === "you" ? 0.25 : 0.5} strokeWidth={0.8} />
+          y2={layout[e.target].y} stroke="#a78bfa" strokeOpacity={e.source === "you" ? 0.25 : 0.5} strokeWidth={0.8} />
       ))}
       {data.nodes.filter((n) => n.type === "integration").map((n) => (
         <line key={`dim-${n.id}`} x1={150} y1={92} x2={layout[n.id].x} y2={layout[n.id].y} stroke="#64748b"

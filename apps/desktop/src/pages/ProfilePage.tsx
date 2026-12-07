@@ -65,11 +65,11 @@ export function ProfilePage() {
             {rec.gpus.map((g) => <div key={g.name} className="text-slate-300">{g.name} · {g.vram_total_mb ? Math.round(g.vram_total_mb / 1024) : "?"} GB VRAM</div>)}
             {!rec.gpus.length && <div className="text-slate-500">No NVIDIA GPU detected</div>}
             <div className="text-slate-400">{rec.disk_free_gb} GB free disk</div>
-            <div className="mt-3 rounded-xl border border-cyan-400/20 bg-cyan-400/5 p-3">
-              <div className="text-xs uppercase tracking-[0.2em] text-cyan-200/70">Recommended model</div>
-              <div className="text-cyan-50">{rec.recommended.model} (~{rec.recommended.size_gb} GB)</div>
+            <div className="mt-3 rounded-xl border border-aura-line/20 bg-aura-violet/5 p-3">
+              <div className="text-xs uppercase tracking-[0.2em] text-aura-soft/70">Recommended model</div>
+              <div className="text-white">{rec.recommended.model} (~{rec.recommended.size_gb} GB)</div>
               <div className="text-xs text-slate-400">{rec.recommended.reason}</div>
-              <code className="mt-2 block rounded bg-black/40 px-2 py-1 text-xs text-cyan-200">{rec.command}</code>
+              <code className="mt-2 block rounded bg-black/40 px-2 py-1 text-xs text-aura-soft">{rec.command}</code>
               <div className="mt-1 text-[11px] text-slate-500">AURA never downloads models by itself. Run this in PowerShell if you want it.</div>
             </div>
             {rec.installed_models.length > 0 && <div className="text-xs text-slate-500">Installed: {rec.installed_models.join(", ")}</div>}

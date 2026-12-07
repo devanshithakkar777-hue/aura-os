@@ -37,7 +37,7 @@ export function AgentConstellation({ agents, route, visible, selected, onSelect,
       {halo && (
         <mesh position={[0, 2.25, 0]} rotation={[Math.PI / 2, 0, 0]}>
           <torusGeometry args={[2.25, 0.006, 6, 160]} />
-          <meshBasicMaterial color="#5ee7ff" transparent opacity={0.35} toneMapped={false} />
+          <meshBasicMaterial color="#a78bfa" transparent opacity={0.45} toneMapped={false} />
         </mesh>
       )}
       {agents.map((a) => (

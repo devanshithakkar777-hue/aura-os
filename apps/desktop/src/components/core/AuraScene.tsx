@@ -37,13 +37,12 @@ function Scene3D() {
   return (
     <Canvas className="!absolute inset-0" dpr={reduced ? 1 : [1, 1.75]} camera={{ position: [0, 2.3, 10.4], fov: 48 }}
       gl={{ antialias: !reduced, powerPreference: reduced ? "low-power" : "high-performance" }}>
-      <color attach="background" args={["#03040b"]} />
-      <fog attach="fog" args={["#03040b", 9, 22]} />
+      <fog attach="fog" args={["#070726", 10, 24]} />
       <ambientLight intensity={0.25} />
       <Suspense fallback={null}>
         <Stars radius={60} depth={40} count={reduced ? 1200 : 5000} factor={3} fade speed={0.6} />
         {!reduced && <Sparkles count={120} scale={[14, 6, 14]} size={2} speed={0.3} color={dash.hue} opacity={0.5} />}
-        <gridHelper args={[40, 40, dash.hue, "#0d1630"]} position={[0, -1.85, 0]} />
+        <gridHelper args={[40, 40, dash.hue, "#1a1450"]} position={[0, -1.85, 0]} />
         <group position={[0, 0.45, 0]}>
           <AuraCore state={state} levelRef={aura.levelRef} reduced={reduced} onClick={() => aura.setChatOpen(true)} />
           <ListeningRings active={state === "listening"} levelRef={aura.levelRef} />

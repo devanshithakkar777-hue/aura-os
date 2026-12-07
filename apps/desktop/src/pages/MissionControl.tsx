@@ -57,7 +57,7 @@ export function MissionControl() {
           <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
             {list.map((x) => (
               <button key={x.id} onClick={() => a.setFocusMission(x.id)}
-                className={`block w-full rounded-xl border px-3 py-2 text-left transition ${x.id === selectedId ? "border-cyan-400/40 bg-cyan-400/10" : "border-white/5 bg-white/[0.02] hover:bg-white/5"}`}>
+                className={`block w-full rounded-xl border px-3 py-2 text-left transition ${x.id === selectedId ? "border-aura-line/40 bg-aura-violet/10" : "border-white/5 bg-white/[0.02] hover:bg-white/5"}`}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-[13px]">{x.title}</span>
                   <span className={`status-pill status-pill--${x.status}`}>{x.status.replace("_", " ")}</span>
@@ -74,7 +74,7 @@ export function MissionControl() {
           <div className="min-h-0 space-y-4 overflow-y-auto pr-1">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="text-lg text-cyan-50">{m.title}</h2>
+                <h2 className="text-lg text-white">{m.title}</h2>
                 <p className="mt-1 max-w-3xl text-xs text-slate-400">{m.objective}</p>
                 <p className="mt-1 text-[11px] text-slate-500">Planner: {String(m.plan.planner ?? "")} · folder: <span className="font-mono">{m.workspace_dir}</span></p>
               </div>
@@ -95,7 +95,7 @@ export function MissionControl() {
                 <ol className="space-y-2">
                   {m.steps.map((s) => (
                     <li key={s.id} className="flex gap-3">
-                      <span className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[11px] ${s.status === "done" ? "border-cyan-400/60 text-cyan-200" : s.status === "running" ? "border-amber-400/70 text-amber-200 animate-pulse" : s.status === "failed" || s.status === "blocked" ? "border-red-400/60 text-red-200" : "border-white/15 text-slate-500"}`}>
+                      <span className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[11px] ${s.status === "done" ? "border-aura-line/60 text-aura-soft" : s.status === "running" ? "border-amber-400/70 text-amber-200 animate-pulse" : s.status === "failed" || s.status === "blocked" ? "border-red-400/60 text-red-200" : "border-white/15 text-slate-500"}`}>
                         {STEP_ICON[s.status]}
                       </span>
                       <div className="min-w-0 flex-1">
@@ -104,7 +104,7 @@ export function MissionControl() {
                           <span style={{ color: AGENT_COLORS[s.agent_id] }}>{s.agent_id}</span><span>{s.kind}</span>
                           {s.attempts > 1 && <span>{s.attempts} attempts</span>}
                           {s.provider && <span>{s.provider}</span>}
-                          {s.artifact && <button className="text-cyan-300 hover:underline" onClick={() => api.missionFile(m.id, s.artifact!).then((text) => setFile({ name: s.artifact!, text }))}>{s.artifact}</button>}
+                          {s.artifact && <button className="text-aura-soft hover:underline" onClick={() => api.missionFile(m.id, s.artifact!).then((text) => setFile({ name: s.artifact!, text }))}>{s.artifact}</button>}
                         </div>
                         {s.error && <div className="mt-0.5 text-[11px] text-red-300/90">{s.error}</div>}
                       </div>
@@ -126,7 +126,7 @@ export function MissionControl() {
                     <div>Receipt: <b className="text-slate-200">{m.status}</b> in {receipt.duration_seconds}s</div>
                     <div>Models: {Object.entries(receipt.model_usage ?? {}).map(([k, v]) => `${k} ×${v}`).join(", ") || "none"}</div>
                     <div>External actions: {receipt.external_actions}</div>
-                    <button className="text-cyan-300 hover:underline" onClick={() => api.missionFile(m.id, "RECEIPT.md").then((text) => setFile({ name: "RECEIPT.md", text }))}>Open RECEIPT.md</button>
+                    <button className="text-aura-soft hover:underline" onClick={() => api.missionFile(m.id, "RECEIPT.md").then((text) => setFile({ name: "RECEIPT.md", text }))}>Open RECEIPT.md</button>
                   </div>
                 )}
               </Card>
@@ -143,7 +143,7 @@ export function MissionControl() {
                 {events.map((e) => (
                   <div key={e.id} className="flex gap-2 text-slate-400">
                     <span className="text-slate-600">{new Date(e.created_at).toLocaleTimeString()}</span>
-                    <span className="w-24 shrink-0 text-cyan-300/70">{e.kind}</span><span>{e.message}</span>
+                    <span className="w-24 shrink-0 text-aura-soft/70">{e.kind}</span><span>{e.message}</span>
                   </div>
                 ))}
               </div>

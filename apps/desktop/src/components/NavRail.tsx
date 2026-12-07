@@ -41,10 +41,10 @@ export function NavRail() {
           className={`nav-item ${a.screen === it.id ? "nav-item--on" : ""}`}>
           <span className="w-5 text-center">{it.icon}</span>
           <span className="flex-1 truncate text-left">{it.label}</span>
-          {!!badge[it.id] && <span className={`rounded-full px-1.5 text-[10px] ${it.id === "security" ? "bg-amber-400/20 text-amber-200" : "bg-cyan-400/15 text-cyan-200"}`}>{badge[it.id]}</span>}
+          {!!badge[it.id] && <span className={`rounded-full px-1.5 text-[10px] ${it.id === "security" ? "bg-amber-400/20 text-amber-200" : "bg-aura-violet/15 text-aura-soft"}`}>{badge[it.id]}</span>}
         </button>
       ))}
-      <div className="mt-auto rounded-xl border border-cyan-400/10 p-2 text-[10px] leading-relaxed text-slate-500">
+      <div className="mt-auto rounded-xl border border-aura-line/10 p-2 text-[10px] leading-relaxed text-slate-500">
         <div className="flex items-center gap-1.5 text-slate-300">
           <span className={`h-1.5 w-1.5 rounded-full ${a.halted ? "bg-red-400" : a.online ? "bg-emerald-400" : "bg-slate-500"}`} />
           {a.halted ? "Emergency stop on" : a.online ? "All actions approval-first" : "Core offline"}

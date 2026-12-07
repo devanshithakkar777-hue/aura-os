@@ -29,7 +29,7 @@ export function AuraCore({ state, levelRef, reduced, onClick }: Props) {
     uPulse: { value: 0 },
     uFlicker: { value: 0 },
     uColor: { value: new THREE.Color(STATE_COLORS.idle) },
-    uColor2: { value: new THREE.Color("#1b2bff") },
+    uColor2: { value: new THREE.Color("#8b3dff") },
   }), []);
 
   // GSAP tweens between states so transitions feel organic rather than snapping.
@@ -67,11 +67,11 @@ export function AuraCore({ state, levelRef, reduced, onClick }: Props) {
       </mesh>
       <mesh ref={inner}>
         <icosahedronGeometry args={[0.62, 1]} />
-        <meshBasicMaterial color={STATE_COLORS[state]} wireframe transparent opacity={0.35} />
+        <meshBasicMaterial color="#c084fc" wireframe transparent opacity={0.4} />
       </mesh>
       <mesh>
         <sphereGeometry args={[0.38, 32, 32]} />
-        <meshBasicMaterial color="#ffffff" transparent opacity={0.85} />
+        <meshBasicMaterial color="#efe6ff" transparent opacity={0.7} />
       </mesh>
       <pointLight color={STATE_COLORS[state]} intensity={6} distance={9} />
     </group>

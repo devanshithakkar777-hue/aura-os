@@ -19,7 +19,7 @@ export function CommandBar() {
     <div className="absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 pb-5">
       <div className="flex h-5 items-center gap-2 text-xs">
         <span className={`state-dot state-dot--${a.coreState}`} />
-        <span className="uppercase tracking-[0.25em] text-cyan-200/80">{STATE_LABEL[a.coreState]}</span>
+        <span className="uppercase tracking-[0.25em] text-aura-soft/80">{STATE_LABEL[a.coreState]}</span>
         {a.notice && <span className="ml-2 max-w-xl truncate text-amber-200/90" title={a.notice}>{a.notice}</span>}
         {a.notice && <button className="text-slate-500 hover:text-white" onClick={() => a.setNotice(null)}>✕</button>}
       </div>
@@ -30,7 +30,7 @@ export function CommandBar() {
           className={`mic ${v.recording ? "mic--rec" : ""} ${!pttReady || v.muted ? "opacity-40" : ""}`}>
           <MicIcon />
         </button>
-        <input value={text} onChange={(e) => setText(e.target.value)} className="flex-1 bg-transparent px-2 text-[15px] text-cyan-50 outline-none placeholder:text-slate-500"
+        <input value={text} onChange={(e) => setText(e.target.value)} className="flex-1 bg-transparent px-2 text-[15px] text-white outline-none placeholder:text-slate-500"
           placeholder={v.recording ? "Listening… release Space or click the mic to send" : "Ask AURA anything, or hold Space to speak"} />
         <button type="button" onClick={() => void v.setWake(!v.wakeOn)} disabled={!wakeReady || v.muted} title={wakeTitle}
           className={`pill ${v.wakeOn ? "pill--on" : ""} ${!wakeReady ? "opacity-40" : ""}`}>Hey AURA</button>
