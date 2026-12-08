@@ -59,6 +59,9 @@ POLICIES: dict[str, ActionPolicy] = {p.tool: p for p in [
     ActionPolicy("site.check", "Check a website (links, phone and laptop layout) offline", Permission.AUTOMATIC, "low"),
     ActionPolicy("site.package", "Zip an approved website for you to publish", Permission.AUTOMATIC, "low"),
     ActionPolicy("desktop.open", "Open a file or link on your desktop", Permission.APPROVAL, "medium"),
+    # Her risk tiers (2026-12-08): opening apps and known project folders is low risk and automatic.
+    # Typing into apps, clicking and anything consequential will be separate tools that need approval.
+    ActionPolicy("desktop.launch", "Open an app, or a registered project folder in an app", Permission.AUTOMATIC, "low"),
 ]}
 
 

@@ -138,3 +138,33 @@ def detect_mission(message: str) -> tuple[str, str] | None:
         return None
     kind = (m.group(1) or "general").lower().replace("analyse", "analyze")
     return kind, m.group(2).strip().rstrip(".")
+
+
+# ---- Computer use: open apps and projects (low risk; checked by the broker) -----------------------
+OPEN_IN_RE = re.compile(r"^\s*(?:hey aura[,!]?\s*)?(?:please\s+)?(?:can you\s+)?(?:open|launch|start)\s+(?:up\s+)?"
+                        r"(?:the\s+|my\s+)?(?P<target>.+?)(?:\s+(?:project|repo|repository|folder))?"
+                        r"\s+(?:in|with|using)\s+(?:the\s+|my\s+)?(?P<app>[\w .+-]{2,40}?)\s*[.!]?\s*$", re.I)
+OPEN_RE = re.compile(r"^\s*(?:hey aura[,!]?\s*)?(?:please\s+)?(?:can you\s+)?(?:open|launch|start)\s+(?:up\s+)?"
+                     r"(?:the\s+|my\s+)?(?P<target>[\w .+-]{2,40}?)(?:\s+(?:app|application|project|repo|folder))?"
+                     r"\s*[.!]?\s*$", re.I)
+ALIAS_RE = re.compile(r"^\s*when i say\s+[\"']?(?P<alias>[\w .+-]{1,40}?)[\"']?\s*,?\s+i mean\s+"
+                      r"(?:the\s+(?:project|folder)\s+(?:in|at)\s+)?[\"'`]?(?P<path>(?:[A-Za-z]:[\\/]|/|~)[^\"'`]+?)[\"'`]?\s*\.?\s*$",
+                      re.I)
+NOT_APPS = {"mission", "a mission", "new mission", "a new mission", "a task", "it", "this", "that"}
+
+
+def detect_desktop(message: str) -> dict | None:
+    """'Open AURA in VS Code' -> {'action': 'open', 'target': 'AURA', 'app': 'VS Code'};
+    'When I say AURA, I mean C:\\path' -> {'action': 'alias', ...}. Missions and links are left alone."""
+    m = ALIAS_RE.match(message)
+    if m:
+        return {"action": "alias", "alias": m.group("alias").strip(), "path": m.group("path").strip()}
+    if re.search(r"https?://|\bmission\b", message, re.I):
+        return None
+    m = OPEN_IN_RE.match(message)
+    if m and m.group("target").strip().lower() not in NOT_APPS:
+        return {"action": "open", "target": m.group("target").strip(), "app": m.group("app").strip()}
+    m = OPEN_RE.match(message)
+    if m and m.group("target").strip().lower() not in NOT_APPS:
+        return {"action": "open", "target": m.group("target").strip(), "app": None}
+    return None

@@ -84,6 +84,7 @@ class Supervisor:
         self.mission_starter = None  # callable(objective, kind, conversation_id) -> mission, set by the container
         self.workspaces = None  # Workspaces (Milestone 5): active workspace context
         self.world = None  # WorldModel (Milestone 5): confirmed people/projects/goals as context
+        self.desktop = None  # Launcher (Phase 1): open apps and projects, then verify
 
     # ------------------------------------------------------------------
     def handle(self, turn: TurnInput) -> TurnResult:
@@ -121,6 +122,14 @@ class Supervisor:
             blocked.append("emergency stop is active: no actions taken")
             notes.append("Emergency stop is active, so AURA took no actions. Resume from the status bar.")
             detected_tasks, detected_sensitive = [], []
+        desk = workflow.detect_desktop(turn.message) if self.desktop is not None else None
+        if desk:
+            if self.halted:
+                blocked.append("emergency stop is active: nothing opened")
+            else:
+                note = self._desktop_action(desk, cid)
+                if note:
+                    notes.append(note)
         mission_req = workflow.detect_mission(turn.message)
         if mission_req and self.mission_starter is not None:
             if self.halted:
@@ -190,6 +199,43 @@ class Supervisor:
                           speak_text=_speakable(text), language=language)
 
     # ------------------------------------------------------------------
+    def _desktop_action(self, desk: dict, cid: str) -> str | None:
+        """Open an app or project through the broker, verify, and log. Returns a note for the reply."""
+        from backend.desktop.launcher import describe
+        from backend.desktop.registry import Ambiguous, NotFound
+        owner = self.registry.get("productivity")
+        ev = self.broker.evaluate(owner, "desktop.launch")
+        if ev.decision != "auto":
+            return f"Did not open anything: {ev.reason}."
+        reg = self.desktop.registry
+        try:
+            if desk["action"] == "alias":
+                p = reg.add_project(desk["alias"], desk["path"])
+                self.db.log_activity("desktop.alias", f"Project alias saved: {p.alias} = {p.path}", agent_id=owner.id)
+                return (f"Saved: when you say {p.alias}, I'll use {p.path}. You can change or remove this in "
+                        "Settings > Desktop.")
+            target, app = desk["target"], desk.get("app")
+            is_project = True
+            try:
+                reg.find_project(target)
+            except NotFound:
+                is_project = False
+            if is_project:
+                res = self.desktop.open_project(target, app)
+            elif app is None:
+                try:
+                    res = self.desktop.open_app(target)
+                except NotFound:
+                    return None  # "open ..." that names no app or project: answer normally
+            else:  # "open X in Y" where X is not a known project
+                return str(NotFound(f"I don't know a project called \"{target}\" yet. Tell me where it is, for "
+                                    f"example: \"When I say {target}, I mean C:\\Users\\you\\Projects\\{target}\"."))
+        except (Ambiguous, NotFound, ValueError) as exc:
+            return str(exc)
+        self.db.log_activity("desktop.launch", describe(res), agent_id=owner.id,
+                             detail={**res.as_dict(), "conversation_id": cid})
+        return describe(res)
+
     def _approval_turn(self, cid, user_msg, decision, pending, turn, language) -> TurnResult:
         via = "voice" if turn.source == "voice" else "chat"
         if decision == "approve":

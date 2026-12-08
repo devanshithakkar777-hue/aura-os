@@ -19,3 +19,4 @@ apps/desktop/tsconfig.tsbuildinfo
 *.tsbuildinfo
 backend/_build.py
 release/
+verify-results/

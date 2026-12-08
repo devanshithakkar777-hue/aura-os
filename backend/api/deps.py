@@ -54,6 +54,7 @@ class Container:
     updates: UpdateService
     recorder: SkillRecorder | None = None
     watch: Watcher | None = None
+    desktop: "DesktopRegistry | None" = None
 
 
 def build_container(settings: Settings | None = None, router: ModelRouter | None = None,
@@ -88,9 +89,13 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
     supervisor.mission_starter = lambda objective, kind, cid: missions.create(
         MissionIn(objective=objective, kind=kind, conversation_id=cid), workspace_id=workspaces.active_id())
     dream = DreamEngine(db, missions, broker, world)
+    from backend.desktop.launcher import Launcher
+    from backend.desktop.registry import DesktopRegistry
+    desktop = DesktopRegistry(db)
+    supervisor.desktop = Launcher(desktop)
     simulation = SimulationLab(db, registry, router, broker)
     return Container(settings, db, registry, router, broker, supervisor, VoiceService(settings), secrets,
                      entitlements, missions, tools, world, skills, studio, workspaces, dream, simulation, connectors,
                      BackupService(db, settings, missions), EncryptionService(db, secrets, missions),
                      UpdateService(db, connectors), SkillRecorder(db, skills, tools, registry, broker),
-                     Watcher(db, tools, connectors, dream))
+                     Watcher(db, tools, connectors, dream), desktop)

@@ -51,7 +51,10 @@ fn spawn_backend(app: &AppHandle, token: &str) -> Option<Child> {
         return None;
     }
     let mut cmd = Command::new(&exe);
-    cmd.env("AURA_DATA_DIR", data_dir()).env("AURA_API_TOKEN", token);
+    cmd.env("AURA_DATA_DIR", data_dir())
+        .env("AURA_API_TOKEN", token)
+        // The backend exits on its own if this app crashes or is force-closed (no orphan holding the port).
+        .env("AURA_PARENT_PID", std::process::id().to_string());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

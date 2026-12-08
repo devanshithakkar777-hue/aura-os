@@ -170,6 +170,39 @@
         "title": "Answer",
         "type": "object"
       },
+      "AppIn": {
+        "properties": {
+          "mechanism": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mechanism"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "target": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "target"
+        ],
+        "title": "AppIn",
+        "type": "object"
+      },
       "ApprovalOut": {
         "properties": {
           "action_type": {
@@ -1418,6 +1451,33 @@
         "title": "MissionOut",
         "type": "object"
       },
+      "OpenIn": {
+        "properties": {
+          "app": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App"
+          },
+          "target": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "title": "OpenIn",
+        "type": "object"
+      },
       "OverviewOut": {
         "properties": {
           "counts": {
@@ -1543,6 +1603,34 @@
           }
         },
         "title": "PersonalProfile",
+        "type": "object"
+      },
+      "ProjectIn": {
+        "properties": {
+          "alias": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Alias",
+            "type": "string"
+          },
+          "path": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          },
+          "repo_url": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Repo Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alias",
+          "path"
+        ],
+        "title": "ProjectIn",
         "type": "object"
       },
       "RecordingIn": {
@@ -3854,6 +3942,216 @@
           }
         },
         "summary": "Messages"
+      }
+    },
+    "/api/v1/desktop/apps": {
+      "get": {
+        "operationId": "apps_api_v1_desktop_apps_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Apps",
+        "tags": [
+          "desktop"
+        ]
+      },
+      "post": {
+        "operationId": "add_app_api_v1_desktop_apps_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add App",
+        "tags": [
+          "desktop"
+        ]
+      }
+    },
+    "/api/v1/desktop/apps/refresh": {
+      "post": {
+        "operationId": "refresh_api_v1_desktop_apps_refresh_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Refresh",
+        "tags": [
+          "desktop"
+        ]
+      }
+    },
+    "/api/v1/desktop/open": {
+      "post": {
+        "operationId": "open_target_api_v1_desktop_open_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Target",
+        "tags": [
+          "desktop"
+        ]
+      }
+    },
+    "/api/v1/desktop/projects": {
+      "get": {
+        "operationId": "projects_api_v1_desktop_projects_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Projects",
+        "tags": [
+          "desktop"
+        ]
+      },
+      "post": {
+        "operationId": "add_project_api_v1_desktop_projects_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Project",
+        "tags": [
+          "desktop"
+        ]
+      }
+    },
+    "/api/v1/desktop/projects/{alias}": {
+      "delete": {
+        "operationId": "remove_project_api_v1_desktop_projects__alias__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alias",
+            "required": true,
+            "schema": {
+              "title": "Alias",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Project",
+        "tags": [
+          "desktop"
+        ]
       }
     },
     "/api/v1/dream/run": {
