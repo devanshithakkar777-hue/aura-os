@@ -2709,6 +2709,58 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "WatchConfig": {
+        "properties": {
+          "daily_limit": {
+            "default": 5,
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Daily Limit",
+            "type": "integer"
+          },
+          "email": {
+            "default": false,
+            "title": "Email",
+            "type": "boolean"
+          },
+          "github": {
+            "default": true,
+            "title": "Github",
+            "type": "boolean"
+          },
+          "important_senders": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Important Senders",
+            "type": "array"
+          },
+          "interval_minutes": {
+            "default": 30,
+            "maximum": 1440.0,
+            "minimum": 10.0,
+            "title": "Interval Minutes",
+            "type": "integer"
+          },
+          "quiet_end": {
+            "default": 7,
+            "maximum": 23.0,
+            "minimum": 0.0,
+            "title": "Quiet End",
+            "type": "integer"
+          },
+          "quiet_start": {
+            "default": 22,
+            "maximum": 23.0,
+            "minimum": 0.0,
+            "title": "Quiet Start",
+            "type": "integer"
+          }
+        },
+        "title": "WatchConfig",
+        "type": "object"
+      },
       "WorkspaceIn": {
         "properties": {
           "color": {
@@ -6158,6 +6210,72 @@
           }
         },
         "summary": "Transcribe"
+      }
+    },
+    "/api/v1/watch": {
+      "get": {
+        "operationId": "watch_status_api_v1_watch_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Watch Status"
+      },
+      "put": {
+        "operationId": "watch_config_api_v1_watch_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchConfig"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Watch Config"
+      }
+    },
+    "/api/v1/watch/check": {
+      "post": {
+        "operationId": "watch_check_api_v1_watch_check_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Watch Check"
       }
     },
     "/api/v1/workspaces": {

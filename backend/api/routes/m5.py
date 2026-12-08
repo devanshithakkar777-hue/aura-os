@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from backend.dream.engine import SuggestionOut, evolution
+from backend.dream.watch import WatchConfig
 from backend.missions.engine import MissionError
 from backend.missions.models import MissionIn, MissionKind, MissionOut
 from backend.simulation.lab import SimulationIn
@@ -232,6 +233,21 @@ def suggestions(request: Request, status: str | None = "pending"):
 @router.post("/dream/run")
 def dream_run(request: Request):
     return c(request).dream.run()
+
+
+@router.get("/watch")
+def watch_status(request: Request):
+    return c(request).watch.status()
+
+
+@router.put("/watch")
+def watch_config(body: WatchConfig, request: Request):
+    return c(request).watch.set_config(body)
+
+
+@router.post("/watch/check")
+def watch_check(request: Request):
+    return c(request).watch.check()
 
 
 @router.post("/dream/suggestions/{suggestion_id}/decide")

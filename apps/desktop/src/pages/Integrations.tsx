@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { WatchCard } from "./WatchCard";
 import { Card, Workspace } from "../components/Workspace";
 import { api } from "../lib/api";
 import { useAura } from "../lib/store";
@@ -27,6 +28,7 @@ export function Integrations() {
         {gh && <GithubCard c={gh} onChange={load} />}
         {em && <EmailCard c={em} onChange={load} />}
         <Compose gh={gh} em={em} />
+        <WatchCard />
         <Card title="Local services">
           <div className="space-y-2">
             {rows.map((r) => (

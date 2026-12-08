@@ -32,9 +32,11 @@ def create_app(container: Container | None = None) -> FastAPI:
         if container.settings.background_jobs:
             container.dream.start_scheduler()
             container.backups.start_scheduler()
+            container.watch.start_scheduler()
         yield
         container.dream.stop()
         container.backups.stop()
+        container.watch.stop()
 
     app = FastAPI(title="AURA Core", version=__version__, lifespan=lifespan)
     app.state.container = container

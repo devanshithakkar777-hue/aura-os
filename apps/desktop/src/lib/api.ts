@@ -188,7 +188,10 @@ export const api = {
   suggestions: (status = "pending") => req<Suggestion[]>(`/dream/suggestions?status=${status}`),
   runDream: () => req<{ added: number; last_run: string }>("/dream/run", { method: "POST" }),
   decideSuggestion: (id: string, accept: boolean) =>
-    req<Suggestion & { result: { navigate: string | null; mission?: string } }>(`/dream/suggestions/${id}/decide`, { method: "POST", body: JSON.stringify({ accept }) }),
+    req<Suggestion & { result: { navigate: string | null; mission?: string; url?: string | null } }>(`/dream/suggestions/${id}/decide`, { method: "POST", body: JSON.stringify({ accept }) }),
+  watch: () => req<WatchStatus>("/watch"),
+  setWatch: (c: WatchStatus["config"]) => req<WatchStatus>("/watch", { method: "PUT", body: JSON.stringify(c) }),
+  checkWatch: () => req<{ new: number; notified: number; held: number; digest: number; quiet: boolean; errors: string[] }>("/watch/check", { method: "POST" }),
   evolution: (weeks = 8) => req<Evolution>(`/evolution?weeks=${weeks}`),
   simulate: (objective: string, kind: MissionKind, require_checkpoint_approval: boolean) =>
     req<Simulation>("/simulate", { method: "POST", body: JSON.stringify({ objective, kind, require_checkpoint_approval }) }),
@@ -224,3 +227,9 @@ export interface RecQuestion { id: string; step: number; argument: string; value
 export interface RecordingDraft { recording: Recording; steps: { idx: number; tool: string; agent_id: string; title: string }[]; questions: RecQuestion[]; problems: string[] }
 export interface RecAnswer { question_id: string; choice: "fixed" | "param"; param?: string }
 export interface RecordingTest { ok: boolean; parameters: string[]; steps: { step: number; tool: string; ok: boolean; decision?: string; detail: string }[] }
+
+export interface WatchStatus {
+  config: { github: boolean; email: boolean; important_senders: string[]; quiet_start: number; quiet_end: number; daily_limit: number; interval_minutes: number };
+  last_check: string | null; notified_today: number; quiet_now: boolean;
+  sources: { id: string; enabled: boolean; connected: boolean; repos?: string[] }[];
+}

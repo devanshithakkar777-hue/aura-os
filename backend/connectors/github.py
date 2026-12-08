@@ -82,7 +82,11 @@ def github_read(a: GithubReadArgs, ctx: ToolContext) -> ToolResult:
     lines = [f"#{i['number']} {i['title']} ({i['state']}, {i['user']['login']})" for i in items[: a.limit]]
     return ToolResult(True, _untrusted("\n".join(lines) or "(none)"),
                       {"count": len(lines), "items": [{"number": i["number"], "title": i["title"],
-                                                       "url": i["html_url"]} for i in items[: a.limit]]})
+                                                       "url": i["html_url"], "state": i.get("state", ""),
+                                                       "labels": [lb.get("name", "") for lb in i.get("labels") or []
+                                                                  if isinstance(lb, dict)],
+                                                       "created_at": i.get("created_at", "")}
+                                                      for i in items[: a.limit]]})
 
 
 def github_modify(a: GithubModifyArgs, ctx: ToolContext) -> ToolResult:
