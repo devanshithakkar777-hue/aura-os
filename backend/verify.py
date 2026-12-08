@@ -18,6 +18,7 @@ Exit code: 0 if no check failed, 1 otherwise.
 from __future__ import annotations
 
 import json
+import contextlib
 import os
 import platform
 import shutil
@@ -47,12 +48,43 @@ class Check:
     data: dict = field(default_factory=dict)
 
 
+def installed_data_dir_fallback(default: Path) -> Path:
+    """From a source checkout the default is <repo>/data, which is usually empty on her laptop while her real
+    data lives in %LOCALAPPDATA%\\AURA (the installed app). Check the real data when the checkout has none."""
+    if FROZEN or (default / "profiles").is_dir() and any((default / "profiles").iterdir()):
+        return default
+    base = os.environ.get("LOCALAPPDATA")
+    if base and (Path(base) / "AURA" / "profiles").is_dir():
+        return Path(base) / "AURA"
+    return default
+
+
+@contextlib.contextmanager
+def _quiet_stderr():
+    """Silence native (C-level) stderr for a moment. Python-level errors are still raised normally."""
+    try:
+        fd = sys.stderr.fileno()
+    except (AttributeError, OSError, ValueError):
+        yield
+        return
+    saved = os.dup(fd)
+    try:
+        with open(os.devnull, "w") as null:
+            sys.stderr.flush()
+            os.dup2(null.fileno(), fd)
+            yield
+    finally:
+        sys.stderr.flush()
+        os.dup2(saved, fd)
+        os.close(saved)
+
+
 class Verifier:
     def __init__(self, deep: bool = False, restart: bool = False, real_data_dir: Path | None = None,
                  ollama_host: str | None = None) -> None:
         self.deep, self.restart = deep, restart
         self.real_data_dir = real_data_dir or (Path(os.environ["AURA_DATA_DIR"]) if os.environ.get("AURA_DATA_DIR")
-                                               else default_data_dir())
+                                               else installed_data_dir_fallback(default_data_dir()))
         self.ollama_host = (ollama_host or os.environ.get("OLLAMA_HOST") or "http://127.0.0.1:11434").rstrip("/")
         if not self.ollama_host.startswith("http"):
             self.ollama_host = "http://" + self.ollama_host
@@ -223,12 +255,17 @@ class Verifier:
         except sqlite3.DatabaseError:
             plain_fails = True
         wrong_fails = False
-        try:
-            w = driver.connect(db, driver.new_key())
-            w.execute("SELECT * FROM t").fetchall()
-            w.close()
-        except Exception:  # noqa: BLE001
-            wrong_fails = True
+        with _quiet_stderr():  # SQLCipher logs "hmac check failed" for this intentional wrong-key probe
+            try:
+                w = driver.connect(db, driver.new_key())
+                try:
+                    w.execute("PRAGMA cipher_log_level = NONE")
+                except Exception:  # noqa: BLE001  (older SQLCipher builds)
+                    pass
+                w.execute("SELECT * FROM t").fetchall()
+                w.close()
+            except Exception:  # noqa: BLE001
+                wrong_fails = True
         raw = Path(db).read_bytes()
         ok = val == "secret" and plain_fails and wrong_fails and b"secret" not in raw
         c.data = {"read_with_key": val == "secret", "plain_sqlite_refused": plain_fails,

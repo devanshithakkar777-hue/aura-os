@@ -72,7 +72,7 @@ def _procs() -> dict[int, str]:
 class Launcher:
     def __init__(self, registry: DesktopRegistry, spawn: Callable[[list[str], str | None], None] | None = None,
                  titles: Callable[[], list[str]] = window_titles, procs: Callable[[], dict[int, str]] = _procs,
-                 wait_s: float = 8.0, windows: bool | None = None) -> None:
+                 wait_s: float = 25.0, windows: bool | None = None) -> None:
         self.registry = registry
         self.windows = os.name == "nt" if windows is None else windows
         self.spawn = spawn or self._spawn
@@ -105,20 +105,34 @@ class Launcher:
         raise FileNotFoundError("no terminal program found")
 
     # ---- verification ----------------------------------------------------------------------------
-    def _verify(self, before: dict[int, str], names: list[str], title_hint: str | None) -> tuple[bool, dict]:
+    def _verify(self, before: dict[int, str], names: list[str], title_hint: str | None,
+                titles_before: list[str], app_title: str | None = None,
+                process_ok: bool = False) -> tuple[bool, dict]:
+        """Only evidence that appeared AFTER the launch counts: a new window whose title shows the project
+        (or app), or a new process of the app. A window that was already open never verifies a launch,
+        unless it is the same app showing the same project (re-opening focuses the existing window)."""
         names = [n.lower() for n in names]
+        hint = (title_hint or "").lower()
+        seen = {t for t in titles_before}
         end = time.monotonic() + self.wait_s
         while True:
             now = self.procs()
             new = sorted({n for pid, n in now.items() if pid not in before and n in names})
-            titles = [t for t in self.titles() if title_hint and title_hint.lower() in t.lower()]
-            if titles:
-                return True, {"windows": titles[:3], "new_processes": new}
-            if new and not title_hint:
-                return True, {"new_processes": new}
+            current = self.titles()
+            fresh = [t for t in current if t not in seen and hint and hint in t.lower()]
+            if fresh:
+                return True, {"windows": fresh[:3], "new_processes": new, "evidence": "new window"}
+            if hint and app_title:
+                same = [t for t in current if hint in t.lower() and app_title in t.lower()]
+                if same and time.monotonic() >= end - self.wait_s / 2:  # give a new window time first
+                    return True, {"windows": same[:3], "new_processes": new,
+                                  "evidence": "the app already shows this project"}
+            if new and (not hint or process_ok):
+                return True, {"new_processes": new, "evidence": "new process"}
             if time.monotonic() >= end:
-                return False, {"new_processes": new, "window_titles_checked": bool(self.titles())}
-            time.sleep(0.4)
+                return False, {"new_processes": new, "window_titles_checked": bool(current),
+                               "matching_old_windows": [t for t in current if hint and hint in t.lower()][:3]}
+            time.sleep(0.5)
 
     # ---- actions ---------------------------------------------------------------------------------
     def open_app(self, name: str) -> LaunchResult:
@@ -127,12 +141,12 @@ class Launcher:
         mech = MECHANISMS.get(app.mechanism or "", {})
         names = mech.get("process") or [Path(app.target).stem.lower() + (".exe" if self.windows else ""),
                                         Path(app.target).stem.lower()]
-        before = self.procs()
+        before, titles_before = self.procs(), self.titles()
         try:
             self.spawn(argv, None)
         except OSError as exc:
             return LaunchResult("failed", f"Couldn't start {app.name}: {exc}", app=app.name, command=argv)
-        ok, ev = self._verify(before, names, app.name if self.windows else None)
+        ok, ev = self._verify(before, names, app.name if self.windows else None, titles_before)
         return LaunchResult("verified" if ok else "attempted_not_verified",
                             f"Opened {app.name}." if ok else
                             f"I started {app.name} but couldn't confirm a window opened. Check your taskbar.",
@@ -165,7 +179,7 @@ class Launcher:
                 argv = [a.replace("{cli}", cli or app.target).replace("{path}", path) for a in mech["open_folder"]]
             else:
                 argv = ["@startfile", path]
-        before = self.procs()
+        before, titles_before = self.procs(), self.titles()
         try:
             self.spawn(argv, path)
         except (OSError, FileNotFoundError) as exc:
@@ -173,7 +187,10 @@ class Launcher:
                                 project=proj.alias, path=path, command=argv)
         names = MECHANISMS.get(mech_key or "", {}).get("process", [])
         hint = folder if self.windows else None
-        ok, ev = self._verify(before, names, hint)
+        mech = MECHANISMS.get(mech_key or "", {})
+        # a CLI started in a terminal at the folder (Claude Code): its own new process is evidence enough
+        ok, ev = self._verify(before, names, hint, titles_before, mech.get("title"),
+                              process_ok=bool(mech.get("terminal_cli")))
         msg = (f"Opened {proj.alias} in {label} ({path})." if ok else
                f"I started {label} on {path}, but couldn't confirm the project window. It may still be loading.")
         return LaunchResult("verified" if ok else "attempted_not_verified", msg, app=label, project=proj.alias,

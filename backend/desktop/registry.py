@@ -21,11 +21,11 @@ APPS_KEY, PROJECTS_KEY = "desktop_apps", "desktop_projects"
 # {path} is replaced by the project folder. "terminal_cli" = run the CLI inside a terminal at {path}.
 MECHANISMS: dict[str, dict[str, Any]] = {
     "vscode": {"names": ["visual studio code", "vs code", "vscode", "code"], "cli": "code",
-               "open_folder": ["{cli}", "{path}"], "process": ["code", "code.exe"]},
+               "open_folder": ["{cli}", "{path}"], "process": ["code", "code.exe"], "title": "visual studio code"},
     "cursor": {"names": ["cursor"], "cli": "cursor", "open_folder": ["{cli}", "{path}"],
-               "process": ["cursor", "cursor.exe"]},
+               "process": ["cursor", "cursor.exe"], "title": "cursor"},
     "claude_code": {"names": ["claude code"], "cli": "claude", "terminal_cli": True,
-                    "process": ["claude", "claude.exe", "node", "node.exe"]},
+                    "process": ["claude", "claude.exe"]},
     "terminal": {"names": ["terminal", "windows terminal", "wt", "command prompt", "cmd", "powershell"],
                  "cli": "wt", "open_folder": ["{cli}", "-d", "{path}"],
                  "process": ["windowsterminal.exe", "wt.exe", "cmd.exe", "powershell.exe", "pwsh.exe",

@@ -156,6 +156,18 @@ pub fn run() {
             };
             let supervised = child.is_some();
             app.manage(Backend { child: Mutex::new(child), token });
+
+            // Start-with-Windows stores the exe path that turned it on. After an install, update or a dev
+            // build, that path can be stale (laptop: it pointed at the repo debug build). Installed builds
+            // re-register themselves so the entry always starts THIS exe. Debug builds never touch it.
+            #[cfg(not(debug_assertions))]
+            {
+                use tauri_plugin_autostart::ManagerExt;
+                let al = app.autolaunch();
+                if al.is_enabled().unwrap_or(false) {
+                    let _ = al.enable();
+                }
+            }
             if supervised {
                 supervise(app.handle().clone());
             }

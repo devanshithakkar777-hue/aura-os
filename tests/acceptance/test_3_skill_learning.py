@@ -59,7 +59,7 @@ def test_learn_skill_from_demonstration(settings, fake_router):
                                                           "require_checkpoint_approval": False}).json()
         assert m["status"] == "awaiting_approval"
         ap = ct.broker.list("pending")[0]
-        assert ap["tool"] == "files.write" and ap["arguments"]["path"].endswith("standups/2026-12-09.md")
+        assert ap["tool"] == "files.write" and ap["arguments"]["path"].replace("\\", "/").endswith("standups/2026-12-09.md")
         c.post(f"{api}/approvals/{ap['id']}/approve")
         m = c.get(f"{api}/missions/{m['id']}").json()
         assert m["status"] == "completed", m["receipt"]

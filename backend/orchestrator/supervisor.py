@@ -129,7 +129,15 @@ class Supervisor:
             else:
                 note = self._desktop_action(desk, cid)
                 if note:
-                    notes.append(note)
+                    # the reply IS the action result: no model call, so it can't contradict what happened
+                    # (a model once asked "shall I run code ...?" after AURA had already opened it)
+                    assistant = self.db.add_message(
+                        cid, "assistant", note, agent_id="productivity", provider="aura", model="desktop",
+                        meta={"route": route.model_dump(), "source": turn.source, "language": language,
+                              "notes": [note], "why": {"route_reason": "desktop action", "agent": "Productivity",
+                                                       "provider": "aura", "model": "desktop"}})
+                    return TurnResult(conversation_id=cid, user_message=user_msg, assistant_message=assistant,
+                                      route=route, blocked=blocked, speak_text=_speakable(note), language=language)
         mission_req = workflow.detect_mission(turn.message)
         if mission_req and self.mission_starter is not None:
             if self.halted:

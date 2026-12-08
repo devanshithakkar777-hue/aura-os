@@ -97,15 +97,54 @@ def test_open_project_in_vscode_is_verified_by_window_title(reg, project, monkey
 
 
 def test_open_project_in_claude_code_runs_cli_in_terminal_at_folder(reg, project, monkeypatch):
-    fake = FakeOS(new_proc="claude")
+    fake = FakeOS(new_proc="claude.exe")
     lz = launcher(reg, fake, monkeypatch)
     reg.add_project("AURA", str(project))
     lz.windows = True
     res = lz.open_project("AURA", "Claude Code")
     argv, cwd = fake.spawned[0]
     assert argv == ["wt", "-d", str(project.resolve()), "claude"] and cwd == str(project.resolve())
-    # no window title shows the folder here, so this must NOT be reported as verified
-    assert res.status == "attempted_not_verified"
+    assert res.status == "verified" and res.evidence["new_processes"] == ["claude.exe"]
+
+
+def test_an_already_open_window_is_not_evidence(reg, project, monkeypatch):
+    """Laptop bug: Claude Code was reported verified because VS Code already showed 'aura-os'."""
+    fake = FakeOS()  # nothing new starts
+    fake.titles.append(f"README.md - {project.name} - Visual Studio Code")
+    lz = launcher(reg, fake, monkeypatch)
+    lz.wait_s = 0.3
+    reg.add_project("AURA", str(project))
+    lz.windows = True
+    res = lz.open_project("AURA", "Claude Code")
+    assert res.status == "attempted_not_verified" and res.evidence["matching_old_windows"]
+    # node is not evidence either (too generic)
+    fake2 = FakeOS(new_proc="node.exe")
+    lz2 = launcher(reg, fake2, monkeypatch)
+    lz2.wait_s, lz2.windows = 0.3, True
+    assert lz2.open_project("AURA", "Claude Code").status == "attempted_not_verified"
+
+
+def test_vscode_title_that_arrives_late_is_still_verified(reg, project, monkeypatch):
+    """Laptop: at 8 s the title still read 'Visual Studio Code'; the project name came ~10 s later."""
+    fake = FakeOS(new_proc="code.exe")
+    lz = launcher(reg, fake, monkeypatch)
+    reg.add_project("AURA", str(project))
+    lz.windows = True
+    calls = {"n": 0}
+
+    def titles():
+        calls["n"] += 1
+        return ["Visual Studio Code"] if calls["n"] < 4 else [f"Welcome - {project.name} - Visual Studio Code"]
+    lz.titles = titles
+    lz.wait_s = 5
+    res = lz.open_project("AURA", "VS Code")
+    assert res.status == "verified" and res.evidence["evidence"] == "new window"
+
+
+def test_default_wait_is_long_enough_for_vscode():
+    from backend.desktop.launcher import Launcher as L
+    import inspect
+    assert inspect.signature(L.__init__).parameters["wait_s"].default >= 20
 
 
 def test_no_evidence_means_attempted_not_verified(reg, project, monkeypatch):
@@ -159,21 +198,27 @@ def test_chat_detection(msg, expect):
     assert (None if got is None else (got["action"], got["target"], got["app"])) == expect
 
 
+VSCODE_TITLE = (lambda argv, cwd: f"README.md - {Path(cwd).name} - Visual Studio Code")
+
+
 def test_chat_alias_then_open_goes_through_supervisor(client: TestClient, container, project, monkeypatch):
-    fake = FakeOS(new_proc="code.exe")
+    fake = FakeOS(new_proc="code.exe", title_for=VSCODE_TITLE)
     lz = launcher(container.desktop, fake, monkeypatch)
     container.supervisor.desktop = lz
     r = client.post("/api/v1/chat", json={"message": f"When I say AURA, I mean {project}"})
     assert r.status_code == 200
     assert container.desktop.find_project("AURA").path == str(project.resolve())
     r = client.post("/api/v1/chat", json={"message": "Open AURA in VS Code"})
-    notes = r.json()["assistant_message"]["meta"]["notes"]
+    msg = r.json()["assistant_message"]
+    notes = msg["meta"]["notes"]
     assert any("Opened AURA in" in n and "Verified" in n for n in notes), notes
+    # the reply is the action result itself, not a model's paraphrase that could contradict it
+    assert msg["provider"] == "aura" and msg["content"] == notes[0]
     assert fake.spawned[-1][0][0] == "code"
 
 
 def test_api_projects_and_open(client: TestClient, container, project, monkeypatch):
-    fake = FakeOS(new_proc="code.exe")
+    fake = FakeOS(new_proc="code.exe", title_for=VSCODE_TITLE)
     container.supervisor.desktop = launcher(container.desktop, fake, monkeypatch)
     assert client.post("/api/v1/desktop/projects", json={"alias": "AURA", "path": str(project)}).status_code == 200
     assert [p["alias"] for p in client.get("/api/v1/desktop/projects").json()] == ["AURA"]
