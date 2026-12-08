@@ -5,6 +5,7 @@ import { ACTIVE } from "../command/actions";
 import { AGENT_COLORS } from "../lib/agentMeta";
 import { api } from "../lib/api";
 import { useAura } from "../lib/store";
+import { SitePreview } from "./SitePreview";
 import type { Mission, MissionEvent } from "../lib/types";
 
 const STEP_ICON: Record<string, string> = { done: "✓", running: "◌", waiting: "⏸", failed: "✕", blocked: "⛔", skipped: "–", pending: "○" };
@@ -42,7 +43,8 @@ export function MissionControl() {
   const m = detail;
   const gate = m?.steps.find((s) => s.status === "waiting" && s.approval_id);
   const receipt = m?.receipt as undefined | { criteria?: { id: string; description: string; passed: boolean; detail: string }[];
-    duration_seconds?: number; model_usage?: Record<string, number>; external_actions?: string; failures?: string[]; deliverable?: string | null };
+    duration_seconds?: number; model_usage?: Record<string, number>; external_actions?: string; failures?: string[]; deliverable?: string | null;
+    tests?: { tool: string; ok: boolean; summary: string }[] };
 
   return (
     <Workspace title="Missions" subtitle="Plan → steps with agents → checkpoints → verification → receipt. Deliverables stay in each mission's folder."
@@ -126,6 +128,7 @@ export function MissionControl() {
                     <div>Receipt: <b className="text-slate-200">{m.status}</b> in {receipt.duration_seconds}s</div>
                     <div>Models: {Object.entries(receipt.model_usage ?? {}).map(([k, v]) => `${k} ×${v}`).join(", ") || "none"}</div>
                     <div>External actions: {receipt.external_actions}</div>
+                    {receipt.tests?.map((t, i) => <div key={i} className={t.ok ? "text-emerald-300/90" : "text-red-300"}>{t.ok ? "PASS" : "FAIL"} {t.tool}: {t.summary}</div>)}
                     {receipt.deliverable && <button className="mr-3 text-aura-soft hover:underline" onClick={() => api.missionFile(m.id, receipt.deliverable!).then((text) => setFile({ name: receipt.deliverable!, text }))}>Open final deliverable</button>}
                     <button className="text-aura-soft hover:underline" onClick={() => api.missionFile(m.id, "RECEIPT.md").then((text) => setFile({ name: "RECEIPT.md", text }))}>Open RECEIPT.md</button>
                   </div>
@@ -133,6 +136,7 @@ export function MissionControl() {
               </Card>
             </div>
 
+            <SitePreview missionId={m.id} status={`${m.status}:${m.progress}`} />
             {file && (
               <Card title={file.name}>
                 <button className="float-right text-xs text-slate-500 hover:text-white" onClick={() => setFile(null)}>Close</button>

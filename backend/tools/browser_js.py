@@ -110,7 +110,15 @@ def browser_render(a: RenderArgs, ctx: ToolContext) -> ToolResult:
                         route.abort()
 
                 context.route("**/*", guard)
-                context.on("page", lambda pg: pg.close() if pg != page else None)  # no pop-ups
+                pages: list = []
+
+                def one_page(pg) -> None:  # the first page is ours; any later one is a pop-up
+                    if pages:
+                        pg.close()
+                    else:
+                        pages.append(pg)
+
+                context.on("page", one_page)
                 page = context.new_page()
                 page.on("dialog", lambda d: d.dismiss())
                 resp = page.goto(a.url, wait_until="domcontentloaded", timeout=30_000)

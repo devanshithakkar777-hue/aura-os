@@ -24,7 +24,8 @@ from backend.agents.registry import AgentRegistry
 from backend.approvals.broker import ApprovalBroker
 from backend.memory.store import Database, new_id, now_iso
 from backend.missions.models import TERMINAL, Criterion, MissionIn, MissionPlan, PlannedStep
-from backend.missions.planner import _with_checkpoint, default_acceptance, infer_kind, make_plan, objective_constraints
+from backend.missions.planner import (_with_checkpoint, default_acceptance, infer_kind, is_website_mission, make_plan,
+                                      objective_constraints, website_plan)
 
 log = logging.getLogger("aura.missions")
 MAX_ATTEMPTS = 3  # first try + 2 retries
@@ -147,6 +148,8 @@ class MissionEngine:
         return self.get(mid)  # type: ignore[return-value]
 
     def _reuse_plan(self, data: dict[str, Any], objective: str, checkpoint: bool) -> MissionPlan:
+        if is_website_mission(objective) or data.get("planner") == "website-template":
+            return website_plan(objective, checkpoint)  # keeps the owner-approval gate
         steps = []
         for st in data.get("steps", []):
             if st.get("kind") in ("approval", "verify"):
@@ -456,6 +459,8 @@ class MissionEngine:
             return ok, "approved" if ok else "not approved"
         if target is None:
             return False, f"step {c.step} not found"
+        if c.check == "step_done":
+            return target["status"] == "done", target["status"] + (f": {target['error']}" if target["error"] else "")
         if c.check == "artifact_exists":
             ok = bool(target["artifact"]) and (ws / target["artifact"]).is_file()
             return ok, target["artifact"] or "no file"
@@ -527,7 +532,8 @@ class MissionEngine:
             "model_usage": models,
             "skill_id": m.get("skill_id"),
             "workspace_id": m.get("workspace_id"),
-            "tests": [],  # filled by execution tools in Milestone 4
+            "tests": self._tests(mission_id),
+            "preview": "site/index.html" if (Path(m["workspace_dir"]) / "site" / "index.html").is_file() else None,
             "duration_seconds": int((datetime.fromisoformat(finished) - started).total_seconds()),
             "external_actions": "none (AURA does not act outside the mission workspace in this version)",
         }
@@ -541,6 +547,12 @@ class MissionEngine:
         if m.get("skill_id") and status in TERMINAL and self.skill_outcome:
             self.skill_outcome(m["skill_id"], status)
         self.db.log_activity(f"mission.{status}", f"Mission {status}: {m['title']}", detail={"mission_id": mission_id})
+
+    def _tests(self, mission_id: str) -> list[dict[str, Any]]:
+        rows = self.db._all("SELECT tool, ok, output, error, created_at FROM tool_runs WHERE mission_id = ? AND tool IN "
+                            "('site.check', 'terminal.execute') ORDER BY created_at", (mission_id,))
+        return [{"tool": r["tool"], "ok": bool(r["ok"]), "summary": (r["output"] or r["error"]).split("\n")[0][:200],
+                 "at": r["created_at"]} for r in rows]
 
     @staticmethod
     def _write_deliverable(m: dict[str, Any], steps: list[dict[str, Any]]) -> str | None:
@@ -574,4 +586,9 @@ class MissionEngine:
                   for s in r["steps"]]
         lines += ["", "## Acceptance criteria"]
         lines += [f"- [{'x' if c['passed'] else ' '}] {c['description']} ({c['detail']})" for c in r["criteria"]]
+        if r.get("tests"):
+            lines += ["", "## Tests run"] + [f"- {'PASS' if t['ok'] else 'FAIL'} {t['tool']}: {t['summary']}"
+                                             for t in r["tests"]]
+        if r.get("preview"):
+            lines += ["", f"Preview: {r['preview']} (screenshots in evidence/)"]
         return "\n".join(lines) + "\n"

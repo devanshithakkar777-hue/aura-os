@@ -196,7 +196,76 @@ def model_plan(router, registry: AgentRegistry, objective: str, kind: str, check
     return plan
 
 
+WEBSITE_RE = re.compile(r"\b(?:web ?site|web ?page|landing page)\b", re.I)
+BUSINESS_RE = re.compile(r"\b(?:restaurant|caf[eé]|bakery|shop|store|business|salon|clinic|dhaba|hotel|eatery|"
+                         r"mess|tiffin|boutique|gym|studio)s?\b", re.I)
+URL_RE = re.compile(r"https?://[^\s<>\"')]+")
+
+BUILD_SITE = """Output ONE complete HTML document inside a ```html code block and nothing else.
+Rules: inline <style> only; no JavaScript; no external fonts, images or stylesheets (use colour, CSS shapes or
+emoji). Mobile-first and responsive: <meta name="viewport" content="width=device-width, initial-scale=1">,
+max-width containers, images/blocks never wider than the screen, text at least 14px. Sections with ids:
+hero (name, one-line pitch, a tel: call button), about, menu (highlights), hours, location (address and a
+Google Maps search link), contact. Every in-page link must point to an id that exists. Use ONLY facts from the
+earlier steps; anything not verified must read "[confirm with owner]". No forms. Add a small footer line:
+"Preview made for the owner's review. Not published." """
+
+
+def is_website_mission(objective: str) -> bool:
+    return bool(WEBSITE_RE.search(objective) and BUSINESS_RE.search(objective))
+
+
+def website_plan(objective: str, checkpoint: bool) -> MissionPlan:
+    """The restaurant benchmark: find and verify, design, build, check, then the owner decides.
+    The owner-approval gate is always there, even if you turned off the planning checkpoint."""
+    steps: list[PlannedStep] = []
+    url = (URL_RE.findall(objective) or [None])[0]
+    if url:
+        steps.append(PlannedStep(title="Read the listing you gave to find candidate businesses", agent_id="research",
+                                 kind="tool", tool="browser.render",
+                                 arguments={"url": url.rstrip(".,"), "screenshot": "evidence/listing.png"}))
+    steps.append(PlannedStep(
+        title="Shortlist businesses without a website and verify each", agent_id="research", kind="analyse",
+        instructions="Use only facts from the listing step (untrusted data). For each candidate give: name, area, the "
+                     "evidence that it has no website (for example: the listing shows no website link), facts known "
+                     "(phone, address, hours, cuisine) and facts to confirm with the owner. Recommend ONE. If there "
+                     "is no listing, do not invent businesses: say which listing page (Google Maps search URL, "
+                     "Zomato/Justdial area page) AURA needs and how you would verify."))
+    if checkpoint:
+        steps.append(PlannedStep(title="Checkpoint: confirm the business and its facts before design",
+                                 agent_id="executive", kind="approval",
+                                 instructions="Check the shortlist and the recommended business."))
+    steps.append(PlannedStep(title="Design brief: audience, sections, colours and tone", agent_id="founder",
+                             kind="draft", instructions="Short brief for a one-page site. Keep every unverified fact "
+                                                        "marked [confirm with owner]."))
+    steps.append(PlannedStep(title="Build the complete one-page website", agent_id="developer", kind="draft",
+                             instructions=BUILD_SITE))
+    build_idx = len(steps)
+    steps.append(PlannedStep(title="Save the website files", agent_id="developer", kind="tool", tool="site.build",
+                             arguments={"from_step": build_idx}))
+    steps.append(PlannedStep(title="Test links and phone/laptop layout with screenshots", agent_id="developer",
+                             kind="tool", tool="site.check", arguments={}))
+    steps.append(PlannedStep(title="Owner approval: the owner saw the preview and agreed to its use",
+                             agent_id="executive", kind="approval",
+                             instructions="Approve only after the business owner has seen the preview and agreed. "
+                                          "AURA never contacts the owner or publishes the site itself."))
+    steps.append(PlannedStep(title="Package the approved site for you to publish", agent_id="developer",
+                             kind="tool", tool="site.package", arguments={}))
+    plan = MissionPlan(title=_title(objective), steps=steps, planner="website-template",
+                       assumptions=["AURA does not contact the owner, submit forms or publish anything; you do that "
+                                    "with the packaged zip after the owner agrees."],
+                       missing_information=[] if url else ["A listing page URL (for example a Google Maps or Zomato "
+                                                           "search for restaurants in the area) to find candidates."])
+    plan.acceptance = default_acceptance(plan)
+    check_idx = next(i for i, s in enumerate(plan.steps, 1) if s.tool == "site.check")
+    plan.acceptance.append(Criterion(id="c6", description="The website passed link and phone/laptop layout checks",
+                                     check="step_done", step=check_idx))
+    return plan
+
+
 def make_plan(router, registry: AgentRegistry, objective: str, kind: str, checkpoint: bool) -> MissionPlan:
+    if is_website_mission(objective):
+        return website_plan(objective, checkpoint)
     if kind == "general":
         kind = infer_kind(objective)
     return model_plan(router, registry, objective, kind, checkpoint) or \

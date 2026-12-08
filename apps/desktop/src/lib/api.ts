@@ -114,6 +114,12 @@ export const api = {
     if (!res.ok) throw await toError(res);
     return res.text();
   },
+  missionSite: (id: string) => req<MissionSite>(`/missions/${id}/site`),
+  missionEvidence: async (id: string, name: string): Promise<string> => {
+    const res = await fetch(`${API_ROOT}/missions/${id}/evidence/${encodeURIComponent(name)}`, { headers: await authHeaders() });
+    if (!res.ok) throw await toError(res);
+    return URL.createObjectURL(await res.blob());
+  },
   // ---- Milestone 8: backups ---------------------------------------------------------------
   backups: () => req<{ config: { auto: boolean; keep: number; folder: string; last_auto: string | null };
     backups: { path: string; name: string; bytes: number; encrypted: boolean; modified: string }[] }>("/backups"),
@@ -125,6 +131,11 @@ export const api = {
     req<{ restored_from: string; safety_backup: string; note: string }>("/backups/restore", { method: "POST", body: JSON.stringify({ path, password, confirm: "RESTORE" }) }),
   backupConfig: (c: { auto: boolean; keep: number; folder: string | null }) =>
     req<unknown>("/backups/config", { method: "PUT", body: JSON.stringify(c) }),
+  encryption: () => req<{ enabled: boolean; available: boolean; keychain: boolean; key_present: boolean | null; note: string }>("/system/encryption"),
+  setEncryption: (confirm: "ENCRYPT" | "DECRYPT") =>
+    req<{ enabled: boolean }>("/system/encryption", { method: "POST", body: JSON.stringify({ confirm }) }),
+  updates: () => req<{ last: UpdateCheck | null }>("/system/updates"),
+  checkUpdates: () => req<UpdateCheck>("/system/updates/check", { method: "POST" }),
   // ---- Milestone 6: connections ---------------------------------------------------------
   connectors: () => req<Connector[]>("/connectors"),
   connectGithub: (repos: string[], token: string | null) =>
@@ -191,3 +202,9 @@ export const api = {
     return res.arrayBuffer();
   },
 };
+
+export interface UpdateCheck { checked_at: string; current_version: string; current_commit: string | null; repo: string;
+  update_available: boolean; latest: string | null; url: string | null; error: string; how_to_update: string }
+
+export interface SiteCheck { check: string; passed: boolean; detail: string; severity: "error" | "warning" | "info"; screenshot?: string }
+export interface MissionSite { exists: boolean; html?: string; path?: string; checks?: SiteCheck[]; screenshots?: string[]; package?: string | null }

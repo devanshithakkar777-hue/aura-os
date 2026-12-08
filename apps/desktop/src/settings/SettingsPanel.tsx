@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { isTauri, useAura } from "../lib/store";
 import type { ComponentsHealth } from "../lib/types";
 import { Backups } from "./Backups";
+import { Security } from "./Security";
 import { FolderAccess } from "./FolderAccess";
 
 type Profile = Awaited<ReturnType<typeof api.profile>>;
@@ -95,6 +96,8 @@ export function SettingsPanel() {
 
           <div className="panel-title mt-5">Backups</div>
           <Backups />
+          <div className="panel-title mt-5">Encryption and updates</div>
+          <Security />
 
           <div className="panel-title mt-5">System health</div>
           {health ? <>

@@ -4292,6 +4292,52 @@
         "summary": "Mission Events"
       }
     },
+    "/api/v1/missions/{mission_id}/evidence/{name}": {
+      "get": {
+        "operationId": "mission_evidence_api_v1_missions__mission_id__evidence__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mission_id",
+            "required": true,
+            "schema": {
+              "title": "Mission Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mission Evidence"
+      }
+    },
     "/api/v1/missions/{mission_id}/files/{name}": {
       "get": {
         "operationId": "mission_file_api_v1_missions__mission_id__files__name__get",
@@ -4377,6 +4423,44 @@
           }
         },
         "summary": "Retry Mission"
+      }
+    },
+    "/api/v1/missions/{mission_id}/site": {
+      "get": {
+        "description": "The website a build mission made, for the in-app preview (shown in a sandboxed frame with\nscripts off), plus the latest check results and screenshot names.",
+        "operationId": "mission_site_api_v1_missions__mission_id__site_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mission_id",
+            "required": true,
+            "schema": {
+              "title": "Mission Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mission Site"
       }
     },
     "/api/v1/models/status": {

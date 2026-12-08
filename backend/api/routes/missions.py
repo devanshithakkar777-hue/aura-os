@@ -4,7 +4,9 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import PlainTextResponse
+import json
+
+from fastapi.responses import FileResponse, PlainTextResponse
 
 from backend.missions.engine import MissionError
 from backend.missions.models import EventOut, MissionIn, MissionOut
@@ -68,3 +70,33 @@ def mission_file(mission_id: str, name: str, request: Request):
     if path.parent != root or not path.is_file() or path.suffix != ".md":
         raise HTTPException(404, "file not found")
     return path.read_text(encoding="utf-8")
+
+
+@router.get("/{mission_id}/site")
+def mission_site(mission_id: str, request: Request):
+    """The website a build mission made, for the in-app preview (shown in a sandboxed frame with
+    scripts off), plus the latest check results and screenshot names."""
+    m = _engine(request).get(mission_id)
+    if not m:
+        raise HTTPException(404, "mission not found")
+    root = Path(m["workspace_dir"])
+    index = root / "site" / "index.html"
+    if not index.is_file():
+        return {"exists": False}
+    ev = root / "evidence"
+    checks = json.loads((ev / "site-check.json").read_text(encoding="utf-8")) if (ev / "site-check.json").is_file() else []
+    return {"exists": True, "html": index.read_text(encoding="utf-8")[:600_000], "path": str(index),
+            "checks": checks, "screenshots": sorted(p.name for p in ev.glob("*.png")) if ev.is_dir() else [],
+            "package": "site.zip" if (root / "site.zip").is_file() else None}
+
+
+@router.get("/{mission_id}/evidence/{name}")
+def mission_evidence(mission_id: str, name: str, request: Request):
+    m = _engine(request).get(mission_id)
+    if not m:
+        raise HTTPException(404, "mission not found")
+    root = (Path(m["workspace_dir"]) / "evidence").resolve()
+    path = (root / name).resolve()
+    if path.parent != root or not path.is_file() or path.suffix != ".png":
+        raise HTTPException(404, "file not found")
+    return FileResponse(path, media_type="image/png")

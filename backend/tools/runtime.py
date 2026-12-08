@@ -362,6 +362,13 @@ EXECUTORS: dict[str, tuple[type[BaseModel], Callable[[Any, ToolContext], ToolRes
 }
 
 
+def _register_site() -> None:
+    from backend.tools.site import BuildArgs, CheckArgs, PackageArgs, site_build, site_check, site_package
+    EXECUTORS["site.build"] = (BuildArgs, site_build)
+    EXECUTORS["site.check"] = (CheckArgs, site_check)
+    EXECUTORS["site.package"] = (PackageArgs, site_package)
+
+
 def _register_browser() -> None:
     from backend.tools.browser_js import RenderArgs, browser_render
     EXECUTORS["browser.render"] = (RenderArgs, browser_render)
@@ -403,3 +410,4 @@ def run_tool(tool: str, arguments: dict[str, Any], ctx: ToolContext) -> ToolResu
 
 
 _register_browser()
+_register_site()
