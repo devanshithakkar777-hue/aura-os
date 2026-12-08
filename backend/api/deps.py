@@ -16,6 +16,7 @@ from backend.models.router import ModelRouter
 from backend.orchestrator.supervisor import Supervisor
 from backend.voice.service import VoiceService
 from backend.connectors.service import ConnectorService
+from backend.hardening.backup import BackupService
 from backend.dream.engine import DreamEngine
 from backend.simulation.lab import SimulationLab
 from backend.skills.forge import SkillForge
@@ -44,6 +45,7 @@ class Container:
     dream: DreamEngine
     simulation: SimulationLab
     connectors: ConnectorService
+    backups: BackupService
 
 
 def build_container(settings: Settings | None = None, router: ModelRouter | None = None,
@@ -79,4 +81,5 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
     dream = DreamEngine(db, missions, broker, world)
     simulation = SimulationLab(db, registry, router, broker)
     return Container(settings, db, registry, router, broker, supervisor, VoiceService(settings), secrets,
-                     entitlements, missions, tools, world, skills, studio, workspaces, dream, simulation, connectors)
+                     entitlements, missions, tools, world, skills, studio, workspaces, dream, simulation, connectors,
+                     BackupService(db, settings, missions))

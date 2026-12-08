@@ -114,6 +114,17 @@ export const api = {
     if (!res.ok) throw await toError(res);
     return res.text();
   },
+  // ---- Milestone 8: backups ---------------------------------------------------------------
+  backups: () => req<{ config: { auto: boolean; keep: number; folder: string; last_auto: string | null };
+    backups: { path: string; name: string; bytes: number; encrypted: boolean; modified: string }[] }>("/backups"),
+  createBackup: (password: string | null) =>
+    req<{ path: string; encrypted: boolean; bytes: number; files: number }>("/backups", { method: "POST", body: JSON.stringify({ password }) }),
+  verifyBackup: (path: string, password: string | null) =>
+    req<{ ok: boolean; created_at: string; files: number }>("/backups/verify", { method: "POST", body: JSON.stringify({ path, password }) }),
+  restoreBackup: (path: string, password: string | null) =>
+    req<{ restored_from: string; safety_backup: string; note: string }>("/backups/restore", { method: "POST", body: JSON.stringify({ path, password, confirm: "RESTORE" }) }),
+  backupConfig: (c: { auto: boolean; keep: number; folder: string | null }) =>
+    req<unknown>("/backups/config", { method: "PUT", body: JSON.stringify(c) }),
   // ---- Milestone 6: connections ---------------------------------------------------------
   connectors: () => req<Connector[]>("/connectors"),
   connectGithub: (repos: string[], token: string | null) =>
