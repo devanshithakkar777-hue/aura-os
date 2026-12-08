@@ -4,6 +4,8 @@ import { api } from "../lib/api";
 import { isTauri, useAura } from "../lib/store";
 import type { ComponentsHealth } from "../lib/types";
 import { Backups } from "./Backups";
+import { Models } from "./Models";
+import { Security } from "./Security";
 import { FolderAccess } from "./FolderAccess";
 
 type Profile = Awaited<ReturnType<typeof api.profile>>;
@@ -22,7 +24,6 @@ export function SettingsPanel() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [health, setHealth] = useState<ComponentsHealth | null>(null);
   const [autostart, setAutostart] = useState<boolean | null>(null);
-  const [key, setKey] = useState({ name: "ANTHROPIC_API_KEY", value: "" });
   useEffect(() => {
     if (!a.settingsOpen) return;
     api.profile().then(setProfile).catch(() => undefined);
@@ -35,7 +36,7 @@ export function SettingsPanel() {
     if (await m.isEnabled()) await m.disable(); else await m.enable();
     setAutostart(await m.isEnabled());
   };
-  const m = a.models, v = a.voiceStatus;
+  const v = a.voiceStatus;
   return (
     <AnimatePresence>
       {a.settingsOpen && (
@@ -57,25 +58,7 @@ export function SettingsPanel() {
           )}
 
           <div className="panel-title mt-5">Intelligence</div>
-          {m && <>
-            <Row label={`Active model: ${m.active}`} ok={m.active !== "offline"} />
-            <Row label={`Ollama · ${m.ollama.model}`} ok={m.ollama.reachable && m.ollama.model_installed}
-              detail={!m.ollama.reachable ? "Not running. Install Ollama for Windows, then: ollama pull qwen3:4b"
-                : !m.ollama.model_installed ? `Run: ollama pull ${m.ollama.model}` : `${m.ollama.models.length} local models`} />
-            <Row label={`Claude (optional) · ${m.anthropic.model}`} ok={m.anthropic.configured} detail={m.anthropic.configured ? "Key stored" : "No key"} />
-            <Row label={`OpenAI (optional) · ${m.openai.model}`} ok={m.openai.configured} detail={m.openai.configured ? "Key stored" : "No key"} />
-          </>}
-          <form className="mt-2 flex gap-2" onSubmit={async (e) => {
-            e.preventDefault(); await api.setSecret(key.name, key.value); setKey({ ...key, value: "" });
-            setProfile(await api.profile());
-          }}>
-            <select className="input" value={key.name} onChange={(e) => setKey({ ...key, name: e.target.value })}>
-              <option value="ANTHROPIC_API_KEY">Claude key</option><option value="OPENAI_API_KEY">OpenAI key</option>
-            </select>
-            <input className="input flex-1" type="password" placeholder="Paste key (blank removes)" value={key.value}
-              onChange={(e) => setKey({ ...key, value: e.target.value })} />
-            <button className="btn">Save</button>
-          </form>
+          <Models />
           <div className="mt-1 text-[11px] text-slate-500">Keys are stored in {profile?.secrets.backend === "environment" ? "memory only (no OS keychain found)" : "Windows Credential Manager"}, never in files.</div>
 
           <div className="panel-title mt-5">Voice</div>
@@ -95,6 +78,8 @@ export function SettingsPanel() {
 
           <div className="panel-title mt-5">Backups</div>
           <Backups />
+          <div className="panel-title mt-5">Encryption and updates</div>
+          <Security />
 
           <div className="panel-title mt-5">System health</div>
           {health ? <>

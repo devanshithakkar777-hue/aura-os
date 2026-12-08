@@ -62,6 +62,30 @@ def models_status(request: Request):
     return c(request).router.status()
 
 
+@router.get("/models/routing")
+def models_routing(request: Request):
+    r = c(request).router
+    return r.routing_status() if hasattr(r, "routing_status") else {"routing": None, "providers": []}
+
+
+@router.put("/models/routing")
+def set_models_routing(body: dict, request: Request):
+    from pydantic import ValidationError
+
+    from backend.models.router import Routing
+    ct = c(request)
+    if not hasattr(ct.router, "set_routing"):
+        raise HTTPException(409, "this model router has no routing settings")
+    try:
+        routing = Routing(**body)
+    except ValidationError as exc:
+        raise HTTPException(400, "; ".join(e["msg"] for e in exc.errors())) from exc
+    out = ct.router.set_routing(routing)
+    ct.db.log_activity("models.routing", f"Model routing changed: cloud={routing.cloud}, for={routing.cloud_for}",
+                       agent_id="security", detail=routing.model_dump())
+    return out
+
+
 @router.post("/chat", response_model=TurnResult)
 def chat(turn: TurnInput, request: Request):
     ct = c(request)

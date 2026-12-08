@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
+from backend.memory import driver
 from backend.memory.migrations import current_version, migrate
 
 
@@ -40,16 +41,17 @@ def _row(row: sqlite3.Row | None) -> dict[str, Any] | None:
 
 
 class Database:
-    def __init__(self, path: Path | str) -> None:
+    def __init__(self, path: Path | str, key: str | None = None) -> None:
         self.path = str(path)
+        self.key = key  # SQLCipher key when database encryption is on (from Credential Manager)
         if self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
-        self.applied_migrations = migrate(self.path)
+        self.applied_migrations = migrate(self.path, key=key)
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:
-        conn = sqlite3.connect(self.path, timeout=10)
-        conn.row_factory = sqlite3.Row
+        conn = driver.connect(self.path, self.key, timeout=10)
+        conn.row_factory = driver.row_factory(self.key)
         conn.execute("PRAGMA foreign_keys = ON")
         conn.execute("PRAGMA journal_mode = WAL")
         try:

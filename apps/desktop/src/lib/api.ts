@@ -114,6 +114,12 @@ export const api = {
     if (!res.ok) throw await toError(res);
     return res.text();
   },
+  missionSite: (id: string) => req<MissionSite>(`/missions/${id}/site`),
+  missionEvidence: async (id: string, name: string): Promise<string> => {
+    const res = await fetch(`${API_ROOT}/missions/${id}/evidence/${encodeURIComponent(name)}`, { headers: await authHeaders() });
+    if (!res.ok) throw await toError(res);
+    return URL.createObjectURL(await res.blob());
+  },
   // ---- Milestone 8: backups ---------------------------------------------------------------
   backups: () => req<{ config: { auto: boolean; keep: number; folder: string; last_auto: string | null };
     backups: { path: string; name: string; bytes: number; encrypted: boolean; modified: string }[] }>("/backups"),
@@ -125,6 +131,11 @@ export const api = {
     req<{ restored_from: string; safety_backup: string; note: string }>("/backups/restore", { method: "POST", body: JSON.stringify({ path, password, confirm: "RESTORE" }) }),
   backupConfig: (c: { auto: boolean; keep: number; folder: string | null }) =>
     req<unknown>("/backups/config", { method: "PUT", body: JSON.stringify(c) }),
+  encryption: () => req<{ enabled: boolean; available: boolean; keychain: boolean; key_present: boolean | null; note: string }>("/system/encryption"),
+  setEncryption: (confirm: "ENCRYPT" | "DECRYPT") =>
+    req<{ enabled: boolean }>("/system/encryption", { method: "POST", body: JSON.stringify({ confirm }) }),
+  updates: () => req<{ last: UpdateCheck | null }>("/system/updates"),
+  checkUpdates: () => req<UpdateCheck>("/system/updates/check", { method: "POST" }),
   // ---- Milestone 6: connections ---------------------------------------------------------
   connectors: () => req<Connector[]>("/connectors"),
   connectGithub: (repos: string[], token: string | null) =>
@@ -152,6 +163,16 @@ export const api = {
   runSkill: (id: string, values: Record<string, string>, require_checkpoint_approval = true) =>
     req<Mission>(`/skills/${id}/run`, { method: "POST", body: JSON.stringify({ values, require_checkpoint_approval }) }),
   deleteSkill: (id: string) => req<{ deleted: string }>(`/skills/${id}`, { method: "DELETE" }),
+  reviseSkill: (id: string, name: string, description: string, objective_template: string) =>
+    req<Skill>(`/skills/${id}`, { method: "PUT", body: JSON.stringify({ name, description, objective_template }) }),
+  recordingActive: () => req<{ recording: Recording | null }>("/skill-recordings/active"),
+  startRecording: (name: string) => req<Recording>("/skill-recordings", { method: "POST", body: JSON.stringify({ name }) }),
+  stopRecording: (id: string) => req<RecordingDraft>(`/skill-recordings/${id}/stop`, { method: "POST" }),
+  discardRecording: (id: string) => req<unknown>(`/skill-recordings/${id}/discard`, { method: "POST" }),
+  testRecording: (id: string, answers: RecAnswer[]) =>
+    req<RecordingTest>(`/skill-recordings/${id}/test`, { method: "POST", body: JSON.stringify({ answers }) }),
+  saveRecording: (id: string, name: string, description: string, answers: RecAnswer[]) =>
+    req<Skill>(`/skill-recordings/${id}/save`, { method: "POST", body: JSON.stringify({ name, description, answers }) }),
   studioTools: () => req<{ grantable: string[]; note: string }>("/studio/tools"),
   createAgent: (a: CustomAgentIn) => req<Agent>("/studio/agents", { method: "POST", body: JSON.stringify(a) }),
   updateAgent: (id: string, a: CustomAgentIn) => req<Agent>(`/studio/agents/${id}`, { method: "PUT", body: JSON.stringify(a) }),
@@ -167,7 +188,12 @@ export const api = {
   suggestions: (status = "pending") => req<Suggestion[]>(`/dream/suggestions?status=${status}`),
   runDream: () => req<{ added: number; last_run: string }>("/dream/run", { method: "POST" }),
   decideSuggestion: (id: string, accept: boolean) =>
-    req<Suggestion & { result: { navigate: string | null; mission?: string } }>(`/dream/suggestions/${id}/decide`, { method: "POST", body: JSON.stringify({ accept }) }),
+    req<Suggestion & { result: { navigate: string | null; mission?: string; url?: string | null } }>(`/dream/suggestions/${id}/decide`, { method: "POST", body: JSON.stringify({ accept }) }),
+  modelRouting: () => req<ModelRouting>("/models/routing"),
+  setModelRouting: (r: ModelRouting["routing"]) => req<ModelRouting>("/models/routing", { method: "PUT", body: JSON.stringify(r) }),
+  watch: () => req<WatchStatus>("/watch"),
+  setWatch: (c: WatchStatus["config"]) => req<WatchStatus>("/watch", { method: "PUT", body: JSON.stringify(c) }),
+  checkWatch: () => req<{ new: number; notified: number; held: number; digest: number; quiet: boolean; errors: string[] }>("/watch/check", { method: "POST" }),
   evolution: (weeks = 8) => req<Evolution>(`/evolution?weeks=${weeks}`),
   simulate: (objective: string, kind: MissionKind, require_checkpoint_approval: boolean) =>
     req<Simulation>("/simulate", { method: "POST", body: JSON.stringify({ objective, kind, require_checkpoint_approval }) }),
@@ -191,3 +217,27 @@ export const api = {
     return res.arrayBuffer();
   },
 };
+
+export interface UpdateCheck { checked_at: string; current_version: string; current_commit: string | null; repo: string;
+  update_available: boolean; latest: string | null; url: string | null; error: string; how_to_update: string }
+
+export interface SiteCheck { check: string; passed: boolean; detail: string; severity: "error" | "warning" | "info"; screenshot?: string }
+export interface MissionSite { exists: boolean; html?: string; path?: string; checks?: SiteCheck[]; screenshots?: string[]; package?: string | null }
+
+export interface Recording { id: string; name: string; status: string; started_at: string }
+export interface RecQuestion { id: string; step: number; argument: string; value: string; kind: string; suggested_param: string; question: string }
+export interface RecordingDraft { recording: Recording; steps: { idx: number; tool: string; agent_id: string; title: string }[]; questions: RecQuestion[]; problems: string[] }
+export interface RecAnswer { question_id: string; choice: "fixed" | "param"; param?: string }
+export interface RecordingTest { ok: boolean; parameters: string[]; steps: { step: number; tool: string; ok: boolean; decision?: string; detail: string }[] }
+
+export interface WatchStatus {
+  config: { github: boolean; email: boolean; important_senders: string[]; quiet_start: number; quiet_end: number; daily_limit: number; interval_minutes: number };
+  last_check: string | null; notified_today: number; quiet_now: boolean;
+  sources: { id: string; enabled: boolean; connected: boolean; repos?: string[] }[];
+}
+
+export interface ModelRouting {
+  routing: { local_model: string; cloud: string; cloud_for: "hard" | "all" | "fallback"; share_context: boolean; models: Record<string, string>; num_ctx: number };
+  default_local_model: string; free_tier_notice: string;
+  providers: { id: string; label: string; model: string; default_model: string; key_set: boolean; cooling_down: boolean; free: boolean; key_url: string; note: string; secret: string }[];
+}

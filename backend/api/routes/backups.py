@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from backend.hardening.backup import BackupError
 
 router = APIRouter(prefix="/backups")
+encryption_router = APIRouter(prefix="/system/encryption")
 
 
 class CreateIn(BaseModel):
@@ -65,3 +66,35 @@ def restore_backup(body: RestoreIn, request: Request):
 def set_config(body: ConfigIn, request: Request):
     ct = request.app.state.container
     return _guard(lambda: svc(request).set_config(body.auto, body.keep, body.folder, ct.tools.folders()))
+
+
+class EncryptIn(BaseModel):
+    confirm: Literal["ENCRYPT", "DECRYPT"]
+
+
+@encryption_router.get("")
+def encryption_status(request: Request):
+    return request.app.state.container.encryption.status()
+
+
+@encryption_router.post("")
+def encryption_toggle(body: EncryptIn, request: Request):
+    from backend.hardening.encryption import EncryptionError
+    enc = request.app.state.container.encryption
+    try:
+        return enc.enable() if body.confirm == "ENCRYPT" else enc.disable()
+    except EncryptionError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+updates_router = APIRouter(prefix="/system/updates")
+
+
+@updates_router.get("")
+def update_status(request: Request):
+    return {"last": request.app.state.container.updates.last()}
+
+
+@updates_router.post("/check")
+def update_check(request: Request):
+    return request.app.state.container.updates.check()

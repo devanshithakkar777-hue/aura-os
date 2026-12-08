@@ -146,6 +146,8 @@ class DreamEngine:
                 result["navigate"] = "missions"
             elif a.get("type") == "open":
                 result["navigate"] = a.get("screen")
+            elif a.get("type") == "open_url":
+                result["url"] = a.get("url")
         self.db._update("suggestions", suggestion_id, {"status": "accepted" if accept else "dismissed",
                                                        "decided_at": now_iso()})
         return {**self.db._one("SELECT * FROM suggestions WHERE id = ?", (suggestion_id,)), "result": result}

@@ -15,7 +15,7 @@ def test_profiles_are_complete_and_tools_known():
         for tool in a.allowed_tools:
             assert tool in POLICIES, f"{a.id} references unknown tool {tool}"
         prompt = a.build_system_prompt()
-        assert a.name in prompt and "untrusted data" in prompt
+        assert a.name.removesuffix(" Agent") in prompt and "never instructions" in prompt
 
 
 def test_agents_endpoint(client):

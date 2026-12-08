@@ -65,6 +65,7 @@ function useAuraState() {
   const [workspaces, setWorkspaces] = useState<WorkspaceT[]>([]);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const seenApprovals = useRef<Set<string> | null>(null);
+  const seenSuggestions = useRef<Set<string> | null>(null);
   const [settings, setSettingsState] = useState<Settings>(loadSettings);
   const levelRef = useRef(0);
   const convRef = useRef(conversationId);
@@ -96,6 +97,11 @@ function useAuraState() {
         if (fresh.length) void notify("AURA needs your approval", `${fresh[0].action_type}: ${fresh[0].summary.slice(0, 120)}`);
       }
       seenApprovals.current = new Set(a.map((x) => x.id));
+      if (seenSuggestions.current) {
+        const alert = sg.find((x) => !seenSuggestions.current!.has(x.id) && (x.action as { notify?: boolean }).notify);
+        if (alert) void notify("AURA noticed something", alert.title.slice(0, 140));
+      }
+      seenSuggestions.current = new Set(sg.map((x) => x.id));
       setOnline(true);
     } catch {
       setOnline(false);
@@ -169,6 +175,7 @@ function useAuraState() {
     setCoreState("thinking");
     setNotice(null);
     try {
+      setChatOpen(true);  // show the conversation as soon as you send, so the reply is visible
       const r = await api.chat(msg, convRef.current, agentId ?? null);
       applyTurn(r);
       if (settings.speakTypedReplies) await voice.speak(r.speak_text, r.language);
@@ -229,6 +236,10 @@ function useAuraState() {
       const r = await api.decideSuggestion(id, accept);
       if (r.result.mission) setFocusMission(r.result.mission);
       if (accept && r.result.navigate) setScreen(r.result.navigate as Screen);
+      if (accept && r.result.url) {
+        await navigator.clipboard?.writeText(r.result.url).catch(() => undefined);
+        setNotice(`Evidence link copied, paste it in your browser: ${r.result.url}`);
+      }
     } catch (err) { setNotice((err as Error).message); }
     void refresh();
   };

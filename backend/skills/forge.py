@@ -40,6 +40,14 @@ class SkillOut(Out):
     successes: int
     created_at: str
     updated_at: str
+    version: int = 1
+    parent_id: str | None = None
+
+
+class SkillEdit(BaseModel):
+    name: str = Field(min_length=3, max_length=80)
+    description: str = Field("", max_length=500)
+    objective_template: str = Field(min_length=3, max_length=2000)
 
 
 def placeholders(template: str) -> list[str]:
@@ -64,19 +72,31 @@ class SkillForge:
         if m["status"] != "completed":
             raise ValueError("only completed missions can become skills (this one is " + m["status"] + ")")
         template = s.objective_template or m["objective"]
-        try:
-            template.format(**{p: "x" for p in placeholders(template)})
-        except (KeyError, ValueError, IndexError) as exc:
-            raise ValueError("placeholders must look like {topic} (letters, digits, underscores)") from exc
-        plan = dict(m["plan"])
+        return self.create_from_plan(s.name, s.description, m["kind"], template, dict(m["plan"]), m["id"])
+
+    def create_from_plan(self, name: str, description: str, kind: str, template: str, plan: dict,
+                         source_mission_id: str | None = None, version: int = 1, parent_id: str | None = None) -> dict:
+        _check_template(template)
+        plan = dict(plan)
         plan["steps"] = [st for st in plan.get("steps", []) if st.get("kind") != "approval"]  # re-added per run
         ts = now_iso()
-        row = {"id": new_id("skl"), "name": s.name, "description": s.description, "kind": m["kind"],
+        row = {"id": new_id("skl"), "name": name, "description": description, "kind": kind,
                "objective_template": template, "parameters": placeholders(template), "plan": plan,
-               "source_mission_id": m["id"], "runs": 0, "successes": 0, "created_at": ts, "updated_at": ts}
+               "source_mission_id": source_mission_id, "runs": 0, "successes": 0, "created_at": ts,
+               "updated_at": ts, "version": version, "parent_id": parent_id}
         self.db._insert("skills", row)
-        self.db.log_activity("skill.created", f"Skill saved: {s.name}", detail={"skill_id": row["id"]})
+        self.db.log_activity("skill.created", f"Skill saved: {name} (v{version})", detail={"skill_id": row["id"]})
         return self.get(row["id"])  # type: ignore[return-value]
+
+    def revise(self, skill_id: str, e: SkillEdit) -> dict:
+        """Editing never overwrites: it saves a new version and keeps the old one (and its track record)."""
+        sk = self.get(skill_id)
+        if not sk:
+            raise ValueError("skill not found")
+        root = sk["parent_id"] or sk["id"]
+        latest = self.db._one("SELECT MAX(version) AS v FROM skills WHERE id = ? OR parent_id = ?", (root, root))
+        return self.create_from_plan(e.name, e.description, sk["kind"], e.objective_template, sk["plan"],
+                                     sk["source_mission_id"], version=(latest["v"] or 1) + 1, parent_id=root)
 
     def delete(self, skill_id: str) -> None:
         with self.db.connect() as conn:
@@ -93,7 +113,9 @@ class SkillForge:
         objective = sk["objective_template"].format(**values)
         plan = dict(sk["plan"])
         plan["steps"] = [{**st, "title": _fill(st.get("title", ""), values),
-                          "instructions": _fill(st.get("instructions", ""), values)} for st in plan["steps"]]
+                          "instructions": _fill(st.get("instructions", ""), values),
+                          "arguments": {k: _fill(v, values) if isinstance(v, str) else v
+                                        for k, v in (st.get("arguments") or {}).items()}} for st in plan["steps"]]
         plan["planner"] = f"skill:{sk['name']}"
         from backend.missions.models import MissionIn
         mission = self.missions.create(MissionIn(objective=objective, kind=sk["kind"],
@@ -106,6 +128,13 @@ class SkillForge:
         sk = self.get(skill_id)
         if sk and status == "completed":
             self.db._update("skills", skill_id, {"successes": sk["successes"] + 1})
+
+
+def _check_template(template: str) -> None:
+    try:
+        template.format(**{p: "x" for p in placeholders(template)})
+    except (KeyError, ValueError, IndexError) as exc:
+        raise ValueError("placeholders must look like {topic} (letters, digits, underscores)") from exc
 
 
 def _fill(text: str, values: dict[str, str]) -> str:

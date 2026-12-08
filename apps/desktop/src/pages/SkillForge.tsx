@@ -3,6 +3,7 @@ import { Card, Workspace } from "../components/Workspace";
 import { api } from "../lib/api";
 import { useAura } from "../lib/store";
 import type { Mission, Skill } from "../lib/types";
+import { SkillRecorder } from "./SkillRecorder";
 
 /** Skill Forge: save a mission that worked as a reusable skill with {placeholders}. Running a skill
  *  reuses the proven plan (no re-planning) and still checkpoints, asks approvals and writes a receipt. */
@@ -13,6 +14,7 @@ export function SkillForge() {
   const [form, setForm] = useState({ name: "", description: "", template: "" });
   const [values, setValues] = useState<Record<string, Record<string, string>>>({});
   const [err, setErr] = useState("");
+  const [edit, setEdit] = useState<{ id: string; name: string; description: string; template: string } | null>(null);
   const load = () => api.skills().then(setSkills).catch(() => undefined);
   useEffect(() => { void load(); }, []);
   const done = a.missions.filter((m) => m.status === "completed" && !skills.some((s) => s.source_mission_id === m.id));
@@ -40,7 +42,7 @@ export function SkillForge() {
             <Card key={s.id}>
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="text-sm text-white">{s.name}</div>
+                  <div className="text-sm text-white">{s.name} <span className="text-[10.5px] text-slate-500">v{s.version}</span></div>
                   <div className="mt-0.5 text-xs text-slate-400">{s.description || s.objective_template}</div>
                 </div>
                 <div className="text-right text-[11px] text-slate-400">
@@ -54,12 +56,27 @@ export function SkillForge() {
                     onChange={(e) => setValues({ ...values, [s.id]: { ...values[s.id], [p]: e.target.value } })} />
                 ))}
                 <button className="btn" onClick={() => void run(s)}>Run skill</button>
-                <button className="ml-auto text-xs text-slate-500 hover:text-red-300" onClick={async () => { await api.deleteSkill(s.id); void load(); }}>Delete</button>
+                <button className="ml-auto text-xs text-slate-500 hover:text-white" onClick={() => setEdit({ id: s.id, name: s.name, description: s.description, template: s.objective_template })}>Edit</button>
+                <button className="text-xs text-slate-500 hover:text-red-300" onClick={async () => { await api.deleteSkill(s.id); void load(); }}>Delete</button>
               </div>
+              {edit?.id === s.id && (
+                <div className="mt-3 space-y-2 border-t border-white/5 pt-3">
+                  <input className="input w-full" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
+                  <input className="input w-full" placeholder="Description" value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} />
+                  <textarea className="input h-16 w-full" value={edit.template} onChange={(e) => setEdit({ ...edit, template: e.target.value })} />
+                  <div className="flex gap-2 text-xs">
+                    <button className="btn" onClick={() => void (async () => { try { await api.reviseSkill(edit.id, edit.name, edit.description, edit.template); setEdit(null); void load(); } catch (e) { setErr((e as Error).message); } })()}>Save as v{s.version + 1}</button>
+                    <button className="btn" onClick={() => setEdit(null)}>Cancel</button>
+                    <span className="self-center text-slate-500">The current version is kept.</span>
+                  </div>
+                </div>
+              )}
             </Card>
           ))}
           {!skills.length && <div className="text-sm text-slate-500">No skills yet. Complete a mission, then save it here.</div>}
         </div>
+        <div className="space-y-5">
+        <SkillRecorder onSaved={() => void load()} />
         <Card title="Save a completed mission">
           {from ? (
             <div className="space-y-2">
@@ -80,6 +97,7 @@ export function SkillForge() {
             </div>
           ) : <div className="text-xs text-slate-500">Only completed missions can become skills. None are waiting.</div>}
         </Card>
+        </div>
       </div>
     </Workspace>
   );

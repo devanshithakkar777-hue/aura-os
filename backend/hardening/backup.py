@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from backend import __version__
+from backend.memory import driver
 from backend.memory.migrations import current_version, migrate
 from backend.memory.store import now_iso
 
@@ -98,6 +99,9 @@ class BackupService:
     def _snapshot_db(self) -> bytes:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "aura.db"
+            if self.db.key:  # encrypted database: export a plain copy into the (encrypted) archive
+                driver.export(self.db.path, self.db.key, str(out), None)
+                return out.read_bytes()
             src = sqlite3.connect(self.db.path)
             dst = sqlite3.connect(out)
             try:
@@ -135,6 +139,11 @@ class BackupService:
     def create(self, password: str | None = None, folder: str | None = None, label: str = "manual") -> dict[str, Any]:
         if password is not None and len(password) < 8:
             raise BackupError("use a password of at least 8 characters")
+        if self.db.key and not password:
+            if label != "manual":
+                password = self.db.key  # automatic/safety backups of an encrypted database use its key
+            else:
+                raise BackupError("database encryption is on, so backups need a password")
         dest = Path(folder) if folder else Path(self.config()["folder"])
         dest.mkdir(parents=True, exist_ok=True)
         data, manifest = self.build_archive()
@@ -170,6 +179,7 @@ class BackupService:
             raise BackupError("backup file not found")
         blob = p.read_bytes()
         if blob.startswith(MAGIC):
+            password = password or self.db.key  # automatic backups of an encrypted database use its key
             if not password:
                 raise BackupError("this backup is encrypted: enter its password")
             blob = decrypt(blob, password)
@@ -207,13 +217,21 @@ class BackupService:
         with tempfile.TemporaryDirectory() as tmp:
             dbfile = Path(tmp) / "restore.db"
             dbfile.write_bytes(z.read("database/aura.db"))
-            src = sqlite3.connect(dbfile)
-            dst = sqlite3.connect(self.db.path)
-            try:
-                src.backup(dst)  # replaces the live database safely, WAL included
-            finally:
-                dst.close()
-                src.close()
+            if self.db.key:
+                swap = self.db.path + ".swap"
+                driver.export(str(dbfile), None, swap, self.db.key)
+                driver.remove_db_files(self.db.path)
+                Path(swap).replace(self.db.path)
+                src = None
+            else:
+                src = sqlite3.connect(dbfile)
+            if src is not None:
+                dst = sqlite3.connect(self.db.path)
+                try:
+                    src.backup(dst)  # replaces the live database safely, WAL included
+                finally:
+                    dst.close()
+                    src.close()
         for folder in FOLDERS:
             root = self.settings.profile_dir / folder
             if root.is_dir():
@@ -227,7 +245,7 @@ class BackupService:
                 raise BackupError(f"unsafe path in backup: {name}")
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(z.read(name))
-        applied = migrate(self.db.path)  # an older backup is brought up to the current schema
+        applied = migrate(self.db.path, key=self.db.key)  # an older backup is brought up to the current schema
         self.db.log_activity("backup.restored", f"Restored backup from {manifest['created_at']}", agent_id="security",
                              detail={"path": path, "safety_backup": safety["path"], "migrations": applied})
         return {"restored_from": manifest["created_at"], "files": len(manifest["files"]),

@@ -51,7 +51,7 @@ class Settings:
     # Model routing
     provider: str = "auto"  # auto | ollama | anthropic | openai | offline
     ollama_host: str = "http://127.0.0.1:11434"
-    ollama_model: str = "qwen3:4b"
+    ollama_model: str = "qwen3:8b"  # her choice (2026-12-08); falls back to any installed chat model
     allow_private_network: bool = False  # browser.fetch to localhost/LAN (tests/dev only)
     embed_model: str = "nomic-embed-text"  # optional; keyword retrieval when not installed
     anthropic_api_key: str = ""
@@ -63,14 +63,13 @@ class Settings:
     background_jobs: bool = True  # Dream Engine daily review while AURA runs
     # Voice (all optional; AURA runs without any voice packages installed)
     voice_enabled: bool = True
-    whisper_model: str = "small"  # tiny | base | small | medium | large-v3-turbo
+    whisper_model: str = "auto"  # auto (large-v3-turbo on GPU, small on CPU) | tiny | base | small | medium | large-v3-turbo
     whisper_device: str = "auto"  # auto | cuda | cpu
-    voice_languages: tuple[str, ...] = ("en", "hi", "gu", "de")
+    voice_languages: tuple[str, ...] = ("en", "hi", "de")  # Gujarati voice left out for now (her call, 2026-12-08)
     piper_voices: dict = field(default_factory=lambda: {
         "en": "en_US-lessac-medium",
         "hi": "hi_IN-pratham-medium",
         "de": "de_DE-thorsten-medium",
-        # Gujarati: no verified Piper voice yet; the desktop falls back to a Windows system voice.
     })
     wake_threshold: float = 0.5
     allowed_origins: tuple[str, ...] = (
@@ -142,7 +141,7 @@ class Settings:
         s.whisper_device = _env("AURA_WHISPER_DEVICE", s.whisper_device).lower()
         if _env("AURA_VOICE_LANGUAGES"):
             s.voice_languages = tuple(x.strip() for x in _env("AURA_VOICE_LANGUAGES").split(",") if x.strip())
-        for lang in ("en", "hi", "gu", "de"):
+        for lang in ("en", "hi", "de"):
             v = _env(f"AURA_PIPER_VOICE_{lang.upper()}")
             if v:
                 s.piper_voices[lang] = v

@@ -18,6 +18,9 @@ if (-not $NoVoice) { & $py -m pip install -r requirements-voice.txt }
 if ($LASTEXITCODE -ne 0) { throw "Tests failed; not building." }
 
 Write-Host "== Building backend ==" -ForegroundColor Cyan
+# Record this build's commit so AURA's update check can compare it with GitHub.
+$commit = (git rev-parse HEAD 2>$null)
+if ($commit) { Set-Content -Path backend\_build.py -Value "COMMIT = `"$commit`"" -Encoding ascii }
 & $py -m PyInstaller scripts\aura-backend.spec --noconfirm --distpath dist-backend --workpath build\pyinstaller
 if (-not (Test-Path dist-backend\aura-backend\aura-backend.exe)) { throw "Backend build failed." }
 

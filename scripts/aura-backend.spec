@@ -2,10 +2,11 @@
 # Run from the repo root:  pyinstaller scripts/aura-backend.spec --noconfirm --distpath dist-backend
 from PyInstaller.utils.hooks import collect_all, collect_submodules
 
-hidden = collect_submodules("backend") + collect_submodules("uvicorn") + ["keyring.backends.Windows"]
+hidden = collect_submodules("backend") + collect_submodules("uvicorn") + ["keyring.backends.Windows", "sqlcipher3", "sqlcipher3.dbapi2"]
 datas, binaries = [("../backend/memory/migrations/*.sql", "backend/memory/migrations")], []  # schema migrations are read from disk
-# Voice packages are bundled only if installed in the build environment.
-for pkg in ("faster_whisper", "ctranslate2", "piper_tts", "piper", "openwakeword", "onnxruntime", "av", "tokenizers"):
+# Voice, browser (Playwright) and CUDA (cuBLAS/cuDNN for GPU Whisper) packages are bundled only if installed.
+for pkg in ("faster_whisper", "ctranslate2", "piper_tts", "piper", "openwakeword", "onnxruntime", "av", "tokenizers",
+            "playwright", "nvidia.cublas", "nvidia.cudnn"):
     try:
         d, b, h = collect_all(pkg)
         datas += d; binaries += b; hidden += h

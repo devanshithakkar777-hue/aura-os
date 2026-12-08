@@ -65,10 +65,11 @@ def current_version(conn: sqlite3.Connection) -> int:
     return row[0] or 0
 
 
-def migrate(db_path: str, directory: Path = MIGRATIONS_DIR) -> list[int]:
+def migrate(db_path: str, directory: Path = MIGRATIONS_DIR, key: str | None = None) -> list[int]:
     """Apply pending migrations. Returns the versions applied."""
+    from backend.memory import driver
     migrations = discover(directory)
-    conn = sqlite3.connect(db_path, timeout=10, isolation_level=None)
+    conn = driver.connect(db_path, key, timeout=10, isolation_level=None)
     try:
         current = current_version(conn)
         applied = {r[0]: r[1] for r in conn.execute("SELECT version, checksum FROM schema_migrations")}

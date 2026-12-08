@@ -50,7 +50,7 @@ export function TopBar() {
         )}
         <Chip ok={a.online} label={a.online ? "Core online" : "Core starting…"} title="Local AURA backend" />
         <Chip ok={model ? model.active !== "offline" : null} label={modelLabel}
-          title={model && !model.ollama.reachable ? "Ollama not running. Install Ollama and run: ollama pull qwen3:4b" : undefined} />
+          title={model && !model.ollama.reachable ? "Ollama not running. Install Ollama and run: ollama pull qwen3:8b" : undefined} />
         <span className={`chip ${v.micOpen ? "chip--live" : ""}`} title={v.muted ? "Microphone muted" : v.micOpen ? "Microphone is ON" : "Microphone is off"}>
           <span className={`h-1.5 w-1.5 rounded-full ${v.muted ? "bg-red-500" : v.micOpen ? "bg-red-400 animate-pulse" : "bg-slate-500"}`} />
           {v.muted ? "Mic muted" : v.micOpen ? (v.wakeOn ? "Listening for “Hey AURA”" : "Mic on") : "Mic off"}

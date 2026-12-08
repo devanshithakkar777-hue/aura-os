@@ -46,7 +46,7 @@ def test_memories_feed_prompt(client, fake_router):
 def test_router_offline_fallback(settings):
     router = ModelRouter(settings)  # Ollama unreachable, no API keys
     resp = router.chat("You are the Academic Agent inside AURA", [{"role": "user", "content": "hi"}])
-    assert resp.provider == "offline" and "Academic Agent" in resp.text
+    assert resp.provider == "offline" and "offline mode" in resp.text and "hi" in resp.text
     assert router.status()["active"] == "offline"
 
 
@@ -54,7 +54,7 @@ def test_voice_status_and_tts_fallback(client):
     st = client.get("/api/v1/voice/status").json()
     assert st["wake"]["phrase"] == "Hey AURA"
     assert st["wake_word"] is False  # no hey_aura.onnx shipped; never substituted
-    r = client.post("/api/v1/voice/speak", json={"text": "Hello", "language": "gu"})
+    r = client.post("/api/v1/voice/speak", json={"text": "Hello", "language": "fr"})
     assert r.status_code == 204 and r.headers["X-AURA-Fallback"] == "system-voice"
 
 
