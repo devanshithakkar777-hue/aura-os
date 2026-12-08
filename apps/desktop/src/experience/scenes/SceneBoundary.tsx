@@ -1,6 +1,5 @@
 import { Component, type ReactNode } from "react";
-import { STATE_COLORS } from "../../lib/agentMeta";
-import type { CoreState } from "../../lib/types";
+import { STATE_LOOK, type VisualState } from "../coreState";
 
 let webglProbe: boolean | null = null;
 
@@ -27,13 +26,13 @@ export class SceneBoundary extends Component<{ children: ReactNode; fallback: Re
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
-export function FallbackCore({ state, onClick }: { state: CoreState; onClick: () => void }) {
-  const color = STATE_COLORS[state];
+export function FallbackCore({ state, onClick, note }: { state: VisualState; onClick: () => void; note?: string }) {
+  const color = STATE_LOOK[state].color;
   return (
     <div className="absolute inset-0 grid place-items-center bg-[radial-gradient(ellipse_at_center,#1c1460_0%,#050616_70%)]">
       <button onClick={onClick} aria-label="Open conversation" className={`fallback-core fallback-core--${state}`}
         style={{ background: `radial-gradient(circle at 40% 35%, #ffffff, ${color} 40%, transparent 72%)`, boxShadow: `0 0 80px ${color}` }} />
-      <div className="absolute bottom-40 text-xs text-slate-500">2D mode: 3D graphics are unavailable on this device</div>
+      <div className="absolute bottom-40 text-xs text-slate-500">{note ?? "2D mode: 3D graphics are unavailable on this device"}</div>
     </div>
   );
 }

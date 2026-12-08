@@ -7,6 +7,8 @@ import { Backups } from "./Backups";
 import { Models } from "./Models";
 import { Security } from "./Security";
 import { FolderAccess } from "./FolderAccess";
+import { SoundSettings } from "./SoundSettings";
+import { ExperienceSettings } from "./ExperienceSettings";
 
 type Profile = Awaited<ReturnType<typeof api.profile>>;
 
@@ -47,10 +49,12 @@ export function SettingsPanel() {
             <button onClick={() => a.setSettingsOpen(false)} className="text-slate-400 hover:text-white">✕</button>
           </div>
 
-          <div className="panel-title mt-4">Experience</div>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={a.settings.reducedEffects}
-            onChange={(e) => a.setSettings({ reducedEffects: e.target.checked })} /> Reduced effects (lower GPU use)</label>
-          <label className="mt-1 flex items-center gap-2 text-sm"><input type="checkbox" checked={a.settings.speakTypedReplies}
+          <div className="panel-title mt-4">Sound and audio</div>
+          <SoundSettings />
+
+          <div className="panel-title mt-5">Experience</div>
+          <ExperienceSettings />
+          <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={a.settings.speakTypedReplies}
             onChange={(e) => a.setSettings({ speakTypedReplies: e.target.checked })} /> Speak replies to typed messages too</label>
           {isTauri && autostart !== null && (
             <label className="mt-1 flex items-center gap-2 text-sm"><input type="checkbox" checked={autostart} onChange={() => void toggleAutostart()} />
