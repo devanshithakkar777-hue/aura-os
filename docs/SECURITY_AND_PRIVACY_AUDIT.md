@@ -45,6 +45,7 @@ The main gaps:
 | S9 | Low | `/health` is unauthenticated (version and uptime only) | Acceptable; it reveals no personal data | — |
 | S10 | Low | Binaries are unsigned, so SmartScreen warns | Her decision (decision card open); buy nothing | 8 |
 | S11 | Low | Update check does not yet verify a signature on downloads (it only informs) | Before any auto-update: signed manifest with the Tauri updater key | 8 |
+| S13 | Info (policy change she requested) | `research.discover` sends search terms and DOIs to Crossref, OpenAlex, Semantic Scholar and arXiv automatically (low risk, research agent only) | Only search terms leave the PC; no email, name or key; sensitive objectives get an approval gate first | done |
 | S12 | Info | Image and video models carry varied licences (some non-commercial) | Show the licence before every model download; record it in the integration manifest | 3b |
 
 ## Threat model summary (high-risk subsystems)

@@ -382,6 +382,12 @@ def _register_site() -> None:
     EXECUTORS["site.package"] = (PackageArgs, site_package)
 
 
+def _register_research() -> None:
+    from backend.tools.research_tools import AuditArgs, DiscoverArgs, research_audit, research_discover
+    EXECUTORS["research.discover"] = (DiscoverArgs, research_discover)
+    EXECUTORS["research.audit"] = (AuditArgs, research_audit)
+
+
 def _register_browser() -> None:
     from backend.tools.browser_js import RenderArgs, browser_render
     EXECUTORS["browser.render"] = (RenderArgs, browser_render)
@@ -424,3 +430,4 @@ def run_tool(tool: str, arguments: dict[str, Any], ctx: ToolContext) -> ToolResu
 
 _register_browser()
 _register_site()
+_register_research()

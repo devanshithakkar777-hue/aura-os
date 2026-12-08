@@ -267,9 +267,67 @@ def website_plan(objective: str, checkpoint: bool) -> MissionPlan:
     return plan
 
 
+ACADEMIC_RE = re.compile(r"\b(?:literature review|systematic review|scoping review|state of the art|related work|"
+                         r"scholarly (?:sources|papers|articles|literature)|peer[- ]reviewed (?:sources|papers|articles|literature)|"
+                         r"academic (?:papers|sources|literature)|(?:real|verified) (?:sources|papers|references|citations)|"
+                         r"(?:papers|sources|references|citations) in (?:APA|IEEE|Harvard)|journal articles)\b", re.I)
+
+RESEARCH_DRAFT = """Write the literature review using ONLY the sources listed in the discovery step. Cite every
+factual claim with its source id in square brackets, like [S3] or [S2, S7]. Never cite anything else, never invent
+authors, years, titles or DOIs, and do NOT write a reference list (AURA adds the verified one). AURA read abstracts,
+not full texts: say "the abstract reports" where that matters. Use these sections as Markdown headings:
+Research question; Executive summary; Scope and methodology; Search strategy; Literature review; Thematic findings;
+Comparative analysis; Research gaps; Limitations; Conclusion. If the discovery step says the literature is limited,
+say so plainly instead of padding."""
+
+
+def is_academic_research(objective: str) -> bool:
+    return bool(ACADEMIC_RE.search(objective))
+
+
+def research_plan(objective: str, checkpoint: bool) -> MissionPlan:
+    """Academic research: retrieval first, then a draft that may only cite retrieved sources, then an audit
+    that rejects anything else. The model never supplies a reference on its own."""
+    from backend.models.quality import is_sensitive
+    from backend.research.pipeline import parse_scope
+
+    scope = parse_scope(objective)
+    steps: list[PlannedStep] = []
+    if is_sensitive(objective):
+        steps.append(PlannedStep(title="Approve sending search terms to scholarly databases", agent_id="executive",
+                                 kind="approval", instructions="This objective looks sensitive. Only the search "
+                                 "terms would be sent to Crossref, OpenAlex, Semantic Scholar and arXiv."))
+    steps.append(PlannedStep(title="Search scholarly databases and verify every source", agent_id="research",
+                             kind="tool", tool="research.discover",
+                             arguments={"question": objective[:600]}))
+    if checkpoint:
+        steps.append(PlannedStep(title="Checkpoint: review the verified sources before drafting",
+                                 agent_id="executive", kind="approval",
+                                 instructions="Check research/sources.json and the source list."))
+    steps.append(PlannedStep(title="Draft the literature review citing only verified sources", agent_id="research",
+                             kind="draft", instructions=RESEARCH_DRAFT))
+    draft_idx = len(steps)
+    steps.append(PlannedStep(title="Audit every citation and claim against the evidence", agent_id="research",
+                             kind="tool", tool="research.audit", arguments={"from_step": draft_idx}))
+    plan = MissionPlan(title=_title(objective), steps=steps, planner="research-pipeline",
+                       assumptions=[f"Years {scope.year_from or 'any'}-{scope.year_to or 'any'}, target "
+                                    f"{scope.target} sources, {scope.style.upper()} style.",
+                                    "Only search terms leave this computer. Abstracts are read, not full texts."])
+    plan.acceptance = default_acceptance(plan)
+    plan.acceptance += [
+        Criterion(id="r1", description=f"At least {scope.target} usable sources were found and verified",
+                  check="research_min_sources", value=scope.target),
+        Criterion(id="r2", description="No citation outside the verified sources survived the audit",
+                  check="research_audit_passed"),
+    ]
+    return plan
+
+
 def make_plan(router, registry: AgentRegistry, objective: str, kind: str, checkpoint: bool) -> MissionPlan:
     if is_website_mission(objective):
         return website_plan(objective, checkpoint)
+    if kind in ("research", "general") and is_academic_research(objective):
+        return research_plan(objective, checkpoint)
     if kind == "general":
         kind = infer_kind(objective)
     return model_plan(router, registry, objective, kind, checkpoint) or \

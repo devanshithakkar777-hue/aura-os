@@ -93,6 +93,18 @@ This proves the data folder survives uninstalling.
 ## V5. Answer-quality before/after (from M9)
 This is the same procedure as in the M9 report (`docs/milestones/M9_acceptance_and_quality.md`, "How to verify"). Uses `AURA_PROFILE=eval`.
 
+## V6. Research Intelligence live run (P0-7)
+1. From the repo folder: `python scripts\eval_research.py`. It sends only search terms and DOIs to Crossref,
+   OpenAlex, Semantic Scholar and arXiv. No model is called and no key is needed.
+   Expected: `Acceptance: PASS (fabricated marked verified: 0)`; citation cases `real_paper` verified,
+   `wrong_doi`, `fabricated_*` and `similar_title` unverified, `retraction` flagged retracted. Result file:
+   `evals\results\research.json`.
+2. In AURA chat, type her prompt exactly: "2020-2026 literature review of explainable MARL for personalised
+   financial advisory, 20 real verified sources in APA". Expected: a research mission starts (not a chat answer),
+   its first step searches the databases, and the deliverable ends with a generated APA reference list and a
+   source-verification appendix. If fewer than 20 usable sources exist, the mission ends `partial` with the real
+   count. Return the mission folder's `research\` files.
+
 ## Reporting
 Send back:
 - `verify-source.json`

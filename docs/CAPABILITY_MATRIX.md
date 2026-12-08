@@ -51,7 +51,12 @@ Phase numbers follow `MASTER_ROADMAP.md`: 1 is Windows reliability, 2 is Mission
 | 23 | Presentations PPTX | Not started | — | 3 |
 | 24 | Image generation | Not started | — | 3b (opt-in download) |
 | 25 | Video production | Not started | — | 3b |
-| 26 | Research and Opportunity engine | In progress (agents and watcher, no search) | `agents/opportunity`, `dream/watch.py` | 3 |
+| 26 | Research and Opportunity engine | In progress (academic research pipeline built; opportunities and web search not started) | `research/`, `agents/opportunity`, `dream/watch.py` | 3 |
+| 26a | Academic research: discovery in OpenAlex, Crossref, Semantic Scholar, arXiv | Tested in CI (fixtures; live run pending on laptop) | `research/sources.py`, `research/pipeline.py` | 2 |
+| 26b | Citation verification (VERIFIED / PARTIAL / UNVERIFIED), dedupe, retraction exclusion | Tested in CI (fixtures) | `research/verify.py` | 2 |
+| 26c | Evidence Auditor, claim-to-source map, APA/IEEE/Harvard bibliography | Tested in CI | `research/pipeline.py`, `research/cite.py` | 2 |
+| 26d | Research as a mission type (plan, acceptance r1/r2, chat literature-review routing) | Tested in CI | `missions/planner.py`, `missions/engine.py`, `orchestrator/workflow.py` | 2 |
+| 26e | Full-text reading, embedding relevance, research workspace screen | Not started | — | 2-3 |
 | 27 | Voice: push-to-talk, Whisper, Piper | Implemented (GPU path and language fix untested on Windows) | `voice/` | 1, 4 |
 | 28 | Wake word "Hey AURA" | In progress (slot exists; needs a custom model) | `voice/wake.py` | 4 |
 | 29 | Hindi and English voice; Hinglish text | Tested in CI | `voice/stt.py`, `supervisor.py` | 1, 4 |

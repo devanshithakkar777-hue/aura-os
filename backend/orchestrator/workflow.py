@@ -131,10 +131,21 @@ MISSION_RE = re.compile(
     re.I | re.S)
 
 
+LIT_REVIEW_RE = re.compile(
+    r"^\s*(?:hey aura[,!]?\s*)?(?:please\s+)?(?:can you\s+)?(?:write|do|conduct|prepare|produce|create|give me|make)\b"
+    r".{0,80}\b(?:literature review|systematic review|scoping review|survey of (?:the )?literature)\b|"
+    r"\b\d{1,3}\s+(?:real|verified|peer[- ]reviewed)\s+(?:verified\s+)?(?:sources|papers|references|citations)\b",
+    re.I | re.S)
+
+
 def detect_mission(message: str) -> tuple[str, str] | None:
-    """'Start a mission to research X' -> ("research"|"general", objective). Typed and spoken alike."""
+    """'Start a mission to research X' -> ("research"|"general", objective). Typed and spoken alike.
+    A literature-review request is always a research mission: answering it from model memory is how
+    fabricated citations happen."""
     m = MISSION_RE.match(message)
     if not m:
+        if LIT_REVIEW_RE.search(message) and len(message) < 1200:
+            return "research", message.strip().rstrip(".")
         return None
     kind = (m.group(1) or "general").lower().replace("analyse", "analyze")
     return kind, m.group(2).strip().rstrip(".")

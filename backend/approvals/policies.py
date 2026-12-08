@@ -55,6 +55,12 @@ POLICIES: dict[str, ActionPolicy] = {p.tool: p for p in [
     ActionPolicy("browser.fetch", "Open a web page (read-only)", Permission.APPROVAL, "low"),
     ActionPolicy("browser.render", "Open a web page in AURA's private browser with JavaScript (read-only)",
                  Permission.APPROVAL, "low"),
+    # Sends only search terms to free scholarly indexes (Crossref, OpenAlex, Semantic Scholar, arXiv).
+    # Requested by Devanshi (Research Intelligence 2.0). Sensitive objectives are refused by the planner.
+    ActionPolicy("research.discover", "Search scholarly databases and verify sources (search terms only)",
+                 Permission.AUTOMATIC, "low"),
+    ActionPolicy("research.audit", "Check a research draft against its verified sources (offline)",
+                 Permission.AUTOMATIC, "low"),
     ActionPolicy("site.build", "Build a website inside the mission folder", Permission.AUTOMATIC, "low"),
     ActionPolicy("site.check", "Check a website (links, phone and laptop layout) offline", Permission.AUTOMATIC, "low"),
     ActionPolicy("site.package", "Zip an approved website for you to publish", Permission.AUTOMATIC, "low"),

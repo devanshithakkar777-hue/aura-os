@@ -76,7 +76,11 @@ P0 means it blocks the current phase, P1 is the next phase, P2 is later. Complex
 | P0-3 | P0 | Desktop app registry and project-aware opening ("Open AURA in VS Code / Claude Code / terminal") with verification | M | `backend/desktop/`, `api/routes/desktop.py`, `supervisor.py` | Laptop M9 check passes; ambiguity asks; reports verified or attempted |
 | P0-4 | P0 | Decide S4 (Credential Manager only for every secret) | S | `config/secrets.py` | Her decision recorded |
 | P0-5 | P0 | Answer-quality before/after eval on the laptop | S | `scripts/eval_answers.py` | Report attached |
+| P0-7 | P0 | Live research eval on the laptop, then her MARL literature-review prompt as a mission | S | `scripts/eval_research.py` | Fabricated marked verified = 0; real counts reported |
 | P0-6 | P1 | GitHub Actions: pytest, tsc, `pip-audit`, `npm audit` | S | `.github/workflows/ci.yml` | Green on push |
+| P1-R2 | P1 | Research: open-access full text with page-level evidence | L | `research/` | Access shows full text only when read |
+| P1-R3 | P1 | Research: model-assisted screening and query refinement (auditor stays final) | M | `research/pipeline.py` | Relevance spot check improves |
+| P1-R4 | P1 | Research workspace screen and DOCX export | M | UI, `creation/` | Sources table with statuses |
 | P1-1 | P1 | Intent router, plus missions from chat that report back | L | `orchestrator/intent.py`, `supervisor.py` | Routing eval at least 28/30 |
 | P1-2 | P1 | Streaming replies (SSE) with Stop | M | `api/routes/core.py`, `ConversationPanel.tsx` | First token under 1 s locally |
 | P1-3 | P1 | Act-observe-repair loop with budgets | XL | `missions/engine.py` | Fake-model repair test |
@@ -103,6 +107,10 @@ P0 means it blocks the current phase, P1 is the next phase, P2 is later. Complex
 - `backend/hardening/watchdog.py` plus `AURA_PARENT_PID` from the Tauri shell: the orphaned-backend fix.
 - 11 new tests.
 
-**Increment 2 (next):** P0-3, desktop app registry and project-aware opening.
+**Increment 2 (done):** P0-3, desktop app registry and project-aware opening (18 tests; laptop check M9 pending).
+
+**Increment 3 (done): Research Intelligence 2.0.** The "To verify" references were traced to a research template
+with no retrieval step. Built source adapters, verification, auditor and the research mission type
+(`RESEARCH_INTELLIGENCE_ARCHITECTURE.md`). 22 fixture tests. Live run pending on the laptop (P0-7).
 
 **Next exact task after that:** the laptop runs `WINDOWS_VERIFICATION_PLAN.md` V1 to V4 and returns the JSON files.
