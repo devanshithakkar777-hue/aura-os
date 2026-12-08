@@ -41,7 +41,7 @@ class SlowOllama(FakeOllama):
 def main() -> int:
     global DELAY
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=str(ROOT / "experience-output"))
+    ap.add_argument("--out", default=str(Path(tempfile.gettempdir()) / "aura-experience"))
     ap.add_argument("--delay", type=float, default=3.0)
     ap.add_argument("--chromium", default=os.environ.get("AURA_BROWSER_EXECUTABLE", "/opt/pw-browsers/chromium"))
     args = ap.parse_args()

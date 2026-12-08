@@ -19,4 +19,3 @@ apps/desktop/tsconfig.tsbuildinfo
 *.tsbuildinfo
 backend/_build.py
 release/
-experience-output/
