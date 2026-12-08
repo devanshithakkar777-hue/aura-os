@@ -1,7 +1,8 @@
 # Optional: installs the local voice stack into .venv and downloads voices (~0.5-1.5 GB total).
 # Nothing is sent to the cloud at runtime; downloads happen once.
 param([string]$WhisperModel = "small")
-$ErrorActionPreference = "Stop"
+# Continue: Windows PowerShell 5.1 treats stderr from pip/npm/cargo as fatal under Stop; exit codes are checked.
+$ErrorActionPreference = "Continue"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 $py = ".\.venv\Scripts\python.exe"

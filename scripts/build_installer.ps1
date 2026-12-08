@@ -4,10 +4,14 @@
 # Prerequisites: setup_windows.ps1 done, Rust (rustup.rs) with the MSVC toolchain,
 # and Visual Studio Build Tools "Desktop development with C++". WebView2 ships with Windows 11.
 param([switch]$NoVoice)
-$ErrorActionPreference = "Stop"
+# Continue: Windows PowerShell 5.1 treats stderr from pip/npm/cargo as fatal under Stop; exit codes are checked.
+$ErrorActionPreference = "Continue"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 $py = ".\.venv\Scripts\python.exe"
+if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+  throw "Rust is not installed. Install it from https://rustup.rs (MSVC toolchain) and Visual Studio Build Tools 'Desktop development with C++', then re-run."
+}
 
 if (-not $NoVoice) { & $py -m pip install -r requirements-voice.txt }
 & $py -m pytest
@@ -21,6 +25,7 @@ Write-Host "== Building desktop installer ==" -ForegroundColor Cyan
 Set-Location apps\desktop
 npm install
 npx tauri build --config src-tauri\tauri.bundle.json
+if ($LASTEXITCODE -ne 0) { Set-Location $Root; throw "Tauri build failed (see the messages above)." }
 $out = Get-ChildItem src-tauri\target\release\bundle\nsis\*.exe | Select-Object -First 1
 New-Item -ItemType Directory -Force "$Root\release" | Out-Null
 Copy-Item $out.FullName "$Root\release\AURA-Setup.exe" -Force

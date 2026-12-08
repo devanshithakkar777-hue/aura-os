@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import threading
 import time
 from datetime import datetime
@@ -38,6 +39,23 @@ anything that needs checking as "To verify". Do not invent facts, names, prices 
 
 class MissionError(ValueError):
     pass
+
+
+_COUNT_LINE = re.compile(r"^\s*[\(\[*_]*\s*(?:total\s+)?(?:character|char|word)s?(?:\s+count)?[*_]*\s*[:=\-][*_]*\s*~?\d[\d,]*.*$|"
+                         r"^\s*[\(\[*_]*\s*~?\d[\d,]*\s+(?:characters|chars|words)\b[^\n]{0,40}$", re.I)
+_COUNT_TAIL = re.compile(r"\s*[\(\[]\s*~?\d[\d,]*\s+(?:characters|chars|words)\s*[\)\]]\s*$", re.I)
+
+
+def clean_deliverable(text: str) -> str:
+    """Remove things models add that aren't part of the deliverable: self-reported character or
+    word counts (often wrong) and a leading H1 (AURA adds its own heading)."""
+    lines = [l for l in text.strip().splitlines() if not _COUNT_LINE.match(l)]
+    lines = [_COUNT_TAIL.sub("", l) for l in lines]
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    if lines and re.match(r"^#\s+\S", lines[0]):
+        lines.pop(0)
+    return "\n".join(lines).strip()
 
 
 class MissionEngine:
@@ -374,7 +392,7 @@ class MissionEngine:
             self._event(m["id"], "step.blocked", msg, step["id"])
             self._verify(self.get(m["id"]))  # type: ignore[arg-type]
             return "wait"
-        text = resp.text.strip()
+        text = clean_deliverable(resp.text)
         if not text:
             return self._step_failed(m, step, attempts, "The model returned an empty deliverable")
         name = f"step-{step['idx']:02d}.md"

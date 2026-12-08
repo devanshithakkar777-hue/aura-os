@@ -184,10 +184,22 @@ BLOCKED_PY_FLAGS = {"-m pip", "-mpip"}
 
 
 def split_command(command: str) -> list[str]:
+    """Split like a shell would, removing quotes, but keep backslashes literal so Windows paths
+    (C:\\Users\\...) survive. shlex's non-POSIX mode keeps the quote characters inside arguments,
+    which broke `python -c "print('hi')"` and `git commit -m "first commit"` on Windows."""
     try:
-        return shlex.split(command, posix=os.name != "nt")
+        lex = shlex.shlex(command, posix=True)
+        lex.whitespace_split = True
+        lex.escape = ""  # no backslash escapes
+        lex.commenters = ""
+        return list(lex)
     except ValueError as exc:
         raise ToolError(f"could not parse the command: {exc}") from exc
+
+
+def signed_exit_code(code: int) -> int:
+    """Windows reports some exit codes as unsigned 32-bit (4294963238); show them signed (-4058)."""
+    return code - 2**32 if code >= 2**31 else code
 
 
 def check_command(argv: list[str]) -> None:
@@ -231,11 +243,16 @@ def terminal_execute(a: TerminalArgs, ctx: ToolContext) -> ToolResult:
                               creationflags=flags, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         return ToolResult(False, error=f"timed out after {a.timeout}s", data={"argv": argv})
+    code = signed_exit_code(proc.returncode)
     out = (proc.stdout or "") + (("\n[stderr]\n" + proc.stderr) if proc.stderr else "")
-    return ToolResult(proc.returncode == 0, out[-MAX_OUTPUT:],
-                      {"argv": argv, "exit_code": proc.returncode, "cwd": str(cwd),
+    if not out.strip():
+        # Say so explicitly: an empty result must not look like meaningful output.
+        out = f"(The command finished with exit code {code} and printed nothing.)"
+    return ToolResult(code == 0, out[-MAX_OUTPUT:],
+                      {"argv": argv, "exit_code": code, "cwd": str(cwd), "printed_output": bool(
+                          (proc.stdout or "").strip() or (proc.stderr or "").strip()),
                        "seconds": round(time.monotonic() - started, 2)},
-                      "" if proc.returncode == 0 else f"exit code {proc.returncode}")
+                      "" if code == 0 else f"exit code {code}")
 
 
 class _TextExtractor(HTMLParser):

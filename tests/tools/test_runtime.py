@@ -155,3 +155,22 @@ def test_chat_queues_exact_command_and_refuses_vague(container, client):
     r = client.post("/api/v1/chat", json={"message": "Please read https://example.org/menu and summarise it"}).json()
     assert r["approvals_requested"][0]["tool"] == "browser.fetch"
     assert r["approvals_requested"][0]["arguments"]["url"] == "https://example.org/menu"
+
+
+def test_split_command_removes_quotes_keeps_backslashes():
+    from backend.tools.runtime import signed_exit_code, split_command
+    assert split_command('python -c "print(\'hi\')"') == ["python", "-c", "print('hi')"]
+    assert split_command('git commit -m "first commit"') == ["git", "commit", "-m", "first commit"]
+    assert split_command(r'python C:\Users\dev\a.py') == ["python", r"C:\Users\dev\a.py"]
+    assert split_command("python -c 'print(1)'") == ["python", "-c", "print(1)"]
+    assert signed_exit_code(4294963238) == -4058 and signed_exit_code(1) == 1
+
+
+def test_terminal_quoted_code_and_empty_output(ctx):
+    exe = Path(sys.executable).name
+    r = run_tool("terminal.execute", {"command": f'{exe} -c "print(\'hi\')"'}, ctx)
+    if "not installed" in r.error:
+        pytest.skip(r.error)
+    assert r.ok and r.output.strip() == "hi"
+    r = run_tool("terminal.execute", {"command": f'{exe} -c "x = 1"'}, ctx)
+    assert r.ok and "printed nothing" in r.output and r.data["printed_output"] is False

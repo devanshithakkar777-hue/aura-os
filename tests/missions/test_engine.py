@@ -268,3 +268,10 @@ def test_short_constraint_enforced(settings):
     assert m["status"] == "partial"
     c5 = next(c for c in m["receipt"]["criteria"] if c["id"] == "c5")
     assert not c5["passed"] and "3000" in c5["detail"]
+
+
+def test_clean_deliverable():
+    from backend.missions.engine import clean_deliverable
+    raw = "# My Intro\n\nI am Devanshi, a student. (412 characters)\n\nCharacter count: 412\n**Word count:** 70\n"
+    assert clean_deliverable(raw) == "I am Devanshi, a student."
+    assert clean_deliverable("## Section\nBody") == "## Section\nBody"  # only a leading H1 is removed

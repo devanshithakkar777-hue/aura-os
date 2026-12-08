@@ -30,8 +30,15 @@ export function Onboarding() {
       {rec ? <>
         <p className="text-sm text-slate-300">{rec.hardware.ram_total_gb} GB RAM{rec.gpus.map((g) => ` · ${g.name} (${g.vram_total_mb ? Math.round(g.vram_total_mb / 1024) : "?"} GB)`).join("")} · {rec.disk_free_gb} GB free</p>
         <p className="text-sm text-slate-300">I suggest <b className="text-aura-ink">{rec.recommended.model}</b> (~{rec.recommended.size_gb} GB). {rec.recommended.reason}</p>
-        <code className="block rounded bg-black/40 px-3 py-2 text-sm text-aura-soft">{rec.command}</code>
-        <p className="text-xs text-slate-500">I won't download anything myself. Install Ollama from ollama.com and run that command when you're ready.</p>
+        {rec.installed_models.some((m) => m === rec.recommended.model || m.startsWith(rec.recommended.model)) ? (
+          <p className="text-sm text-emerald-300">Ollama is running and {rec.recommended.model} is installed. You're ready.</p>
+        ) : a.models?.ollama.reachable ? <>
+          <code className="block rounded bg-black/40 px-3 py-2 text-sm text-aura-soft">{rec.command}</code>
+          <p className="text-xs text-slate-400">Ollama is running{rec.installed_models.length ? ` with ${rec.installed_models.join(", ")}, which I'll use until you add the suggested model` : ""}. I won't download anything myself.</p>
+        </> : <>
+          <code className="block rounded bg-black/40 px-3 py-2 text-sm text-aura-soft">{rec.command}</code>
+          <p className="text-xs text-slate-500">I won't download anything myself. Install Ollama from ollama.com and run that command when you're ready.</p>
+        </>}
       </> : <p className="text-sm text-slate-500">Measuring your hardware…</p>}
     </div>,
     <div key="3" className="space-y-3">

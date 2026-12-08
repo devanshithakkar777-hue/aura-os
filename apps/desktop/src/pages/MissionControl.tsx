@@ -47,7 +47,7 @@ export function MissionControl() {
   return (
     <Workspace title="Missions" subtitle="Plan → steps with agents → checkpoints → verification → receipt. Deliverables stay in each mission's folder."
       actions={<button className="btn" onClick={() => a.setComposer({ kind: "general", objective: "" })}>New mission</button>}>
-      <div className="grid h-full grid-cols-[300px_1fr] gap-5">
+      <div className="grid h-full grid-cols-[280px_minmax(0,1fr)] gap-5">
         <div className="flex min-h-0 flex-col">
           <div className="mb-2 flex gap-1">
             {(["all", "active", "done"] as const).map((f) => (
@@ -71,12 +71,12 @@ export function MissionControl() {
         </div>
 
         {m ? (
-          <div className="min-h-0 space-y-4 overflow-y-auto pr-1">
+          <div className="min-h-0 min-w-0 space-y-4 overflow-y-auto pr-1">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 className="text-lg text-white">{m.title}</h2>
                 <p className="mt-1 max-w-3xl text-xs text-slate-400">{m.objective}</p>
-                <p className="mt-1 text-[11px] text-slate-500">Planner: {String(m.plan.planner ?? "")} · folder: <span className="font-mono">{m.workspace_dir}</span></p>
+                <p className="mt-1 text-[11px] text-slate-500">Planner: {String(m.plan.planner ?? "")} · folder: <span className="break-all font-mono">{m.workspace_dir}</span></p>
               </div>
               <div className="flex shrink-0 gap-2">
                 {gate && <>
@@ -90,7 +90,7 @@ export function MissionControl() {
             {error && <div className="text-xs text-red-300">{error}</div>}
             {m.error && <div className="rounded-lg border border-amber-400/30 bg-amber-400/10 p-2 text-xs text-amber-100">{m.error}</div>}
 
-            <div className="grid grid-cols-[1.2fr_1fr] gap-4">
+            <div className="grid grid-cols-1 gap-4 2xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
               <Card title={`Steps · ${Math.round(m.progress * 100)}%`}>
                 <ol className="space-y-2">
                   {m.steps.map((s) => (
@@ -117,7 +117,7 @@ export function MissionControl() {
                   {((receipt?.criteria?.length ? receipt.criteria : (m.plan.acceptance as { id: string; description: string }[] | undefined)?.map((c) => ({ ...c, passed: undefined as boolean | undefined, detail: "not checked yet" }))) ?? []).map((c) => (
                     <li key={c.id} className="flex gap-2">
                       <span className={c.passed === undefined ? "text-slate-500" : c.passed ? "text-emerald-300" : "text-red-300"}>{c.passed === undefined ? "○" : c.passed ? "✓" : "✕"}</span>
-                      <span className="text-slate-300">{c.description} <span className="text-slate-500">({c.detail})</span></span>
+                      <span className="min-w-0 break-words text-slate-300">{c.description} <span className="text-slate-500">({c.detail})</span></span>
                     </li>
                   ))}
                 </ul>

@@ -1,6 +1,8 @@
 # AURA developer setup for Windows 11. Safe to re-run. Installs nothing system-wide:
 # it creates .venv in the repo and node_modules in apps\desktop. Requires Python 3.11+ and Node 20+.
-$ErrorActionPreference = "Stop"
+# Continue (not Stop): Windows PowerShell 5.1 treats any stderr from python/pip/npm as a fatal
+# error under Stop. Each step checks $LASTEXITCODE instead.
+$ErrorActionPreference = "Continue"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 
@@ -11,14 +13,14 @@ $python = $null
 $py = Get-Command py -ErrorAction SilentlyContinue
 if ($py) {
   foreach ($v in @("3.12", "3.13", "3.11", "3.14", "3.15")) {
-    & py "-$v" -c "import sys" 2>$null
+    $null = & cmd /c "py -$v -c ""import sys"" 2>nul"
     if ($LASTEXITCODE -eq 0) { $python = "py -$v"; break }
   }
 }
 if (-not $python) {
   $plain = Get-Command python -ErrorAction SilentlyContinue
   if ($plain) {
-    & python -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)" 2>$null
+    $null = & cmd /c "python -c ""import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)"" 2>nul"
     if ($LASTEXITCODE -eq 0) { $python = "python" }
   }
 }
@@ -38,13 +40,16 @@ foreach ($name in @("CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "SSL_CERT_FILE")) {
 }
 node --version ; if ($LASTEXITCODE -ne 0) { throw "Node.js not found. Install the LTS from nodejs.org." }
 
-if (-not (Test-Path .venv)) { & cmd /c "$python -m venv .venv" }
+if (-not (Test-Path .venv)) { & cmd /c "$python -m venv .venv"; if ($LASTEXITCODE -ne 0) { throw "Could not create .venv" } }
 & .\.venv\Scripts\python.exe -m pip install --upgrade pip
 & .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+if ($LASTEXITCODE -ne 0) { throw "pip install failed (see the messages above)" }
 
 Push-Location apps\desktop
 npm install
+$npmOk = $LASTEXITCODE -eq 0
 Pop-Location
+if (-not $npmOk) { throw "npm install failed (see the messages above)" }
 
 Write-Host "`nRunning backend tests..." -ForegroundColor Cyan
 & .\.venv\Scripts\python.exe -m pytest
