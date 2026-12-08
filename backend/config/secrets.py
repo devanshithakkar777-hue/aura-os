@@ -7,7 +7,7 @@ import os
 
 log = logging.getLogger("aura.secrets")
 SERVICE = "AURA"
-ALLOWED = {"ANTHROPIC_API_KEY", "OPENAI_API_KEY"}
+ALLOWED = {"ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GITHUB_TOKEN", "EMAIL_APP_PASSWORD"}
 
 
 class SecretStore:

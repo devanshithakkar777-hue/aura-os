@@ -35,6 +35,7 @@ class ApprovalBroker:
         self.ttl = timedelta(hours=ttl_hours)
         self.listeners: list = []  # called after every decision (desktop, voice, expiry)
         self.executor = None  # ToolService.execute_approved: runs approved local tools
+        self.connected = lambda tool: False  # ConnectorService.tool_ready: account connections you made
 
     def evaluate(self, agent: AgentProfile, tool: str) -> Evaluation:
         policy = get_policy(tool)
@@ -45,6 +46,8 @@ class ApprovalBroker:
         if policy.permission is Permission.AUTOMATIC:
             return Evaluation(tool, policy.permission, True, "auto", "automatic and scoped")
         if policy.permission is Permission.CONNECTION:
+            if self.connected(tool):
+                return Evaluation(tool, policy.permission, True, "auto", "read-only, account connected by you")
             return Evaluation(tool, policy.permission, True, "needs_connection",
                               "requires an explicit account connection")
         return Evaluation(tool, policy.permission, True, "queue", "requires your approval")

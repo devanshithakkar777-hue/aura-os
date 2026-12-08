@@ -495,6 +495,57 @@
         "title": "Edit",
         "type": "object"
       },
+      "EmailIn": {
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "app_password": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Password"
+          },
+          "display_name": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "imap_host": {
+            "default": "imap.gmail.com",
+            "title": "Imap Host",
+            "type": "string"
+          },
+          "imap_port": {
+            "default": 993,
+            "title": "Imap Port",
+            "type": "integer"
+          },
+          "smtp_host": {
+            "default": "smtp.gmail.com",
+            "title": "Smtp Host",
+            "type": "string"
+          },
+          "smtp_port": {
+            "default": 465,
+            "title": "Smtp Port",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "title": "EmailIn",
+        "type": "object"
+      },
       "EntityIn": {
         "properties": {
           "name": {
@@ -717,6 +768,32 @@
           "folders"
         ],
         "title": "Folders",
+        "type": "object"
+      },
+      "GithubIn": {
+        "properties": {
+          "repos": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Repos",
+            "type": "array"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "maxLength": 400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          }
+        },
+        "title": "GithubIn",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -3012,6 +3089,131 @@
           }
         },
         "summary": "Chat"
+      }
+    },
+    "/api/v1/connectors": {
+      "get": {
+        "operationId": "status_api_v1_connectors_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Status"
+      }
+    },
+    "/api/v1/connectors/email": {
+      "put": {
+        "operationId": "put_email_api_v1_connectors_email_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Email"
+      }
+    },
+    "/api/v1/connectors/github": {
+      "put": {
+        "operationId": "put_github_api_v1_connectors_github_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GithubIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Github"
+      }
+    },
+    "/api/v1/connectors/{name}": {
+      "delete": {
+        "operationId": "disconnect_api_v1_connectors__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Disconnect"
       }
     },
     "/api/v1/conversations": {

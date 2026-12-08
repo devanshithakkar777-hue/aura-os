@@ -109,7 +109,7 @@ def test_halted_and_unknown_tool(ctx):
     ctx.halted = lambda: True
     assert run_tool("files.list", {}, ctx).error == "emergency stop is active"
     ctx.halted = lambda: False
-    assert "cannot be executed" in run_tool("email.send", {}, ctx).error
+    assert "cannot be executed" in run_tool("payments.purchase", {}, ctx).error  # no executor exists for money
 
 
 def test_runs_are_logged(ctx, container):

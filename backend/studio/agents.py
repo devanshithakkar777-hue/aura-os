@@ -14,9 +14,10 @@ from backend.agents.base import AgentProfile
 from backend.approvals.policies import POLICIES, Permission
 from backend.memory.store import Database, now_iso
 
-# Never grantable to custom agents: commands, money, outbound messages, forms, repositories.
+# Never grantable to custom agents: commands, money, outbound messages, forms, repositories and
+# your connected accounts (inbox, GitHub).
 FORBIDDEN_FOR_CUSTOM = {"terminal.execute", "payments.purchase", "email.send", "forms.submit", "github.modify",
-                        "accounts.access", "mission.checkpoint"}
+                        "accounts.access", "mission.checkpoint", "email.read", "github.read"}
 
 
 def grantable_tools() -> list[str]:

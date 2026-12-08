@@ -15,6 +15,7 @@ from backend.tools.service import ToolService
 from backend.models.router import ModelRouter
 from backend.orchestrator.supervisor import Supervisor
 from backend.voice.service import VoiceService
+from backend.connectors.service import ConnectorService
 from backend.dream.engine import DreamEngine
 from backend.simulation.lab import SimulationLab
 from backend.skills.forge import SkillForge
@@ -42,6 +43,7 @@ class Container:
     workspaces: Workspaces
     dream: DreamEngine
     simulation: SimulationLab
+    connectors: ConnectorService
 
 
 def build_container(settings: Settings | None = None, router: ModelRouter | None = None,
@@ -58,6 +60,9 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
     supervisor = Supervisor(db, registry, router, broker, entitlements)
     supervisor.embedder = Embedder(settings.ollama_host, settings.embed_model, db)
     tools = ToolService(db, settings, broker, registry, supervisor)
+    connectors = ConnectorService(db, secrets)
+    tools.connectors = connectors
+    broker.connected = lambda tool: bool(connectors.tool_ready(tool))
     missions = MissionEngine(db, registry, router, broker, supervisor, settings.missions_dir,
                              threaded=threaded_missions, tools=tools)
     from backend.missions.models import MissionIn
@@ -74,4 +79,4 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
     dream = DreamEngine(db, missions, broker, world)
     simulation = SimulationLab(db, registry, router, broker)
     return Container(settings, db, registry, router, broker, supervisor, VoiceService(settings), secrets,
-                     entitlements, missions, tools, world, skills, studio, workspaces, dream, simulation)
+                     entitlements, missions, tools, world, skills, studio, workspaces, dream, simulation, connectors)

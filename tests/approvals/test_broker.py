@@ -18,7 +18,7 @@ def test_lifecycle_approve_records_but_does_not_execute(container):
     agent = container.registry.get("communication")
     rec = container.broker.propose(agent, "email.send", "Send internship email", {"to": "x@y.org"})
     done = container.broker.approve(rec["id"])
-    # email has no connector: approving records the decision and executes nothing
+    # email is not connected: approving records the decision and executes nothing
     assert done["status"] == "approved" and done["execution_status"] == "not_executable"
     assert "nothing was sent" in done["decision_note"]
     assert EXECUTION_NOTE

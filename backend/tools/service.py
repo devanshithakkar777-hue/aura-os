@@ -1,8 +1,9 @@
 """Tool service: the one path from an agent's request to a tool run.
 
 request() asks the approval broker first. Automatic tools run at once; approval tools are queued
-and run only when you approve (the broker calls execute_approved). Tools that reach other people
-or money have no executor, so approving them records the decision only."""
+and run only when you approve (the broker calls execute_approved). Email and GitHub run only
+through accounts you connected yourself; forms and payments have no executor, so approving them
+records the decision only."""
 from __future__ import annotations
 
 import json
@@ -19,6 +20,7 @@ class ToolService:
     def __init__(self, db, settings, broker, registry, supervisor) -> None:
         self.db, self.settings, self.broker, self.registry, self.supervisor = db, settings, broker, registry, supervisor
         broker.executor = self.execute_approved
+        self.connectors = None  # ConnectorService (Milestone 6), set by the container
 
     # ---- folders you allow (only the desktop UI can change these; agents cannot) ---------
     def folders(self) -> list[str]:
@@ -57,7 +59,12 @@ class ToolService:
         return ToolContext(db=self.db, roots=self.roots(mission_id), trash_dir=self.settings.profile_dir / "trash",
                            agent_id=agent_id, mission_id=mission_id, approval_id=approval_id,
                            allow_private_network=getattr(self.settings, "allow_private_network", False),
-                           halted=lambda: self.supervisor.halted)
+                           halted=lambda: self.supervisor.halted,
+                           secrets=self.connectors.secrets if self.connectors else None,
+                           connections=self.connectors.connections() if self.connectors else {})
+
+    def _not_connected(self, tool: str) -> bool:
+        return bool(self.connectors) and self.connectors.tool_ready(tool) is False
 
     # ---- requests -----------------------------------------------------------------------
     def request(self, agent_id: str, tool: str, arguments: dict[str, Any], summary: str = "",
@@ -69,8 +76,10 @@ class ToolService:
         if ev.decision == "denied":
             self.db.log_activity("action.blocked", f"Blocked {tool}: {ev.reason}", agent_id="security")
             return {"status": "denied", "reason": ev.reason}
-        if ev.decision == "needs_connection":
-            return {"status": "needs_connection", "reason": ev.reason}
+        if ev.decision == "needs_connection" or self._not_connected(tool):
+            return {"status": "needs_connection",
+                    "reason": ev.reason if ev.decision == "needs_connection" else
+                    "connect this account in Settings > Connections first"}
         if ev.decision == "auto":
             res = run_tool(tool, arguments, self.context(agent.id, mission_id))
             return {"status": "ran", "result": res.as_dict()}
@@ -93,6 +102,10 @@ class ToolService:
             return {"execution_status": "not_executable",
                     "decision_note": "Decision recorded. AURA has no connector for this action, so nothing was "
                                      "sent or changed."}
+        if self._not_connected(tool):
+            return {"execution_status": "not_executable",
+                    "decision_note": "Decision recorded. This account is not connected (Settings > Connections), "
+                                     "so nothing was sent or changed."}
         args = dict(approval["arguments"] or {})
         mission_id = args.pop("mission_id", None)
         args.pop("mission_step", None)

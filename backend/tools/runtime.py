@@ -53,6 +53,8 @@ class ToolContext:
     approval_id: str | None = None
     allow_private_network: bool = False  # tests only
     halted: Callable[[], bool] = lambda: False
+    secrets: Any = None                  # SecretStore, for connector tools only
+    connections: dict[str, dict] = field(default_factory=dict)  # connector settings you saved
 
 
 @dataclass

@@ -1,11 +1,11 @@
 """Permission classification for every action an agent can propose.
 
 AUTOMATIC  - runs without asking (scoped, local, reversible).
-APPROVAL   - goes to the approval queue; local tools run only after you approve (Milestone 4).
-             Tools that reach other people or money (email, forms, payments, GitHub) stay
-             record-only until a connector exists and you enable it.
+APPROVAL   - goes to the approval queue and runs only after you approve. Email and GitHub run
+             only once you connected them yourself (Milestone 6); forms and payments have no
+             executor, so approving them records the decision only.
 RESTRICTED - approval plus a high-risk flag (terminal commands).
-CONNECTION - needs an explicit account connection first (none exist in v0.1).
+CONNECTION - read access to an account: blocked until you connect it, then automatic (read-only).
 """
 from __future__ import annotations
 
@@ -38,10 +38,12 @@ POLICIES: dict[str, ActionPolicy] = {p.tool: p for p in [
     ActionPolicy("audit.read", "Read audit log", Permission.AUTOMATIC, "low"),
     ActionPolicy("browser.search", "Web research", Permission.CONNECTION, "low"),
     ActionPolicy("calendar.read", "Read calendar", Permission.CONNECTION, "low"),
+    ActionPolicy("email.read", "Read your inbox (read-only)", Permission.CONNECTION, "low"),
+    ActionPolicy("github.read", "Read GitHub issues and pull requests", Permission.CONNECTION, "low"),
     ActionPolicy("calendar.create_event", "Create calendar event", Permission.APPROVAL, "medium"),
     ActionPolicy("email.send", "Send email", Permission.APPROVAL, "high"),
     ActionPolicy("forms.submit", "Submit application", Permission.APPROVAL, "high"),
-    ActionPolicy("github.modify", "Modify GitHub repository", Permission.APPROVAL, "high"),
+    ActionPolicy("github.modify", "Open, comment on or close a GitHub issue", Permission.APPROVAL, "high"),
     ActionPolicy("files.delete", "Move files to AURA's trash", Permission.APPROVAL, "high"),
     ActionPolicy("payments.purchase", "Make a purchase", Permission.APPROVAL, "high"),
     ActionPolicy("terminal.execute", "Execute terminal command", Permission.RESTRICTED, "high"),
