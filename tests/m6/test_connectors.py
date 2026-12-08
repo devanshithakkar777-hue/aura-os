@@ -213,3 +213,20 @@ def test_calendar_event_creates_ics_after_approval(client, container, monkeypatc
     bad = req(client, "calendar.create_event", "executive", {"title": "x", "start": "2026-12-10T15:00", "end": "2026-12-10T14:00"})
     r = client.post(f"/api/v1/approvals/{bad['approval']['id']}/approve").json()
     assert r["execution_status"] == "failed" and "end after" in r["decision_note"]
+
+
+def test_environment_tokens_are_never_used(client, monkeypatch, github):
+    monkeypatch.setenv("GITHUB_TOKEN", "good-token")
+    c = {x["id"]: x for x in client.get("/api/v1/connectors").json()}
+    assert not c["github"]["secret_stored"]
+    r = client.put("/api/v1/connectors/github", json={"repos": ["me/aura-os"]})
+    assert r.status_code == 400 and "token" in r.json()["error"]["message"]
+
+
+def test_chat_requests_are_record_only_even_when_connected(client, container, mail):
+    client.put("/api/v1/connectors/email", json={"address": "me@gmail.com", "app_password": "abcdabcdabcdabcd"})
+    res = client.post("/api/v1/chat", json={"message": "send an email to hr@company.in saying thanks"}).json()
+    apr = res["approvals_requested"][0]
+    assert apr["arguments"]["record_only"] is True
+    done = client.post(f"/api/v1/approvals/{apr['id']}/approve").json()
+    assert done["execution_status"] == "not_executable" and FakeSMTP.sent == []

@@ -102,6 +102,10 @@ class ToolService:
             return {"execution_status": "not_executable",
                     "decision_note": "Decision recorded. AURA has no connector for this action, so nothing was "
                                      "sent or changed."}
+        if (approval["arguments"] or {}).get("record_only"):
+            return {"execution_status": "not_executable",
+                    "decision_note": "Decision recorded. This came from chat, so nothing was sent. Use Integrations "
+                                     "> 'Ask AURA to send or create' to review and send the exact content."}
         if self._not_connected(tool):
             return {"execution_status": "not_executable",
                     "decision_note": "Decision recorded. This account is not connected (Settings > Connections), "

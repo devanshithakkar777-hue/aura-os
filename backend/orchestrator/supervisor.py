@@ -36,6 +36,8 @@ TOOL_OWNERS = {
     "calendar.create_event": "executive",
     "browser.fetch": "research",
 }
+# Chat only knows a rough intent for these, so approving a chat request records the decision only.
+RECORD_ONLY_FROM_CHAT = {"email.send", "github.modify", "calendar.create_event", "forms.submit", "payments.purchase"}
 NEEDS_EXACT = {
     "terminal.execute": "Put the exact command in backticks, for example `npm test`, and say which folder.",
     "files.delete": "Put the exact file path in backticks, for example `notes/old.md`.",
@@ -147,9 +149,15 @@ class Supervisor:
             owner = self.registry.get(TOOL_OWNERS.get(action.tool, agent.id))
             ev = self.broker.evaluate(owner, action.tool)
             if ev.decision == "queue":
-                rec = self.broker.propose(owner, action.tool, action.summary, action.arguments, conversation_id=cid)
+                args = dict(action.arguments)
+                if action.tool in RECORD_ONLY_FROM_CHAT:
+                    args["record_only"] = True  # never send from a chat guess; the compose form has exact content
+                rec = self.broker.propose(owner, action.tool, action.summary, args, conversation_id=cid)
                 approvals.append(rec)
-                notes.append(f"Queued for approval: {rec['action_type']} (risk {rec['risk']}). Not executed.")
+                notes.append(f"Queued for approval: {rec['action_type']} (risk {rec['risk']}). Not executed."
+                             + (" Requests from chat are recorded only. To actually send, use Integrations > "
+                                "'Ask AURA to send or create', which shows the exact content for approval."
+                                if action.tool in RECORD_ONLY_FROM_CHAT else ""))
             else:
                 blocked.append(f"{action.tool}: {ev.reason}")
                 self.db.log_activity("action.blocked", f"Blocked {action.tool}: {ev.reason}", agent_id="security")
@@ -178,8 +186,7 @@ class Supervisor:
         via = "voice" if turn.source == "voice" else "chat"
         if decision == "approve":
             rec = self.broker.approve(pending["id"], via=via)
-            text = (f"Approved: {rec['action_type']}. I've recorded your decision. "
-                    "In this version AURA doesn't carry out external actions, so nothing was sent or changed.")
+            text = f"Approved: {rec['action_type']}. " + (rec.get("decision_note") or "I've recorded your decision.")
         else:
             rec = self.broker.reject(pending["id"], reason=f"Rejected by {via}", via=via)
             text = f"Rejected: {rec['action_type']}. Nothing will happen."

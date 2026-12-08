@@ -32,7 +32,7 @@ class SecretStore:
     def _key(self, name: str) -> str:
         return f"{self.profile_id}:{name}"
 
-    def get(self, name: str) -> str:
+    def get(self, name: str, env_fallback: bool = True) -> str:
         if name in self._memory:
             return self._memory[name]
         if self._kr:
@@ -42,7 +42,7 @@ class SecretStore:
                     return v
             except Exception as exc:  # noqa: BLE001
                 log.warning("keyring read failed: %s", exc)
-        return os.environ.get(name, "").strip()
+        return os.environ.get(name, "").strip() if env_fallback else ""
 
     def set(self, name: str, value: str) -> None:
         if name not in ALLOWED:

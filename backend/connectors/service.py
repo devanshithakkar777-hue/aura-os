@@ -27,9 +27,23 @@ def register_executors() -> None:
     })
 
 
+class _KeychainOnly:
+    """Connector secrets come only from what you saved in Settings, never from environment
+    variables (a GITHUB_TOKEN set for other tools on your PC must not be picked up silently)."""
+
+    def __init__(self, store) -> None:
+        self._store = store
+
+    def get(self, name: str) -> str:
+        return self._store.get(name, env_fallback=False)
+
+    def set(self, name: str, value: str) -> None:
+        self._store.set(name, value)
+
+
 class ConnectorService:
     def __init__(self, db: Database, secrets) -> None:
-        self.db, self.secrets = db, secrets
+        self.db, self.secrets = db, _KeychainOnly(secrets)
         register_executors()
 
     def _key(self, name: str) -> str:

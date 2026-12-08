@@ -86,3 +86,7 @@ export interface VoiceStatus {
   wake: { phrase: string; installed: boolean; model_path: string; model_present: boolean; ready: boolean; reason: string | null };
   persona: { voice: string; personality: string };
 }
+
+export interface Connector { id: "github" | "email" | "calendar"; label: string; connected: boolean; secret_stored: boolean;
+  settings: { repos?: string[]; login?: string; address?: string; smtp_host?: string; smtp_port?: number; imap_host?: string;
+    imap_port?: number; display_name?: string }; tools: string[]; note: string }

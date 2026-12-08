@@ -1,5 +1,5 @@
 import type {
-  CustomAgentIn, Entity, Evolution, Relation, Simulation, Skill, Suggestion, WorkspaceT, WorldGraph,
+  Connector, CustomAgentIn, Entity, Evolution, Relation, Simulation, Skill, Suggestion, WorkspaceT, WorldGraph,
   Activity, Agent, Approval, ComponentsHealth, Mission, MissionEvent, MissionKind, Overview, Conversation, Memory, Metrics, Policy, Profile, Recommendation, Tool, ConverseResult, Health, Message, ModelStatus, Task, TurnResult, VoiceStatus,
 } from "./types";
 
@@ -114,6 +114,16 @@ export const api = {
     if (!res.ok) throw await toError(res);
     return res.text();
   },
+  // ---- Milestone 6: connections ---------------------------------------------------------
+  connectors: () => req<Connector[]>("/connectors"),
+  connectGithub: (repos: string[], token: string | null) =>
+    req<Connector>("/connectors/github", { method: "PUT", body: JSON.stringify({ repos, token }) }),
+  connectEmail: (b: { address: string; app_password: string | null; smtp_host: string; smtp_port: number; imap_host: string; imap_port: number; display_name: string }) =>
+    req<Connector>("/connectors/email", { method: "PUT", body: JSON.stringify(b) }),
+  disconnect: (name: string) => req<{ disconnected: string }>(`/connectors/${name}`, { method: "DELETE" }),
+  requestTool: (tool: string, agent_id: string, args: Record<string, unknown>, summary = "") =>
+    req<{ status: string; reason?: string; result?: { ok: boolean; output: string; error: string }; approval?: Approval }>(
+      `/tools/${tool}/request`, { method: "POST", body: JSON.stringify({ agent_id, arguments: args, summary }) }),
   // ---- Milestone 5 ----------------------------------------------------------------------
   world: () => req<WorldGraph>("/world"),
   addEntity: (e: { type: Entity["type"]; name: string; notes?: string }) =>

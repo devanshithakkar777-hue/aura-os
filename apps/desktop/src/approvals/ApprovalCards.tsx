@@ -32,7 +32,8 @@ export function ApprovalCards() {
             )}
             <div className="mt-2 font-mono text-[10px] text-slate-500">
               tool: {ap.tool}
-              {Object.entries(ap.arguments).filter(([k]) => !["request", "content"].includes(k)).map(([k, v]) => <div key={k} className="break-all">{k}: {JSON.stringify(v)}</div>)}
+              {Object.entries(ap.arguments).filter(([k]) => !["request", "content", "body"].includes(k)).map(([k, v]) => <div key={k} className="break-all">{k}: {JSON.stringify(v)}</div>)}
+              {typeof ap.arguments.body === "string" && <pre className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap rounded bg-black/30 p-1">{String(ap.arguments.body)}</pre>}
               {typeof ap.arguments.content === "string" && <pre className="mt-1 max-h-20 overflow-y-auto whitespace-pre-wrap rounded bg-black/30 p-1">{String(ap.arguments.content).slice(0, 600)}</pre>}
             </div>
             <div className="mt-3 flex gap-2">
