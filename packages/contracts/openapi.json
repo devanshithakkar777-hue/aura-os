@@ -591,6 +591,23 @@
         "title": "EmailIn",
         "type": "object"
       },
+      "EncryptIn": {
+        "properties": {
+          "confirm": {
+            "enum": [
+              "ENCRYPT",
+              "DECRYPT"
+            ],
+            "title": "Confirm",
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirm"
+        ],
+        "title": "EncryptIn",
+        "type": "object"
+      },
       "EntityIn": {
         "properties": {
           "name": {
@@ -4952,6 +4969,56 @@
         "summary": "Emergency Stop"
       }
     },
+    "/api/v1/system/encryption": {
+      "get": {
+        "operationId": "encryption_status_api_v1_system_encryption_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Encryption Status"
+      },
+      "post": {
+        "operationId": "encryption_toggle_api_v1_system_encryption_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EncryptIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Encryption Toggle"
+      }
+    },
     "/api/v1/system/folders": {
       "get": {
         "operationId": "get_folders_api_v1_system_folders_get",
@@ -5086,6 +5153,38 @@
           }
         },
         "summary": "Set Secret"
+      }
+    },
+    "/api/v1/system/updates": {
+      "get": {
+        "operationId": "update_status_api_v1_system_updates_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Update Status"
+      }
+    },
+    "/api/v1/system/updates/check": {
+      "post": {
+        "operationId": "update_check_api_v1_system_updates_check_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Update Check"
       }
     },
     "/api/v1/tasks": {

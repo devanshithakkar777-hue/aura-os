@@ -39,7 +39,7 @@ def create_app(container: Container | None = None) -> FastAPI:
     app = FastAPI(title="AURA Core", version=__version__, lifespan=lifespan)
     app.state.container = container
     app.add_middleware(RequestLogMiddleware)
-    for r in (core.router, tasks.router, approvals.router, voice.router, system.router, profile.router, missions.router, tools.router, m5.router, connectors.router, backups.router):
+    for r in (core.router, tasks.router, approvals.router, voice.router, system.router, profile.router, missions.router, tools.router, m5.router, connectors.router, backups.router, backups.encryption_router, backups.updates_router):
         app.include_router(r, prefix=API_PREFIX)
 
     install_error_handlers(app)

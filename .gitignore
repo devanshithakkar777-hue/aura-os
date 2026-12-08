@@ -17,3 +17,4 @@ apps/desktop/src-tauri/gen/
 .pytest_cache/
 apps/desktop/tsconfig.tsbuildinfo
 *.tsbuildinfo
+backend/_build.py

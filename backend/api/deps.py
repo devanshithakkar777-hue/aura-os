@@ -17,6 +17,8 @@ from backend.orchestrator.supervisor import Supervisor
 from backend.voice.service import VoiceService
 from backend.connectors.service import ConnectorService
 from backend.hardening.backup import BackupService
+from backend.hardening.encryption import EncryptionService
+from backend.hardening.updates import UpdateService
 from backend.dream.engine import DreamEngine
 from backend.simulation.lab import SimulationLab
 from backend.skills.forge import SkillForge
@@ -46,6 +48,8 @@ class Container:
     simulation: SimulationLab
     connectors: ConnectorService
     backups: BackupService
+    encryption: EncryptionService
+    updates: UpdateService
 
 
 def build_container(settings: Settings | None = None, router: ModelRouter | None = None,
@@ -55,7 +59,8 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
     settings.ensure_dirs()
     secrets = secrets or SecretStore(settings.profile_id)
     entitlements = Entitlements(settings.edition)
-    db = Database(settings.db_path)
+    from backend.hardening.encryption import startup_key
+    db = Database(settings.db_path, key=startup_key(str(settings.db_path), secrets))
     registry = AgentRegistry()  # per container: custom agents belong to this profile's database
     router = router or ModelRouter(settings, secrets)
     broker = ApprovalBroker(db, settings.approval_ttl_hours)
@@ -82,4 +87,5 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
     simulation = SimulationLab(db, registry, router, broker)
     return Container(settings, db, registry, router, broker, supervisor, VoiceService(settings), secrets,
                      entitlements, missions, tools, world, skills, studio, workspaces, dream, simulation, connectors,
-                     BackupService(db, settings, missions))
+                     BackupService(db, settings, missions), EncryptionService(db, secrets, missions),
+                     UpdateService(db, connectors))
