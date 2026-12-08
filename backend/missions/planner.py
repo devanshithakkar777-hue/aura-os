@@ -78,6 +78,10 @@ def objective_constraints(objective: str) -> dict:
     if m:
         n = int(m.group(1))
         return {"max_chars": n * 8, "min_chars": min(200, n * 3), "note": f"about {n} words or fewer"}
+    short = re.search(r"\b(?:haiku|limerick|tagline|slogan|caption|one[- ]liner|title|headline|tweet|motto|"
+                      r"subject line|a (?:short )?poem|couplet|quote)s?\b", t)
+    if short and not re.search(r"\btweet\b", t):
+        return {"max_chars": 1200, "min_chars": 30, "note": "short piece"}
     if re.search(r"\btweet\b", t):
         return {"max_chars": 280, "min_chars": 40, "note": "tweet length (280 characters)"}
     if re.search(r"\b(?:one|a single|a) paragraph\b", t):

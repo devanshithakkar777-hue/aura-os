@@ -63,7 +63,7 @@ class Settings:
     background_jobs: bool = True  # Dream Engine daily review while AURA runs
     # Voice (all optional; AURA runs without any voice packages installed)
     voice_enabled: bool = True
-    whisper_model: str = "small"  # tiny | base | small | medium | large-v3-turbo
+    whisper_model: str = "auto"  # auto (large-v3-turbo on GPU, small on CPU) | tiny | base | small | medium | large-v3-turbo
     whisper_device: str = "auto"  # auto | cuda | cpu
     voice_languages: tuple[str, ...] = ("en", "hi", "de")  # Gujarati voice left out for now (her call, 2026-12-08)
     piper_voices: dict = field(default_factory=lambda: {

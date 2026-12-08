@@ -30,7 +30,7 @@ export function NavRail() {
     evolution: a.suggestions.length,
   };
   return (
-    <nav className="glass nav absolute left-3 top-16 bottom-4 z-30 flex w-48 flex-col gap-0.5 rounded-2xl p-2">
+    <nav aria-label="Main navigation" className="glass nav absolute left-3 top-16 bottom-4 z-30 flex w-48 flex-col gap-0.5 rounded-2xl p-2">
       {ITEMS.map((it) => it.id === null ? (
         <div key={it.label} title={`${it.label} is built in Milestone 5`} aria-disabled
           className="nav-item cursor-default opacity-35">
@@ -39,9 +39,10 @@ export function NavRail() {
           <span className="rounded border border-slate-600/50 px-1 text-[9px] text-slate-400">{it.milestone}</span>
         </div>
       ) : (
-        <button key={it.id} onClick={() => a.setScreen(it.id)} aria-current={a.screen === it.id}
+        <button key={it.id} onClick={() => a.setScreen(it.id)} aria-current={a.screen === it.id ? "page" : undefined}
+          aria-label={it.label + (badge[it.id] ? `, ${badge[it.id]} waiting` : "")}
           className={`nav-item ${a.screen === it.id ? "nav-item--on" : ""}`}>
-          <span className="w-5 text-center">{it.icon}</span>
+          <span className="w-5 text-center" aria-hidden>{it.icon}</span>
           <span className="flex-1 truncate text-left">{it.label}</span>
           {!!badge[it.id] && <span className={`rounded-full px-1.5 text-[10px] ${it.id === "security" ? "bg-amber-400/20 text-amber-200" : "bg-aura-violet/15 text-aura-soft"}`}>{badge[it.id]}</span>}
         </button>

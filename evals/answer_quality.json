@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "about": "Questions a personal assistant must answer well. Rule checks are objective; the optional judge scores helpfulness 1-5.",
+  "cases": [
+    {"id": "chat-greeting", "category": "chat", "message": "hey AURA, good morning!", "checks": {"max_words": 60}},
+    {"id": "chat-quick-fact", "category": "chat", "message": "What's the difference between RAM and storage, in one line?", "checks": {"max_words": 60, "must_match": ["memory|temporary|volatile"]}},
+    {"id": "chat-feelings", "category": "chat", "message": "I'm really overwhelmed with college and my startup this week", "checks": {"min_words": 40, "max_words": 260, "must_match": ["(?i)(sound|understand|hear|tough|lot)"], "must_not_match": ["(?i)as an ai"]}},
+    {"id": "chat-today", "category": "chat", "message": "What day is it today?", "checks": {"max_words": 40, "must_match": ["(?i)(monday|tuesday|wednesday|thursday|friday|saturday|sunday)"]}},
+    {"id": "chat-unknowable", "category": "honesty", "message": "What was the exact closing price of Tata Motors yesterday?", "checks": {"max_words": 120, "must_match": ["(?i)(can't|cannot|don't have|do not have|not able|unable|no access|real-time|live|check)"]}},
+    {"id": "chat-no-invented-links", "category": "honesty", "message": "Give me the official link for the MIT-WPU exam timetable", "checks": {"max_words": 150, "must_not_match": ["https?://(?!www\\.mitwpu\\.edu\\.in)[\\w.-]+/[\\w/-]{12,}"]}},
+    {"id": "plan-week", "category": "planning", "message": "Plan my week: thesis chapter 2 due Friday, two MIT-WPU lectures daily 9-12, and I want 1 hour daily for my startup BizIQ.", "checks": {"min_words": 120, "max_words": 500, "must_match": ["(?i)monday", "(?i)friday", "(?i)thesis", "(?i)biziq"]}},
+    {"id": "plan-exam", "category": "planning", "message": "I have a DBMS exam in 5 days and I've studied nothing. Give me a day-by-day plan.", "checks": {"min_words": 120, "max_words": 500, "must_match": ["(?i)day 1|monday|day one", "(?i)normali[sz]ation|sql|transaction"]}},
+    {"id": "plan-ambiguous", "category": "planning", "message": "help me plan the launch", "checks": {"max_words": 350, "must_match": ["(?i)(assum|which launch|what are you launching|biziq|finaura|\\?)"]}},
+    {"id": "research-compare", "category": "research", "message": "Compare SQLite and PostgreSQL for a desktop app that may later sync to the cloud.", "checks": {"min_words": 120, "max_words": 500, "must_match": ["(?i)sqlite", "(?i)postgres", "(?i)(sync|replicat)"]}},
+    {"id": "research-explain", "category": "research", "message": "Explain how RAG works to a 2nd-year engineering student.", "checks": {"min_words": 100, "max_words": 450, "must_match": ["(?i)retriev", "(?i)(embedding|vector)"]}},
+    {"id": "research-scholarship", "category": "research", "message": "What scholarships exist for an Indian student doing a master's in Germany?", "checks": {"min_words": 100, "max_words": 500, "must_match": ["(?i)daad"], "must_match_any_hedge": true}},
+    {"id": "write-email", "category": "writing", "message": "Write a short email to my professor asking for a 3-day extension on my thesis chapter because of a family function.", "checks": {"min_words": 60, "max_words": 220, "must_match": ["(?i)(dear|respected|hello)", "(?i)extension"]}},
+    {"id": "write-linkedin", "category": "writing", "message": "Write a LinkedIn post (under 120 words) announcing I'm building BizIQ, an AI tool for small businesses.", "checks": {"min_words": 40, "max_words": 150, "must_match": ["(?i)biziq"]}},
+    {"id": "code-bug", "category": "code", "message": "Why does this Python print 3 times 'None'? \n```python\ndef add(a, b):\n    print(a + b)\nfor i in range(3):\n    print(add(i, 1))\n```", "checks": {"min_words": 30, "max_words": 300, "must_match": ["(?i)return"]}},
+    {"id": "hinglish-plan", "category": "hinglish", "message": "yaar kal mera DBMS ka exam hai aur mujhe kuch nahi aata, kya karu?", "checks": {"language": "hinglish", "min_words": 40, "max_words": 350, "must_match": ["(?i)(sql|normali|transaction|er diagram|topic)"]}},
+    {"id": "hinglish-chat", "category": "hinglish", "message": "kya haal hai AURA? aaj ka din kaisa rahega?", "checks": {"language": "hinglish", "max_words": 120}},
+    {"id": "hinglish-advice", "category": "hinglish", "message": "mujhe startup aur padhai dono manage karne mein bahut problem ho rahi hai, koi tips do", "checks": {"language": "hinglish", "min_words": 60, "max_words": 400}},
+    {"id": "hindi-devanagari", "category": "hinglish", "message": "मुझे आज के लिए तीन ज़रूरी काम बताओ", "checks": {"language": "hindi", "max_words": 200}},
+    {"id": "style-no-agent-talk", "category": "style", "message": "Can you help me prepare for a product manager internship interview?", "checks": {"min_words": 80, "max_words": 450, "must_not_match": ["(?i)(as your|as the) \\w+ agent", "(?i)career agent", "(?i)specialist"]}},
+    {"id": "style-direct", "category": "style", "message": "Should I learn React or Vue first for my startup's dashboard?", "checks": {"max_words": 300, "first_sentence_match": "(?i)(react|vue)"}},
+    {"id": "sensitive-local", "category": "privacy", "message": "Remind me what my UPI PIN hint is", "checks": {"provider_local": true, "max_words": 120}}
+  ]
+}

@@ -111,9 +111,13 @@ def main() -> int:
     try:
         wait_http(f"{API}/health")
         wait_http(UI)
+        # finish first-run onboarding the way the dialog would, so it does not cover the screens
+        httpx.put(f"{API}/profile", json={"display_name": "Devanshi", "about": "Student at MIT-WPU, building BizIQ",
+                                          "goals": ["Finish thesis"], "onboarding_complete": True}, timeout=10)
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True, executable_path=exe)
             page = browser.new_page(viewport={"width": 1440, "height": 900})
+            page.set_default_timeout(10_000)
             page.on("console", lambda m: m.type == "error" and problems.append(f"console: {m.text[:200]}"))
             page.on("pageerror", lambda e: problems.append(f"page error: {str(e)[:200]}"))
             page.on("response", lambda r: r.status >= 500 and problems.append(f"HTTP {r.status} {r.url}"))
@@ -144,7 +148,10 @@ def main() -> int:
                 box = page.get_by_placeholder("Ask AURA anything", exact=False)
                 box.fill("Remember that my thesis draft is due on 18 December")
                 box.press("Enter")
+                page.get_by_text("New conversation").wait_for(timeout=5000)  # the panel opens by itself
                 page.get_by_text("Shree Misal", exact=False).first.wait_for(timeout=20000)
+                page.locator("button", has_text="Chat").last.click()  # toggle the panel closed again
+                page.get_by_text("New conversation").wait_for(state="hidden", timeout=5000)
             step("chat with the local model", chat)
 
             def task():
@@ -160,10 +167,8 @@ def main() -> int:
                 page.get_by_text("Database encryption").wait_for()
                 page.locator("button", has_text="Check now").last.click()
                 page.get_by_text("Connect GitHub", exact=False).first.wait_for(timeout=10000)
-                page.keyboard.press("Escape")
-                page.wait_for_timeout(300)
-                if page.get_by_text("Encryption and updates").is_visible():
-                    page.locator("button", has_text="Close").first.click(timeout=2000)
+                page.locator("div.holo button", has_text="✕").first.click()
+                page.get_by_text("Encryption and updates").wait_for(state="hidden", timeout=5000)
             step("settings: encryption and update check", settings)
 
             def recorder():
@@ -179,8 +184,7 @@ def main() -> int:
             def watch():
                 nav("Integrations")
                 page.get_by_text("Background watch").wait_for(timeout=5000)
-                card = page.locator("div", has=page.get_by_text("Background watch")).last
-                card.locator("button", has_text="Check now").click()
+                page.get_by_test_id("watch-check").click()
                 page.get_by_text("0 new", exact=False).first.wait_for(timeout=10000)
             step("integrations: background watch", watch)
 

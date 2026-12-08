@@ -38,7 +38,7 @@ export function WatchCard() {
           · at most <input className="input w-14" type="number" min={0} max={50} value={c.daily_limit} onChange={(e) => void save({ daily_limit: Number(e.target.value) })} /> alerts a day
         </div>
         <div className="flex items-center gap-2">
-          <button className="btn" onClick={() => void api.checkWatch().then((r) => { setMsg(r.errors.length ? r.errors.join("; ") : `${r.new} new · ${r.notified} alerted · ${r.held} saved quietly${r.digest ? " · digest updated" : ""}`); void load(); }).catch((e: Error) => setMsg(e.message))}>Check now</button>
+          <button className="btn" data-testid="watch-check" onClick={() => void api.checkWatch().then((r) => { setMsg(r.errors.length ? r.errors.join("; ") : `${r.new} new · ${r.notified} alerted · ${r.held} saved quietly${r.digest ? " · digest updated" : ""}`); void load(); }).catch((e: Error) => setMsg(e.message))}>Check now</button>
           <span className="text-slate-500">{st.last_check ? `Last check ${new Date(st.last_check).toLocaleString()}` : "Not checked yet"} · {st.notified_today} alerts today{st.quiet_now ? " · quiet hours now" : ""}</span>
         </div>
         {msg && <div className="text-aura-soft">{msg}</div>}

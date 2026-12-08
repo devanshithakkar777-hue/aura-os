@@ -175,6 +175,7 @@ function useAuraState() {
     setCoreState("thinking");
     setNotice(null);
     try {
+      setChatOpen(true);  // show the conversation as soon as you send, so the reply is visible
       const r = await api.chat(msg, convRef.current, agentId ?? null);
       applyTurn(r);
       if (settings.speakTypedReplies) await voice.speak(r.speak_text, r.language);

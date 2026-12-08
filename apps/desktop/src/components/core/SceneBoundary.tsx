@@ -2,13 +2,21 @@ import { Component, type ReactNode } from "react";
 import { STATE_COLORS } from "../../lib/agentMeta";
 import type { CoreState } from "../../lib/types";
 
+let webglProbe: boolean | null = null;
+
+/** Probed ONCE: every probe creates a WebGL context, and browsers keep only a few alive, so probing on
+ *  each render evicted the 3D scene's own context and turned the orb black. */
 export function webglAvailable(): boolean {
+  if (webglProbe !== null) return webglProbe;
   try {
     const c = document.createElement("canvas");
-    return Boolean(c.getContext("webgl2") || c.getContext("webgl"));
+    const gl = (c.getContext("webgl2") || c.getContext("webgl")) as WebGLRenderingContext | null;
+    webglProbe = Boolean(gl);
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
   } catch {
-    return false;
+    webglProbe = false;
   }
+  return webglProbe;
 }
 
 /** If WebGL is missing or the 3D scene crashes, AURA keeps working with a lightweight 2D core. */

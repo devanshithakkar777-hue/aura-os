@@ -36,7 +36,7 @@ class EventArgs(BaseModel):
 
 
 def _esc(text: str) -> str:
-    return text.replace("\\", "\\\\").replace(";", "\;").replace(",", "\\,").replace("\n", "\\n")
+    return text.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
 
 
 def _fmt(dt: datetime) -> str:
