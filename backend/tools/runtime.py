@@ -151,6 +151,11 @@ def files_write(a: WriteArgs, ctx: ToolContext) -> ToolResult:
         backup = _to_trash(ctx, p, copy=True)
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(a.content, encoding="utf-8")
+    if p.suffix == ".py":
+        # Python trusts a cached .pyc when mtime (1 s resolution) and size match: an edit that keeps
+        # the size, made within a second of the last run, would otherwise run the OLD code.
+        for pyc in (p.parent / "__pycache__").glob(f"{p.stem}.*.pyc"):
+            pyc.unlink(missing_ok=True)
     return ToolResult(True, f"Wrote {len(a.content)} characters to {p}", {"path": str(p), "backup": backup})
 
 
@@ -180,8 +185,11 @@ TERMINAL_ALLOWLIST: dict[str, set[str] | None] = {
     "python": None, "python3": None, "py": None, "pytest": None, "node": None, "tsc": None, "ruff": None,
     "npm": {"test", "run", "ls", "--version", "-v"},
     "npx": {"tsc", "vitest", "eslint", "prettier", "--version"},
-    "git": {"status", "diff", "log", "show", "branch", "init", "add", "commit", "rev-parse", "--version"},
+    "git": {"status", "diff", "log", "show", "branch", "init", "add", "commit", "rev-parse", "switch", "--version"},
 }
+# git options that throw away work or rewrite history: never allowed, even with approval
+GIT_BLOCKED = {"-D", "-d", "--delete", "-f", "--force", "-M", "-m", "--move", "--discard-changes", "--amend",
+               "--hard", "-C", "--force-create"}
 BLOCKED_PY_FLAGS = {"-m pip", "-mpip"}
 
 
@@ -216,6 +224,10 @@ def check_command(argv: list[str]) -> None:
     if allowed is not None and (len(argv) < 2 or argv[1] not in allowed):
         raise ToolError(f"{prog} {argv[1] if len(argv) > 1 else ''} is not allowed "
                         f"(allowed: {', '.join(sorted(allowed))})")
+    if prog == "git":
+        bad = [t for t in argv[2:] if t in GIT_BLOCKED and not (argv[1] == "commit" and t == "-m")]
+        if bad:
+            raise ToolError(f"git {argv[1]} {bad[0]} could discard work or rewrite history, so AURA never runs it")
     joined = " ".join(argv[1:3]).lower()
     if prog in {"python", "python3", "py"} and any(b in joined for b in BLOCKED_PY_FLAGS):
         raise ToolError("installing packages from the terminal tool is not allowed")
@@ -225,6 +237,7 @@ def _safe_env() -> dict[str, str]:
     keep = {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "HOME", "USERPROFILE", "LANG", "PATHEXT", "COMSPEC"}
     env = {k: v for k, v in os.environ.items() if k.upper() in keep}
     env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONDONTWRITEBYTECODE"] = "1"  # leave no __pycache__ behind in your projects
     return env
 
 
