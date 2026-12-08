@@ -8,5 +8,5 @@ PROFILE = AgentProfile(
     description='Competitions, hackathons, conferences, scholarships and events.',
     keywords=["hackathon", "competition", "conference", "scholarship", "fellowship", "event", "events", "grant", "summit", "olympiad", "challenge", "opportunity", "opportunities"],
     capabilities=["Find opportunities", "Track deadlines", "Assess fit"],
-    allowed_tools=["browser.search", "tasks.create_draft", "browser.fetch"],
+    allowed_tools=["browser.search", "tasks.create_draft", "browser.fetch", "browser.render"],
 )

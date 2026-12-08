@@ -362,6 +362,11 @@ EXECUTORS: dict[str, tuple[type[BaseModel], Callable[[Any, ToolContext], ToolRes
 }
 
 
+def _register_browser() -> None:
+    from backend.tools.browser_js import RenderArgs, browser_render
+    EXECUTORS["browser.render"] = (RenderArgs, browser_render)
+
+
 def executable(tool: str) -> bool:
     return tool in EXECUTORS
 
@@ -395,3 +400,6 @@ def run_tool(tool: str, arguments: dict[str, Any], ctx: ToolContext) -> ToolResu
                         agent_id=ctx.agent_id, detail={"tool": tool, "approval_id": ctx.approval_id,
                                                        "mission_id": ctx.mission_id, "ms": ms})
     return result
+
+
+_register_browser()

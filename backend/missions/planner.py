@@ -149,7 +149,7 @@ def _extract_json(text: str) -> dict:
     return json.loads(match.group(0))
 
 
-PLANNABLE_TOOLS = {"browser.fetch", "files.read", "files.list", "terminal.execute"}
+PLANNABLE_TOOLS = {"browser.fetch", "browser.render", "files.read", "files.list", "terminal.execute"}
 
 
 def _planned(registry: AgentRegistry, s: dict, objective: str) -> PlannedStep:
@@ -158,7 +158,7 @@ def _planned(registry: AgentRegistry, s: dict, objective: str) -> PlannedStep:
     tool, args = s.get("tool"), s.get("arguments") if isinstance(s.get("arguments"), dict) else {}
     if kind == "tool":
         url = str(args.get("url", ""))
-        if tool not in PLANNABLE_TOOLS or (tool == "browser.fetch" and url not in objective):
+        if tool not in PLANNABLE_TOOLS or (tool in ("browser.fetch", "browser.render") and url not in objective):
             kind, tool, args = "draft", None, {}  # unknown tool or invented URL: downgrade to a written step
         elif tool not in registry.get(agent).allowed_tools:
             agent = next((a.id for a in registry.all() if tool in a.allowed_tools), agent)

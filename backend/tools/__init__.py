@@ -13,8 +13,12 @@ class ToolSpec:
     implemented: bool
 
     def describe(self) -> dict:
+        from backend.tools.runtime import EXECUTORS, executable
         p = get_policy(self.name)
-        return {**asdict(self), "label": p.label, "permission": p.permission.value, "risk": p.risk}
+        d = asdict(self)
+        if self.name in EXECUTORS or self.name in ("email.send", "github.modify", "calendar.create_event"):
+            d["implemented"] = executable(self.name) or d["implemented"]
+        return {**d, "label": p.label, "permission": p.permission.value, "risk": p.risk}
 
 
 TOOLS: list[ToolSpec] = [
@@ -26,6 +30,8 @@ TOOLS: list[ToolSpec] = [
     ToolSpec("terminal.execute", "Run an allowlisted command (python, node, npm test, git status...) in an allowed "
              "folder, after approval. No shell, no installs, no push.", True),
     ToolSpec("browser.fetch", "Read a public web page (after approval). Content is untrusted data.", True),
+    ToolSpec("browser.render", "Open a page in AURA's private Chromium with JavaScript and read it (after "
+             "approval). Fresh profile, no logins, local addresses blocked. Needs scripts\\setup_browser.ps1.", True),
     ToolSpec("desktop.open", "Open a file or link with your default app (after approval).", True),
     ToolSpec("memory.search", "Search past conversations and saved memories.", True),
     ToolSpec("tasks.create_draft", "Create a task in AURA's local task list.", True),
@@ -36,10 +42,14 @@ TOOLS: list[ToolSpec] = [
     ToolSpec("documents.summarise", "Summarise a local document.", False),
     ToolSpec("browser.search", "Web search engine connector (not connected).", False),
     ToolSpec("calendar.read", "Read Google Calendar (not connected).", False),
-    ToolSpec("calendar.create_event", "Create a calendar event (not connected).", False),
-    ToolSpec("email.send", "Send an email (no connector: approval is recorded only).", False),
-    ToolSpec("forms.submit", "Submit an application form (no connector).", False),
-    ToolSpec("github.modify", "Push, merge or edit a GitHub repository (no connector).", False),
+    ToolSpec("calendar.create_event", "Create a calendar event as an .ics file opened in your calendar app "
+             "(after approval).", True),
+    ToolSpec("email.send", "Send an email from your connected mailbox (after approval, exact content shown).", True),
+    ToolSpec("email.read", "Read your connected inbox (read-only; content is untrusted).", True),
+    ToolSpec("github.read", "Read issues and pull requests in repositories you listed.", True),
+    ToolSpec("github.modify", "Open, comment on or close issues in repositories you listed (after approval). "
+             "Never pushes or merges.", True),
+    ToolSpec("forms.submit", "Submit an application form (no executor: approval is recorded only).", False),
     ToolSpec("payments.purchase", "Make a purchase (never automated).", False),
 ]
 

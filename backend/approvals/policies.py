@@ -53,6 +53,8 @@ POLICIES: dict[str, ActionPolicy] = {p.tool: p for p in [
     ActionPolicy("files.list", "List a local folder", Permission.AUTOMATIC, "low"),
     ActionPolicy("files.write", "Write a local file", Permission.APPROVAL, "medium"),
     ActionPolicy("browser.fetch", "Open a web page (read-only)", Permission.APPROVAL, "low"),
+    ActionPolicy("browser.render", "Open a web page in AURA's private browser with JavaScript (read-only)",
+                 Permission.APPROVAL, "low"),
     ActionPolicy("desktop.open", "Open a file or link on your desktop", Permission.APPROVAL, "medium"),
 ]}
 

@@ -68,6 +68,14 @@ def _data_dir(ct) -> ComponentHealth:
         return ComponentHealth(name="data_dir", status="down", detail=f"not writable: {exc}")
 
 
+def _browser(ct) -> ComponentHealth:
+    from backend.tools.browser_js import status
+    st = status()
+    if not st["installed"]:
+        return ComponentHealth(name="browser", status="degraded", detail=st["reason"], data=st)
+    return ComponentHealth(name="browser", status="ok", detail="JavaScript browser available", data=st)
+
+
 def _tls_env(ct) -> ComponentHealth:
     import os
     from pathlib import Path
@@ -81,7 +89,7 @@ def _tls_env(ct) -> ComponentHealth:
 
 
 def check(ct) -> ComponentsHealthOut:
-    comps = [f(ct) for f in (_database, _data_dir, _disk, _model, _memory, _voice, _tls_env)]
+    comps = [f(ct) for f in (_database, _data_dir, _disk, _model, _memory, _voice, _browser, _tls_env)]
     overall = "down" if any(c.status == "down" for c in comps if c.name in ("database", "data_dir")) else \
         "degraded" if any(c.status != "ok" for c in comps) else "ok"
     try:

@@ -1,0 +1,2 @@
+# Optional JavaScript browser for AURA (browser.render). After installing: python -m playwright install chromium
+playwright>=1.48
