@@ -22,6 +22,7 @@ from backend.hardening.updates import UpdateService
 from backend.dream.engine import DreamEngine
 from backend.simulation.lab import SimulationLab
 from backend.skills.forge import SkillForge
+from backend.skills.recorder import SkillRecorder
 from backend.studio.agents import AgentStudio
 from backend.workspaces.service import Workspaces
 from backend.world.model import WorldModel
@@ -50,6 +51,7 @@ class Container:
     backups: BackupService
     encryption: EncryptionService
     updates: UpdateService
+    recorder: SkillRecorder | None = None
 
 
 def build_container(settings: Settings | None = None, router: ModelRouter | None = None,
@@ -88,4 +90,4 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
     return Container(settings, db, registry, router, broker, supervisor, VoiceService(settings), secrets,
                      entitlements, missions, tools, world, skills, studio, workspaces, dream, simulation, connectors,
                      BackupService(db, settings, missions), EncryptionService(db, secrets, missions),
-                     UpdateService(db, connectors))
+                     UpdateService(db, connectors), SkillRecorder(db, skills, tools, registry, broker))

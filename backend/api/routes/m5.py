@@ -11,7 +11,8 @@ from backend.dream.engine import SuggestionOut, evolution
 from backend.missions.engine import MissionError
 from backend.missions.models import MissionIn, MissionKind, MissionOut
 from backend.simulation.lab import SimulationIn
-from backend.skills.forge import SkillIn, SkillOut, SkillRun
+from backend.skills.forge import SkillEdit, SkillIn, SkillOut, SkillRun
+from backend.skills.recorder import RecordingIn, SaveIn, TestIn
 from backend.studio.agents import CustomAgentIn, grantable_tools
 from backend.workspaces.service import WorkspaceIn, WorkspaceOut
 from backend.world.model import EntityIn, EntityOut, RelationIn, RelationOut, WorldGraphOut
@@ -100,6 +101,48 @@ def skill_create(body: SkillIn, request: Request):
 def skill_run(skill_id: str, body: SkillRun, request: Request):
     ct = c(request)
     return _guard(lambda: ct.skills.run(skill_id, body, ct.workspaces.active_id()))
+
+
+@router.put("/skills/{skill_id}", response_model=SkillOut, status_code=201)
+def skill_revise(skill_id: str, body: SkillEdit, request: Request):
+    """Saves a new version; the old version stays."""
+    return _guard(lambda: c(request).skills.revise(skill_id, body))
+
+
+# ---- learn a skill by demonstration -----------------------------------------------------------
+@router.get("/skill-recordings/active")
+def recording_active(request: Request):
+    return {"recording": c(request).recorder.active()}
+
+
+@router.post("/skill-recordings", status_code=201)
+def recording_start(body: RecordingIn, request: Request):
+    return _guard(lambda: c(request).recorder.start(body))
+
+
+@router.post("/skill-recordings/{rid}/stop")
+def recording_stop(rid: str, request: Request):
+    return _guard(lambda: c(request).recorder.stop(rid))
+
+
+@router.get("/skill-recordings/{rid}")
+def recording_draft(rid: str, request: Request):
+    return _guard(lambda: c(request).recorder.draft(rid))
+
+
+@router.post("/skill-recordings/{rid}/test")
+def recording_test(rid: str, body: TestIn, request: Request):
+    return _guard(lambda: c(request).recorder.test(rid, body.answers))
+
+
+@router.post("/skill-recordings/{rid}/save", response_model=SkillOut, status_code=201)
+def recording_save(rid: str, body: SaveIn, request: Request):
+    return _guard(lambda: c(request).recorder.save(rid, body))
+
+
+@router.post("/skill-recordings/{rid}/discard")
+def recording_discard(rid: str, request: Request):
+    return _guard(lambda: c(request).recorder.discard(rid))
 
 
 @router.delete("/skills/{skill_id}")

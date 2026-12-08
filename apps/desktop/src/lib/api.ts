@@ -163,6 +163,16 @@ export const api = {
   runSkill: (id: string, values: Record<string, string>, require_checkpoint_approval = true) =>
     req<Mission>(`/skills/${id}/run`, { method: "POST", body: JSON.stringify({ values, require_checkpoint_approval }) }),
   deleteSkill: (id: string) => req<{ deleted: string }>(`/skills/${id}`, { method: "DELETE" }),
+  reviseSkill: (id: string, name: string, description: string, objective_template: string) =>
+    req<Skill>(`/skills/${id}`, { method: "PUT", body: JSON.stringify({ name, description, objective_template }) }),
+  recordingActive: () => req<{ recording: Recording | null }>("/skill-recordings/active"),
+  startRecording: (name: string) => req<Recording>("/skill-recordings", { method: "POST", body: JSON.stringify({ name }) }),
+  stopRecording: (id: string) => req<RecordingDraft>(`/skill-recordings/${id}/stop`, { method: "POST" }),
+  discardRecording: (id: string) => req<unknown>(`/skill-recordings/${id}/discard`, { method: "POST" }),
+  testRecording: (id: string, answers: RecAnswer[]) =>
+    req<RecordingTest>(`/skill-recordings/${id}/test`, { method: "POST", body: JSON.stringify({ answers }) }),
+  saveRecording: (id: string, name: string, description: string, answers: RecAnswer[]) =>
+    req<Skill>(`/skill-recordings/${id}/save`, { method: "POST", body: JSON.stringify({ name, description, answers }) }),
   studioTools: () => req<{ grantable: string[]; note: string }>("/studio/tools"),
   createAgent: (a: CustomAgentIn) => req<Agent>("/studio/agents", { method: "POST", body: JSON.stringify(a) }),
   updateAgent: (id: string, a: CustomAgentIn) => req<Agent>(`/studio/agents/${id}`, { method: "PUT", body: JSON.stringify(a) }),
@@ -208,3 +218,9 @@ export interface UpdateCheck { checked_at: string; current_version: string; curr
 
 export interface SiteCheck { check: string; passed: boolean; detail: string; severity: "error" | "warning" | "info"; screenshot?: string }
 export interface MissionSite { exists: boolean; html?: string; path?: string; checks?: SiteCheck[]; screenshots?: string[]; package?: string | null }
+
+export interface Recording { id: string; name: string; status: string; started_at: string }
+export interface RecQuestion { id: string; step: number; argument: string; value: string; kind: string; suggested_param: string; question: string }
+export interface RecordingDraft { recording: Recording; steps: { idx: number; tool: string; agent_id: string; title: string }[]; questions: RecQuestion[]; problems: string[] }
+export interface RecAnswer { question_id: string; choice: "fixed" | "param"; param?: string }
+export interface RecordingTest { ok: boolean; parameters: string[]; steps: { step: number; tool: string; ok: boolean; decision?: string; detail: string }[] }

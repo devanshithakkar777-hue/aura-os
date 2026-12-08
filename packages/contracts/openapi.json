@@ -139,6 +139,37 @@
         "title": "AgentOut",
         "type": "object"
       },
+      "Answer": {
+        "properties": {
+          "choice": {
+            "pattern": "^(fixed|param)$",
+            "title": "Choice",
+            "type": "string"
+          },
+          "param": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z_][a-z0-9_]{0,30}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Param"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question_id",
+          "choice"
+        ],
+        "title": "Answer",
+        "type": "object"
+      },
       "ApprovalOut": {
         "properties": {
           "action_type": {
@@ -1514,6 +1545,21 @@
         "title": "PersonalProfile",
         "type": "object"
       },
+      "RecordingIn": {
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 3,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "RecordingIn",
+        "type": "object"
+      },
       "RelationIn": {
         "properties": {
           "kind": {
@@ -1661,6 +1707,34 @@
         "title": "RouteDecision",
         "type": "object"
       },
+      "SaveIn": {
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/Answer"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 3,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "SaveIn",
+        "type": "object"
+      },
       "SecretIn": {
         "properties": {
           "name": {
@@ -1713,6 +1787,34 @@
           "objective"
         ],
         "title": "SimulationIn",
+        "type": "object"
+      },
+      "SkillEdit": {
+        "properties": {
+          "description": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 3,
+            "title": "Name",
+            "type": "string"
+          },
+          "objective_template": {
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Objective Template",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "objective_template"
+        ],
+        "title": "SkillEdit",
         "type": "object"
       },
       "SkillIn": {
@@ -1786,6 +1888,17 @@
             "title": "Parameters",
             "type": "array"
           },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
           "plan": {
             "additionalProperties": true,
             "title": "Plan",
@@ -1813,6 +1926,11 @@
           "updated_at": {
             "title": "Updated At",
             "type": "string"
+          },
+          "version": {
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -1827,7 +1945,9 @@
           "runs",
           "successes",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "version",
+          "parent_id"
         ],
         "title": "SkillOut",
         "type": "object"
@@ -2373,6 +2493,19 @@
           }
         },
         "title": "TaskPatch",
+        "type": "object"
+      },
+      "TestIn": {
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/Answer"
+            },
+            "title": "Answers",
+            "type": "array"
+          }
+        },
+        "title": "TestIn",
         "type": "object"
       },
       "ToolRequest": {
@@ -4728,6 +4861,265 @@
         "summary": "Simulate Start"
       }
     },
+    "/api/v1/skill-recordings": {
+      "post": {
+        "operationId": "recording_start_api_v1_skill_recordings_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recording Start"
+      }
+    },
+    "/api/v1/skill-recordings/active": {
+      "get": {
+        "operationId": "recording_active_api_v1_skill_recordings_active_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Recording Active"
+      }
+    },
+    "/api/v1/skill-recordings/{rid}": {
+      "get": {
+        "operationId": "recording_draft_api_v1_skill_recordings__rid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "title": "Rid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recording Draft"
+      }
+    },
+    "/api/v1/skill-recordings/{rid}/discard": {
+      "post": {
+        "operationId": "recording_discard_api_v1_skill_recordings__rid__discard_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "title": "Rid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recording Discard"
+      }
+    },
+    "/api/v1/skill-recordings/{rid}/save": {
+      "post": {
+        "operationId": "recording_save_api_v1_skill_recordings__rid__save_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "title": "Rid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recording Save"
+      }
+    },
+    "/api/v1/skill-recordings/{rid}/stop": {
+      "post": {
+        "operationId": "recording_stop_api_v1_skill_recordings__rid__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "title": "Rid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recording Stop"
+      }
+    },
+    "/api/v1/skill-recordings/{rid}/test": {
+      "post": {
+        "operationId": "recording_test_api_v1_skill_recordings__rid__test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "title": "Rid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recording Test"
+      }
+    },
     "/api/v1/skills": {
       "get": {
         "operationId": "skills_api_v1_skills_get",
@@ -4821,6 +5213,54 @@
           }
         },
         "summary": "Skill Delete"
+      },
+      "put": {
+        "description": "Saves a new version; the old version stays.",
+        "operationId": "skill_revise_api_v1_skills__skill_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "skill_id",
+            "required": true,
+            "schema": {
+              "title": "Skill Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skill Revise"
       }
     },
     "/api/v1/skills/{skill_id}/run": {
