@@ -23,8 +23,8 @@ from typing import Any
 from backend.agents.registry import AgentRegistry
 from backend.approvals.broker import ApprovalBroker
 from backend.memory.store import Database, new_id, now_iso
-from backend.missions.models import TERMINAL, Criterion, MissionIn
-from backend.missions.planner import infer_kind, make_plan
+from backend.missions.models import TERMINAL, Criterion, MissionIn, MissionPlan, PlannedStep
+from backend.missions.planner import _with_checkpoint, default_acceptance, infer_kind, make_plan, objective_constraints
 
 log = logging.getLogger("aura.missions")
 MAX_ATTEMPTS = 3  # first try + 2 retries
@@ -69,6 +69,7 @@ class MissionEngine:
         self._threads: dict[str, threading.Thread] = {}
         self._cancel: set[str] = set()
         self._lock = threading.Lock()
+        self.skill_outcome = None  # SkillForge.record_outcome (Milestone 5)
         broker.listeners.append(self.on_approval_changed)
 
     # ---- persistence helpers ------------------------------------------------------------
@@ -110,7 +111,10 @@ class MissionEngine:
                             (mission_id, limit))
 
     # ---- lifecycle ---------------------------------------------------------------------
-    def create(self, req: MissionIn) -> dict[str, Any]:
+    def create(self, req: MissionIn, plan_override: dict[str, Any] | None = None, skill_id: str | None = None,
+               workspace_id: str | None = None) -> dict[str, Any]:
+        """Start a mission. plan_override (from Skill Forge or Simulation Lab) reuses a known plan
+        instead of asking the planner; the checkpoint and acceptance criteria are rebuilt for it."""
         if self.supervisor.halted:
             raise MissionError("Emergency stop is active. Resume AURA before starting a mission.")
         kind = infer_kind(req.objective) if req.kind == "general" else req.kind
@@ -122,9 +126,12 @@ class MissionEngine:
                                      "kind": kind, "status": "planning", "conversation_id": req.conversation_id,
                                      "workspace_dir": str(workspace), "plan": {}, "progress": 0.0, "error": "",
                                      "receipt": {}, "created_at": ts, "updated_at": ts, "started_at": ts,
-                                     "finished_at": None})
+                                     "finished_at": None, "workspace_id": workspace_id, "skill_id": skill_id})
         self._event(mid, "created", f"Mission created ({kind})")
-        plan = make_plan(self.router, self.registry, req.objective, kind, req.require_checkpoint_approval)
+        if plan_override:
+            plan = self._reuse_plan(plan_override, req.objective, req.require_checkpoint_approval)
+        else:
+            plan = make_plan(self.router, self.registry, req.objective, kind, req.require_checkpoint_approval)
         for i, s in enumerate(plan.steps, 1):
             instr = json.dumps({"tool": s.tool, "arguments": s.arguments, "note": s.instructions}) \
                 if s.kind == "tool" else s.instructions
@@ -138,6 +145,24 @@ class MissionEngine:
         (workspace / "PLAN.md").write_text(self._plan_md(req.objective, plan.model_dump()), encoding="utf-8")
         self.start(mid)
         return self.get(mid)  # type: ignore[return-value]
+
+    def _reuse_plan(self, data: dict[str, Any], objective: str, checkpoint: bool) -> MissionPlan:
+        steps = []
+        for st in data.get("steps", []):
+            if st.get("kind") in ("approval", "verify"):
+                continue  # re-added below so indices and criteria match this run
+            if st.get("agent_id") not in {a.id for a in self.registry.all()}:
+                st = {**st, "agent_id": "personal"}  # e.g. a custom agent that was deleted since
+            steps.append(PlannedStep(**{k: st[k] for k in ("title", "agent_id", "kind", "instructions", "tool",
+                                                            "arguments") if k in st}))
+        if not steps:
+            raise MissionError("this plan has no work steps")
+        plan = MissionPlan(title=str(data.get("title") or objective)[:120], steps=_with_checkpoint(steps, checkpoint),
+                           assumptions=list(data.get("assumptions", []))[:6],
+                           constraints=objective_constraints(objective),
+                           planner=str(data.get("planner") or "reused"))
+        plan.acceptance = default_acceptance(plan)
+        return plan
 
     def start(self, mission_id: str) -> None:
         if not self.threaded:
@@ -500,6 +525,8 @@ class MissionEngine:
             "failures": [f"Step {s['idx']}: {s['error']}" for s in steps if s["error"]],
             "approvals": [s["approval_id"] for s in steps if s["approval_id"]],
             "model_usage": models,
+            "skill_id": m.get("skill_id"),
+            "workspace_id": m.get("workspace_id"),
             "tests": [],  # filled by execution tools in Milestone 4
             "duration_seconds": int((datetime.fromisoformat(finished) - started).total_seconds()),
             "external_actions": "none (AURA does not act outside the mission workspace in this version)",
@@ -511,6 +538,8 @@ class MissionEngine:
         if ws.is_dir():
             (ws / "RECEIPT.md").write_text(self._receipt_md(m["title"], receipt), encoding="utf-8")
         self._event(mission_id, "finished", f"Mission {status}" + (f": {error}" if error else ""))
+        if m.get("skill_id") and status in TERMINAL and self.skill_outcome:
+            self.skill_outcome(m["skill_id"], status)
         self.db.log_activity(f"mission.{status}", f"Mission {status}: {m['title']}", detail={"mission_id": mission_id})
 
     @staticmethod

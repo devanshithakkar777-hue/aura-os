@@ -24,13 +24,15 @@ def _run(fn):
 
 
 @router.get("", response_model=list[MissionOut])
-def list_missions(request: Request, status: str | None = None, limit: int = 50):
-    return _engine(request).list(status, limit)
+def list_missions(request: Request, status: str | None = None, limit: int = 50, workspace_id: str | None = None):
+    rows = _engine(request).list(status, limit if not workspace_id else 500)
+    return [m for m in rows if m.get("workspace_id") == workspace_id][:limit] if workspace_id else rows
 
 
 @router.post("", response_model=MissionOut, status_code=201)
 def create_mission(body: MissionIn, request: Request):
-    return _run(lambda: _engine(request).create(body))
+    ws = request.app.state.container.workspaces.active_id()
+    return _run(lambda: _engine(request).create(body, workspace_id=ws))
 
 
 @router.get("/{mission_id}", response_model=MissionOut)

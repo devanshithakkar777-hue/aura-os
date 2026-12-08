@@ -38,6 +38,16 @@ export function TopBar() {
       </nav>
 
       <div className="ml-auto flex items-center gap-2">
+        {a.workspaces.length > 0 && (
+          <label className="chip" title="Active workspace: new chats, tasks and missions go here">
+            <span className="h-1.5 w-1.5 rounded-full" style={{ background: a.activeWorkspace?.color ?? "#64748b" }} />
+            <select aria-label="Workspace" className="bg-transparent text-xs text-aura-ink outline-none" value={a.activeWorkspace?.id ?? ""}
+              onChange={(e) => void a.switchWorkspace(e.target.value || null)}>
+              <option value="" className="bg-aura-navy">All work</option>
+              {a.workspaces.map((w) => <option key={w.id} value={w.id} className="bg-aura-navy">{w.name}</option>)}
+            </select>
+          </label>
+        )}
         <Chip ok={a.online} label={a.online ? "Core online" : "Core starting…"} title="Local AURA backend" />
         <Chip ok={model ? model.active !== "offline" : null} label={modelLabel}
           title={model && !model.ollama.reachable ? "Ollama not running. Install Ollama and run: ollama pull qwen3:4b" : undefined} />

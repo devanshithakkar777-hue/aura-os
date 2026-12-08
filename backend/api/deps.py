@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from backend.agents.registry import AgentRegistry, get_registry
+from backend.agents.registry import AgentRegistry
 from backend.approvals.broker import ApprovalBroker
 from backend.config.secrets import SecretStore
 from backend.config.settings import Settings, get_settings
@@ -15,6 +15,12 @@ from backend.tools.service import ToolService
 from backend.models.router import ModelRouter
 from backend.orchestrator.supervisor import Supervisor
 from backend.voice.service import VoiceService
+from backend.dream.engine import DreamEngine
+from backend.simulation.lab import SimulationLab
+from backend.skills.forge import SkillForge
+from backend.studio.agents import AgentStudio
+from backend.workspaces.service import Workspaces
+from backend.world.model import WorldModel
 
 
 @dataclass
@@ -30,6 +36,12 @@ class Container:
     entitlements: Entitlements
     missions: MissionEngine
     tools: ToolService
+    world: WorldModel
+    skills: SkillForge
+    studio: AgentStudio
+    workspaces: Workspaces
+    dream: DreamEngine
+    simulation: SimulationLab
 
 
 def build_container(settings: Settings | None = None, router: ModelRouter | None = None,
@@ -40,7 +52,7 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
     secrets = secrets or SecretStore(settings.profile_id)
     entitlements = Entitlements(settings.edition)
     db = Database(settings.db_path)
-    registry = get_registry()
+    registry = AgentRegistry()  # per container: custom agents belong to this profile's database
     router = router or ModelRouter(settings, secrets)
     broker = ApprovalBroker(db, settings.approval_ttl_hours)
     supervisor = Supervisor(db, registry, router, broker, entitlements)
@@ -50,7 +62,16 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
                              threaded=threaded_missions, tools=tools)
     from backend.missions.models import MissionIn
 
+    studio = AgentStudio(db, registry)
+    studio.load_all()
+    world = WorldModel(db)
+    workspaces = Workspaces(db, tools)
+    skills = SkillForge(db, missions)
+    missions.skill_outcome = skills.record_outcome
+    supervisor.world, supervisor.workspaces = world, workspaces
     supervisor.mission_starter = lambda objective, kind, cid: missions.create(
-        MissionIn(objective=objective, kind=kind, conversation_id=cid))
+        MissionIn(objective=objective, kind=kind, conversation_id=cid), workspace_id=workspaces.active_id())
+    dream = DreamEngine(db, missions, broker, world)
+    simulation = SimulationLab(db, registry, router, broker)
     return Container(settings, db, registry, router, broker, supervisor, VoiceService(settings), secrets,
-                     entitlements, missions, tools)
+                     entitlements, missions, tools, world, skills, studio, workspaces, dream, simulation)

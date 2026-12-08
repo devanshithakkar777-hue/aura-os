@@ -50,6 +50,7 @@ class ConversationOut(Out):
     created_at: str
     updated_at: str
     message_count: int = 0
+    workspace_id: str | None = None
 
 
 class TaskOut(Out):
@@ -63,6 +64,7 @@ class TaskOut(Out):
     due_date: str | None = None
     created_at: str
     updated_at: str
+    workspace_id: str | None = None
 
 
 class ApprovalOut(Out):

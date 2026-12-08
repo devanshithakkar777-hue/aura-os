@@ -51,11 +51,21 @@ export function CommandHome() {
         <section className="glass panel p-3">
           <div className="panel-title">Today's insights <span className="text-aura-soft/50">{new Date().toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}</span></div>
           <div className="space-y-1.5">
-            {(a.overview?.insights ?? []).slice(0, 4).map((i) => (
+            {(a.overview?.insights ?? []).slice(0, a.suggestions.length ? 3 : 4).map((i) => (
               <button key={i.id} onClick={() => open(i.target)} className={`block w-full rounded-lg border bg-white/[0.02] px-2.5 py-1.5 text-left hover:bg-white/5 ${SEV[i.severity]}`}>
                 <div className="text-[12.5px]">{i.title}</div>
                 <div className="truncate text-[10.5px] text-slate-400" title={i.detail}>{i.detail}</div>
               </button>
+            ))}
+            {a.suggestions.slice(0, 1).map((sg) => (
+              <div key={sg.id} className="rounded-lg border border-aura-pink/25 bg-aura-pink/[0.04] px-2.5 py-1.5">
+                <div className="flex items-center gap-1.5 text-[12.5px]"><span className="text-aura-pink">☾</span><span className="truncate" title={sg.reason}>{sg.title}</span></div>
+                <div className="mt-1 flex gap-2 text-[10.5px]">
+                  <button className="text-aura-soft hover:text-white" onClick={() => void a.decideSuggestion(sg.id, true)}>Do it</button>
+                  <button className="text-slate-500 hover:text-white" onClick={() => void a.decideSuggestion(sg.id, false)}>Dismiss</button>
+                  <button className="ml-auto text-slate-500 hover:text-white" onClick={() => open("evolution")}>All</button>
+                </div>
+              </div>
             ))}
             {!a.overview && <div className="text-xs text-slate-500">Loading…</div>}
           </div>

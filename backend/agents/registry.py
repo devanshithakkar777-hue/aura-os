@@ -26,6 +26,19 @@ class AgentRegistry:
                 raise ValueError(f"Agent folder {agent_id} declares id {profile.id}")
             self._agents[agent_id] = profile
 
+    def register_custom(self, profile: AgentProfile) -> None:
+        if profile.id in AGENT_IDS:
+            raise ValueError("custom agents cannot replace a built-in agent")
+        self._agents[profile.id] = profile
+
+    def remove_custom(self, agent_id: str) -> None:
+        if agent_id in AGENT_IDS:
+            raise ValueError("built-in agents cannot be removed")
+        self._agents.pop(agent_id, None)
+
+    def is_custom(self, agent_id: str) -> bool:
+        return agent_id in self._agents and agent_id not in AGENT_IDS
+
     def get(self, agent_id: str) -> AgentProfile:
         return self._agents[agent_id]
 

@@ -33,6 +33,9 @@ def plan_route(registry: AgentRegistry, message: str, forced_agent: str | None =
         return RouteDecision(primary=m.group(1), reason=f"@{m.group(1)} mention")
 
     scores = {a.id: _score(text, a.keywords) for a in registry.all()}
+    for aid, sc in scores.items():  # agents you built yourself win when their keywords match
+        if sc > 0 and registry.is_custom(aid):
+            scores[aid] = sc + 1.5
     # Agent names said out loud ("ask the finance agent") count strongly.
     for a in registry.all():
         if re.search(rf"\b{a.id}\b agent", text):

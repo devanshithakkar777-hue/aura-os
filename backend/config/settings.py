@@ -60,6 +60,7 @@ class Settings:
     openai_model: str = "gpt-4o-mini"
     request_timeout: float = 120.0
     approval_ttl_hours: int = 72
+    background_jobs: bool = True  # Dream Engine daily review while AURA runs
     # Voice (all optional; AURA runs without any voice packages installed)
     voice_enabled: bool = True
     whisper_model: str = "small"  # tiny | base | small | medium | large-v3-turbo

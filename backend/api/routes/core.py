@@ -71,8 +71,8 @@ def chat(turn: TurnInput, request: Request):
 
 
 @router.get("/conversations", response_model=list[ConversationOut])
-def conversations(request: Request):
-    return c(request).db.list_conversations()
+def conversations(request: Request, workspace_id: str | None = None):
+    return c(request).db.list_conversations(workspace_id=workspace_id)
 
 
 @router.get("/conversations/{conv_id}/messages", response_model=list[MessageOut])

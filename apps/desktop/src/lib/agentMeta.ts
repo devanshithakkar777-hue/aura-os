@@ -1,7 +1,7 @@
 import type { Dashboard } from "./types";
 
 /** Visual identity for each agent in the 3D scene and panels. */
-export const AGENT_COLORS: Record<string, string> = {
+const BUILTIN_COLORS: Record<string, string> = {
   academic: "#5ee7ff", research: "#7c9cff", learning: "#56f0c3",
   career: "#ffcf5e", networking: "#ffa95e",
   developer: "#9dff6b", founder: "#ff6bd5", finance: "#5effa1",
@@ -9,7 +9,7 @@ export const AGENT_COLORS: Record<string, string> = {
   knowledge: "#8ff3ff", personal: "#ff9bb5", opportunity: "#ffb86b", security: "#ff6b6b",
 };
 
-export const AGENT_GLYPH: Record<string, string> = {
+const BUILTIN_GLYPH: Record<string, string> = {
   academic: "AC", research: "RS", learning: "LN", career: "CR", networking: "NW", developer: "DV",
   founder: "FD", finance: "FN", executive: "EX", communication: "CM", productivity: "PR", knowledge: "KN",
   personal: "PA", opportunity: "OP", security: "SC",
@@ -30,3 +30,12 @@ export const STATE_COLORS = {
   speaking: "#6aa8ff",
   error: "#ff7a45",
 } as const;
+
+/** Custom agents (Agent Studio) get the pink accent and initials from their id. */
+export const AGENT_COLORS: Record<string, string> = new Proxy(BUILTIN_COLORS, {
+  get: (t, k: string) => t[k] ?? (typeof k === "string" && k.startsWith("custom_") ? "#e25cff" : undefined),
+});
+export const AGENT_GLYPH: Record<string, string> = new Proxy(BUILTIN_GLYPH, {
+  get: (t, k: string) => t[k] ?? (typeof k === "string" && k.startsWith("custom_")
+    ? k.slice(7).split("_").map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase() || "CU" : undefined),
+});

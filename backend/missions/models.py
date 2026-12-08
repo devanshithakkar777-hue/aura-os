@@ -100,6 +100,8 @@ class MissionOut(Out):
     progress: float
     error: str
     receipt: dict[str, Any]
+    workspace_id: str | None = None
+    skill_id: str | None = None
     created_at: str
     updated_at: str
     started_at: str | None = None

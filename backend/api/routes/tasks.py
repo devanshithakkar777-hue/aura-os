@@ -30,15 +30,16 @@ class TaskPatch(BaseModel):
 
 
 @router.get("", response_model=list[TaskOut])
-def list_tasks(request: Request, status: Status | None = None):
-    return request.app.state.container.db.list_tasks(status)
+def list_tasks(request: Request, status: Status | None = None, workspace_id: str | None = None):
+    return request.app.state.container.db.list_tasks(status, workspace_id)
 
 
 @router.post("", response_model=TaskOut)
 def create_task(body: TaskIn, request: Request):
     db = request.app.state.container.db
     t = db.create_task(body.title, notes=body.notes, priority=body.priority, due_date=body.due_date,
-                       agent_id=body.agent_id, conversation_id=body.conversation_id)
+                       agent_id=body.agent_id, conversation_id=body.conversation_id,
+                       workspace_id=request.app.state.container.workspaces.active_id())
     db.log_activity("task.created", f"Task added: {t['title']}", agent_id=body.agent_id or "productivity")
     return t
 

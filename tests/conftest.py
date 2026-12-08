@@ -29,6 +29,7 @@ def settings(tmp_path) -> Settings:
     s = Settings()
     s.data_dir = tmp_path / "data"
     s.ollama_host = "http://127.0.0.1:9"  # nothing listens here
+    s.background_jobs = False  # no Dream Engine thread in tests; tests call dream.run() directly
     s.ensure_dirs()
     return s
 

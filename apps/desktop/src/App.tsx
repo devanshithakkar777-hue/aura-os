@@ -19,6 +19,11 @@ import { Onboarding } from "./pages/Onboarding";
 import { ProfilePage } from "./pages/ProfilePage";
 import { SecurityCentre } from "./pages/SecurityCentre";
 import { SystemMonitor } from "./pages/SystemMonitor";
+import { EvolutionPage } from "./pages/EvolutionPage";
+import { SimulationLab } from "./pages/SimulationLab";
+import { SkillForge } from "./pages/SkillForge";
+import { WorkspacesPage } from "./pages/WorkspacesPage";
+import { WorldModelPage } from "./pages/WorldModelPage";
 
 export default function App() {
   const a = useAura();
@@ -42,6 +47,11 @@ export default function App() {
         {a.screen === "system" && <SystemMonitor key="system" />}
         {a.screen === "integrations" && <Integrations key="integrations" />}
         {a.screen === "profile" && <ProfilePage key="profile" />}
+        {a.screen === "workspaces" && <WorkspacesPage key="workspaces" />}
+        {a.screen === "skills" && <SkillForge key="skills" />}
+        {a.screen === "world" && <WorldModelPage key="world" />}
+        {a.screen === "simulation" && <SimulationLab key="simulation" />}
+        {a.screen === "evolution" && <EvolutionPage key="evolution" />}
       </AnimatePresence>
       <ConversationPanel />
       <CommandBar />

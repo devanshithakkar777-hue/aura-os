@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "./api";
 import type {
-  Activity, Agent, Approval, CoreState, ConverseResult, Dashboard, Health, Message, Metrics, Mission, MissionKind, ModelStatus, Overview, Route, Screen, Task, TurnResult, VoiceStatus,
+  Activity, Agent, Approval, CoreState, ConverseResult, Dashboard, Health, Message, Metrics, Mission, MissionKind, ModelStatus, Overview, Route, Screen, Suggestion, Task, TurnResult, VoiceStatus, WorkspaceT,
 } from "./types";
 import { useVoice } from "../voice/useVoice";
 
@@ -62,6 +62,8 @@ function useAuraState() {
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [composer, setComposer] = useState<{ kind: MissionKind; objective: string } | null>(null);
   const [focusMission, setFocusMission] = useState<string | null>(null);
+  const [workspaces, setWorkspaces] = useState<WorkspaceT[]>([]);
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const seenApprovals = useRef<Set<string> | null>(null);
   const [settings, setSettingsState] = useState<Settings>(loadSettings);
   const levelRef = useRef(0);
@@ -83,11 +85,12 @@ function useAuraState() {
 
   const refresh = useCallback(async () => {
     try {
-      const [h, t, a, act, sys, ms, ov] = await Promise.all([
+      const [h, t, a, act, sys, ms, ov, ws, sg] = await Promise.all([
         api.health(), api.tasks(), api.approvals("pending"), api.activity(60), api.system(), api.missions(),
-        api.overview(localDate()),
+        api.overview(localDate()), api.workspaces().catch(() => []), api.suggestions().catch(() => []),
       ]);
       setHealth(h); setTasks(t); setApprovals(a); setActivity(act); setHalted(sys.halted); setMissions(ms); setOverview(ov);
+      setWorkspaces(ws); setSuggestions(sg);
       if (seenApprovals.current) {
         const fresh = a.filter((x) => !seenApprovals.current!.has(x.id));
         if (fresh.length) void notify("AURA needs your approval", `${fresh[0].action_type}: ${fresh[0].summary.slice(0, 120)}`);
@@ -214,6 +217,22 @@ function useAuraState() {
     return m;
   };
 
+  const reloadAgents = useCallback(async () => { setAgents(await api.agents()); }, []);
+  const activeWorkspace = workspaces.find((w) => w.active) ?? null;
+  const switchWorkspace = async (id: string | null) => {
+    await api.setActiveWorkspace(id);
+    setNotice(id ? `Workspace: ${workspaces.find((w) => w.id === id)?.name}. New chats, tasks and missions go here.` : "No workspace: everything is shown.");
+    void refresh();
+  };
+  const decideSuggestion = async (id: string, accept: boolean) => {
+    try {
+      const r = await api.decideSuggestion(id, accept);
+      if (r.result.mission) setFocusMission(r.result.mission);
+      if (accept && r.result.navigate) setScreen(r.result.navigate as Screen);
+    } catch (err) { setNotice((err as Error).message); }
+    void refresh();
+  };
+
   const resume = async () => { await api.resume(); setHalted(false); setNotice(null); void refresh(); };
 
   // Tray menu "Emergency stop" arrives as a Tauri event.
@@ -236,6 +255,7 @@ function useAuraState() {
     settingsOpen, setSettingsOpen, settings, setSettings, levelRef, voice, sendText, newConversation,
     openConversation, decide, refresh, halted, emergencyStop, resume, screen, setScreen, onboarded, setOnboarded,
     missions, overview, metrics, composer, setComposer, startMission, focusMission, setFocusMission, missionRunning,
+    workspaces, activeWorkspace, switchWorkspace, suggestions, decideSuggestion, reloadAgents,
   };
 }
 

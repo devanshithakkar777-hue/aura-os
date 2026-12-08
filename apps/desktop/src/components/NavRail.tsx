@@ -3,16 +3,17 @@ import type { Screen } from "../lib/types";
 
 type Item = { id: Screen; label: string; icon: string } | { id: null; label: string; icon: string; milestone: string };
 
-// Items without an engine yet are shown as "coming in Milestone 5" and are not clickable.
+// Items without an engine yet can be listed with a milestone tag; they are shown greyed out and are not clickable.
 const ITEMS: Item[] = [
   { id: "command", label: "Command Centre", icon: "◉" },
   { id: "missions", label: "Missions", icon: "⟐" },
   { id: "agents", label: "Agents", icon: "✦" },
   { id: "tasks", label: "Tasks", icon: "☑" },
-  { id: null, label: "Workspaces", icon: "▣", milestone: "M5" },
-  { id: null, label: "Skill Forge", icon: "⚒", milestone: "M5" },
-  { id: null, label: "World Model", icon: "◍", milestone: "M5" },
-  { id: null, label: "Simulation Lab", icon: "⚗", milestone: "M5" },
+  { id: "workspaces", label: "Workspaces", icon: "▣" },
+  { id: "skills", label: "Skill Forge", icon: "⚒" },
+  { id: "world", label: "World Model", icon: "◍" },
+  { id: "simulation", label: "Simulation Lab", icon: "⚗" },
+  { id: "evolution", label: "Dream Engine", icon: "☾" },
   { id: "memory", label: "Memory", icon: "◈" },
   { id: "integrations", label: "Integrations", icon: "⇄" },
   { id: "security", label: "Security", icon: "⛨" },
@@ -26,6 +27,7 @@ export function NavRail() {
     security: a.approvals.length,
     missions: a.missions.filter((m) => ["running", "planning", "awaiting_approval", "paused"].includes(m.status)).length,
     tasks: a.tasks.filter((t) => t.status !== "done").length,
+    evolution: a.suggestions.length,
   };
   return (
     <nav className="glass nav absolute left-3 top-16 bottom-4 z-30 flex w-48 flex-col gap-0.5 rounded-2xl p-2">

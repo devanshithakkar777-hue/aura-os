@@ -1,16 +1,20 @@
+import { useState } from "react";
+import { AgentStudio } from "../agents/AgentStudio";
 import { Card, Workspace } from "../components/Workspace";
 import { AGENT_COLORS, AGENT_GLYPH } from "../lib/agentMeta";
 import { useAura } from "../lib/store";
 
-/** Agents: the 15 specialist agents with their real scopes and recent activity.
- *  Creating custom agents (Agent Studio) is built in Milestone 5. */
+/** Agents: the 15 specialists plus your own (Agent Studio), with real scopes and recent activity. */
 export function AgentsPage() {
   const a = useAura();
+  const [studio, setStudio] = useState<"new" | "edit" | null>(null);
+  const custom = a.agents.filter((x) => x.id.startsWith("custom_")).length;
   const sel = a.agents.find((x) => x.id === a.selectedAgent) ?? a.agents[0];
   const recent = a.activity.filter((x) => x.agent_id === sel?.id).slice(0, 8);
   const missionSteps = a.missions.flatMap((m) => m.steps.filter((s) => s.agent_id === sel?.id).map((s) => ({ m, s }))).slice(0, 6);
   return (
-    <Workspace title="Agents" subtitle="15 specialists coordinated by the orchestrator. Custom agents (Agent Studio) arrive in Milestone 5.">
+    <Workspace title="Agents" subtitle={`15 specialists${custom ? ` and ${custom} of your own` : ""}, coordinated by the orchestrator.`}
+      actions={<button className="btn" onClick={() => setStudio("new")}>+ New agent</button>}>
       <div className="grid grid-cols-[1fr_360px] gap-5">
         <div className="grid grid-cols-3 gap-3 xl:grid-cols-4">
           {a.agents.map((ag) => (
@@ -25,7 +29,7 @@ export function AgentsPage() {
             </button>
           ))}
         </div>
-        {sel && (
+        {studio ? <div><AgentStudio editing={studio === "edit" ? sel ?? null : null} onDone={() => setStudio(null)} /></div> : sel && (
           <div className="space-y-4">
             <Card title={sel.name}>
               <p className="text-xs text-slate-300">{sel.description}</p>
@@ -33,7 +37,10 @@ export function AgentsPage() {
               <ul className="mt-1 list-disc pl-4 text-xs text-slate-300">{sel.capabilities.map((c) => <li key={c}>{c}</li>)}</ul>
               <div className="mt-3 text-[10px] uppercase tracking-wider text-slate-500">Tool scope</div>
               <div className="mt-1 flex flex-wrap gap-1">{sel.allowed_tools.map((t) => <span key={t} className="tool-badge border-aura-line/20 text-aura-ink">{t}</span>)}</div>
-              <button className="btn mt-4" onClick={() => { a.setChatOpen(true); a.setScreen("command"); }}>Talk to AURA</button>
+              <div className="mt-4 flex gap-2">
+                <button className="btn" onClick={() => { a.setChatOpen(true); a.setScreen("command"); }}>Talk to AURA</button>
+                {sel.id.startsWith("custom_") && <button className="btn" onClick={() => setStudio("edit")}>Edit</button>}
+              </div>
             </Card>
             <Card title="Mission work">
               {missionSteps.length ? missionSteps.map(({ m, s }) => (

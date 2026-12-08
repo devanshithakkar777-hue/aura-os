@@ -16,7 +16,7 @@ from backend.api.deps import Container, build_container
 from backend.api.errors import error_response, install_error_handlers
 from backend.api.middleware.logging import RequestLogMiddleware, configure_logging
 from backend.observability import new_request_id, reset_request_id, set_request_id
-from backend.api.routes import approvals, core, missions, profile, system, tasks, tools, voice
+from backend.api.routes import approvals, core, m5, missions, profile, system, tasks, tools, voice
 
 
 def create_app(container: Container | None = None) -> FastAPI:
@@ -28,12 +28,16 @@ def create_app(container: Container | None = None) -> FastAPI:
         container.db.log_activity("system.start", f"AURA Core v{__version__} started",
                                   detail={"model": container.router.status()["active"]})
         container.missions.resume_interrupted()
+        container.world.sync_profile()
+        if container.settings.background_jobs:
+            container.dream.start_scheduler()
         yield
+        container.dream.stop()
 
     app = FastAPI(title="AURA Core", version=__version__, lifespan=lifespan)
     app.state.container = container
     app.add_middleware(RequestLogMiddleware)
-    for r in (core.router, tasks.router, approvals.router, voice.router, system.router, profile.router, missions.router, tools.router):
+    for r in (core.router, tasks.router, approvals.router, voice.router, system.router, profile.router, missions.router, tools.router, m5.router):
         app.include_router(r, prefix=API_PREFIX)
 
     install_error_handlers(app)

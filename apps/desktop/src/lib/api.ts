@@ -1,4 +1,5 @@
 import type {
+  CustomAgentIn, Entity, Evolution, Relation, Simulation, Skill, Suggestion, WorkspaceT, WorldGraph,
   Activity, Agent, Approval, ComponentsHealth, Mission, MissionEvent, MissionKind, Overview, Conversation, Memory, Metrics, Policy, Profile, Recommendation, Tool, ConverseResult, Health, Message, ModelStatus, Task, TurnResult, VoiceStatus,
 } from "./types";
 
@@ -113,6 +114,44 @@ export const api = {
     if (!res.ok) throw await toError(res);
     return res.text();
   },
+  // ---- Milestone 5 ----------------------------------------------------------------------
+  world: () => req<WorldGraph>("/world"),
+  addEntity: (e: { type: Entity["type"]; name: string; notes?: string }) =>
+    req<Entity>("/world/entities", { method: "POST", body: JSON.stringify(e) }),
+  patchEntity: (id: string, patch: { name?: string; notes?: string; confirmed?: boolean }) =>
+    req<Entity>(`/world/entities/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  deleteEntity: (id: string) => req<{ deleted: string }>(`/world/entities/${id}`, { method: "DELETE" }),
+  relate: (source_id: string, target_id: string, kind: string) =>
+    req<Relation>("/world/relations", { method: "POST", body: JSON.stringify({ source_id, target_id, kind }) }),
+  unrelate: (id: string) => req<{ deleted: string }>(`/world/relations/${id}`, { method: "DELETE" }),
+  syncWorld: () => req<{ synced_from_profile: number; extracted_added: number; extracted_reason: string }>("/world/sync", { method: "POST" }),
+  skills: () => req<Skill[]>("/skills"),
+  createSkill: (mission_id: string, name: string, description: string, objective_template: string | null) =>
+    req<Skill>("/skills", { method: "POST", body: JSON.stringify({ mission_id, name, description, objective_template }) }),
+  runSkill: (id: string, values: Record<string, string>, require_checkpoint_approval = true) =>
+    req<Mission>(`/skills/${id}/run`, { method: "POST", body: JSON.stringify({ values, require_checkpoint_approval }) }),
+  deleteSkill: (id: string) => req<{ deleted: string }>(`/skills/${id}`, { method: "DELETE" }),
+  studioTools: () => req<{ grantable: string[]; note: string }>("/studio/tools"),
+  createAgent: (a: CustomAgentIn) => req<Agent>("/studio/agents", { method: "POST", body: JSON.stringify(a) }),
+  updateAgent: (id: string, a: CustomAgentIn) => req<Agent>(`/studio/agents/${id}`, { method: "PUT", body: JSON.stringify(a) }),
+  deleteAgent: (id: string) => req<{ deleted: string }>(`/studio/agents/${id}`, { method: "DELETE" }),
+  workspaces: () => req<WorkspaceT[]>("/workspaces"),
+  createWorkspace: (w: { name: string; description: string; context: string; folder: string | null; color: string }) =>
+    req<WorkspaceT>("/workspaces", { method: "POST", body: JSON.stringify(w) }),
+  updateWorkspace: (id: string, w: { name: string; description: string; context: string; folder: string | null; color: string }) =>
+    req<WorkspaceT>(`/workspaces/${id}`, { method: "PUT", body: JSON.stringify(w) }),
+  archiveWorkspace: (id: string) => req<{ archived: string }>(`/workspaces/${id}`, { method: "DELETE" }),
+  setActiveWorkspace: (workspace_id: string | null) =>
+    req<{ workspace: WorkspaceT | null }>("/workspaces/active", { method: "PUT", body: JSON.stringify({ workspace_id }) }),
+  suggestions: (status = "pending") => req<Suggestion[]>(`/dream/suggestions?status=${status}`),
+  runDream: () => req<{ added: number; last_run: string }>("/dream/run", { method: "POST" }),
+  decideSuggestion: (id: string, accept: boolean) =>
+    req<Suggestion & { result: { navigate: string | null; mission?: string } }>(`/dream/suggestions/${id}/decide`, { method: "POST", body: JSON.stringify({ accept }) }),
+  evolution: (weeks = 8) => req<Evolution>(`/evolution?weeks=${weeks}`),
+  simulate: (objective: string, kind: MissionKind, require_checkpoint_approval: boolean) =>
+    req<Simulation>("/simulate", { method: "POST", body: JSON.stringify({ objective, kind, require_checkpoint_approval }) }),
+  startSimulated: (s: Simulation, require_checkpoint_approval: boolean) =>
+    req<Mission>("/simulate/start", { method: "POST", body: JSON.stringify({ objective: s.objective, kind: s.kind, plan: s.plan, require_checkpoint_approval }) }),
   converse: async (wav: Blob, conversation_id?: string | null): Promise<ConverseResult> => {
     const q = conversation_id ? `?conversation_id=${encodeURIComponent(conversation_id)}` : "";
     const res = await fetch(`${API_ROOT}/voice/converse${q}`, {

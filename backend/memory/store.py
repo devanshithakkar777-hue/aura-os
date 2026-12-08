@@ -16,7 +16,7 @@ from typing import Any, Iterator
 from backend.memory.migrations import current_version, migrate
 
 
-JSON_FIELDS = {"meta", "arguments", "detail", "plan", "receipt", "result"}
+JSON_FIELDS = {"meta", "arguments", "detail", "plan", "receipt", "result", "parameters", "action", "data"}
 
 
 def now_iso() -> str:
@@ -82,18 +82,19 @@ class Database:
             return [_row(r) for r in conn.execute(sql, params).fetchall()]  # type: ignore[misc]
 
     # ---- conversations ---------------------------------------------------
-    def create_conversation(self, title: str) -> dict[str, Any]:
+    def create_conversation(self, title: str, workspace_id: str | None = None) -> dict[str, Any]:
         ts = now_iso()
         return self._insert("conversations", {"id": new_id("conv"), "title": title[:120] or "New conversation",
-                                              "created_at": ts, "updated_at": ts})
+                                              "created_at": ts, "updated_at": ts, "workspace_id": workspace_id})
 
     def get_conversation(self, conv_id: str) -> dict[str, Any] | None:
         return self._one("SELECT * FROM conversations WHERE id = ?", (conv_id,))
 
-    def list_conversations(self, limit: int = 50) -> list[dict[str, Any]]:
+    def list_conversations(self, limit: int = 50, workspace_id: str | None = None) -> list[dict[str, Any]]:
+        where, params = ("WHERE c.workspace_id = ? ", (workspace_id,)) if workspace_id else ("", ())
         return self._all(
             "SELECT c.*, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count "
-            "FROM conversations c ORDER BY updated_at DESC LIMIT ?", (limit,))
+            f"FROM conversations c {where}ORDER BY updated_at DESC LIMIT ?", (*params, limit))
 
     def rename_conversation(self, conv_id: str, title: str) -> None:
         self._update("conversations", conv_id, {"title": title[:120], "updated_at": now_iso()})
@@ -161,20 +162,25 @@ class Database:
     # ---- tasks -----------------------------------------------------------
     def create_task(self, title: str, *, notes: str = "", priority: str = "medium", agent_id: str | None = None,
                     conversation_id: str | None = None, due_date: str | None = None,
-                    status: str = "todo") -> dict[str, Any]:
+                    status: str = "todo", workspace_id: str | None = None) -> dict[str, Any]:
         ts = now_iso()
         return self._insert("tasks", {"id": new_id("task"), "title": title[:200], "notes": notes, "status": status,
                                       "priority": priority, "agent_id": agent_id,
                                       "conversation_id": conversation_id, "due_date": due_date,
-                                      "created_at": ts, "updated_at": ts})
+                                      "created_at": ts, "updated_at": ts, "workspace_id": workspace_id})
 
     def get_task(self, task_id: str) -> dict[str, Any] | None:
         return self._one("SELECT * FROM tasks WHERE id = ?", (task_id,))
 
-    def list_tasks(self, status: str | None = None) -> list[dict[str, Any]]:
+    def list_tasks(self, status: str | None = None, workspace_id: str | None = None) -> list[dict[str, Any]]:
+        conds, params = [], []
         if status:
-            return self._all("SELECT * FROM tasks WHERE status = ? ORDER BY created_at DESC", (status,))
-        return self._all("SELECT * FROM tasks ORDER BY CASE status WHEN 'done' THEN 1 ELSE 0 END, created_at DESC")
+            conds.append("status = ?"); params.append(status)  # noqa: E702
+        if workspace_id:
+            conds.append("workspace_id = ?"); params.append(workspace_id)  # noqa: E702
+        where = (" WHERE " + " AND ".join(conds)) if conds else ""
+        return self._all(f"SELECT * FROM tasks{where} ORDER BY CASE status WHEN 'done' THEN 1 ELSE 0 END, "
+                         "created_at DESC", tuple(params))
 
     def update_task(self, task_id: str, fields: dict[str, Any]) -> dict[str, Any] | None:
         allowed = {k: v for k, v in fields.items() if k in {"title", "notes", "status", "priority", "due_date",

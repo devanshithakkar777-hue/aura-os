@@ -24,7 +24,31 @@ export type Overview = S["OverviewOut"];
 export type Insight = S["Insight"];
 export type WorldNode = S["WorldNode"];
 export type MissionKind = Mission["kind"];
-export type Screen = "command" | "missions" | "agents" | "tasks" | "memory" | "security" | "system" | "integrations" | "profile";
+export type Screen = "command" | "missions" | "agents" | "tasks" | "memory" | "security" | "system" | "integrations" | "profile"
+  | "workspaces" | "skills" | "world" | "simulation" | "evolution";
+export type WorkspaceT = S["WorkspaceOut"];
+export type Skill = S["SkillOut"];
+export type Entity = S["EntityOut"];
+export type Relation = S["RelationOut"];
+export type WorldGraph = S["WorldGraphOut"];
+export type Suggestion = S["SuggestionOut"];
+
+export interface SimStep { idx: number; title: string; kind: string; agent_id: string; agent: string; tool: string | null;
+  arguments: Record<string, unknown>; decision: string | null; reason: string; risk: string }
+export interface Simulation {
+  objective: string; kind: MissionKind; plan: Record<string, unknown> & { title: string; planner: string; assumptions: string[] };
+  steps: SimStep[]; approvals_needed: number; estimated_model_calls: number;
+  estimate: { samples: number; median_seconds: number | null; median_model_calls: number | null; past_success_rate: number | null };
+  risks: string[]; acceptance: { id: string; description: string }[]; side_effects: string;
+}
+export interface EvolutionWeek { week: string; missions_completed: number; missions_ended: number; success_rate: number | null;
+  tasks_created: number; tasks_done: number; approvals: number; tool_runs: number; conversations: number }
+export interface Evolution { weeks: EvolutionWeek[]; agents: { agent_id: string; n: number }[];
+  skills: { name: string; runs: number; successes: number }[] }
+export interface CustomAgentIn { name: string; description: string; keywords: string[]; capabilities: string[];
+  allowed_tools: string[]; instructions: string }
+export interface Why { memory: string[]; world: string[]; workspace: string | null; profile_used: boolean; tone: string;
+  route_reason: string; agent: string; provider: string; model: string }
 
 export interface Gpu { name: string; vram_total_mb: number | null; vram_used_mb: number | null; utilization_pct: number | null; temperature_c: number | null }
 export interface Metrics {

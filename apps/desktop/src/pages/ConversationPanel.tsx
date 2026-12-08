@@ -3,14 +3,37 @@ import { AnimatePresence, motion } from "framer-motion";
 import { AGENT_COLORS } from "../lib/agentMeta";
 import { api } from "../lib/api";
 import { useAura } from "../lib/store";
-import type { Conversation } from "../lib/types";
+import type { Conversation, Message, Why } from "../lib/types";
+
+/** Transparency: what went into a reply (agent and why, model, memory, World Model, workspace). */
+function WhyView({ m }: { m: Message }) {
+  const [open, setOpen] = useState(false);
+  const why = (m.meta as { why?: Why } | null)?.why;
+  if (!why) return null;
+  return (
+    <div className="mt-2 text-[11px]">
+      <button className="text-aura-soft/70 hover:text-aura-ink" onClick={() => setOpen(!open)}>{open ? "▾" : "▸"} Why this answer?</button>
+      {open && (
+        <div className="mt-1 space-y-1 rounded-lg border border-aura-line/15 bg-black/20 p-2 text-slate-400">
+          <div><span className="text-slate-500">Agent:</span> {why.agent} ({why.route_reason})</div>
+          <div><span className="text-slate-500">Model:</span> {why.provider}{why.model ? ` · ${why.model}` : ""} · tone {why.tone}</div>
+          {why.workspace && <div><span className="text-slate-500">Workspace:</span> {why.workspace}</div>}
+          <div><span className="text-slate-500">Profile:</span> {why.profile_used ? "used" : "not used"}</div>
+          {why.world.length > 0 && <div><span className="text-slate-500">World Model:</span><ul className="list-disc pl-4">{why.world.map((w) => <li key={w}>{w}</li>)}</ul></div>}
+          {why.memory.length > 0 ? <div><span className="text-slate-500">Memory used:</span><ul className="list-disc pl-4">{why.memory.map((w) => <li key={w}>{w}</li>)}</ul></div>
+            : <div><span className="text-slate-500">Memory used:</span> none</div>}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function ConversationPanel() {
   const a = useAura();
   const [history, setHistory] = useState<Conversation[]>([]);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { if (a.chatOpen) api.conversations().then(setHistory).catch(() => undefined); }, [a.chatOpen, a.conversationId]);
-  useEffect(() => end.current?.scrollIntoView({ behavior: "smooth" }), [a.messages.length, a.chatOpen]);
+  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [a.messages.length, a.chatOpen]);
   const agentName = (id: string | null) => a.agents.find((x) => x.id === id)?.name ?? (id === "security" ? "Security Agent" : "AURA");
 
   return (
@@ -53,6 +76,7 @@ export function ConversationPanel() {
                     )}
                     {m.role === "user" && m.meta?.source === "voice" && <div className="mb-1 text-[10px] text-aura-soft/70">◉ spoken</div>}
                     <div className="whitespace-pre-wrap text-sm leading-relaxed">{m.content}</div>
+                    {m.role === "assistant" && <WhyView m={m} />}
                   </div>
                 </div>
               ))}

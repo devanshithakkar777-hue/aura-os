@@ -8,7 +8,7 @@ import re
 
 from pydantic import ValidationError
 
-from backend.agents.registry import AGENT_IDS, AgentRegistry
+from backend.agents.registry import AgentRegistry
 from backend.missions.models import Criterion, MissionPlan, PlannedStep
 from backend.orchestrator.planner import plan_route
 
@@ -153,7 +153,7 @@ PLANNABLE_TOOLS = {"browser.fetch", "files.read", "files.list", "terminal.execut
 
 
 def _planned(registry: AgentRegistry, s: dict, objective: str) -> PlannedStep:
-    agent = s.get("agent_id") if s.get("agent_id") in AGENT_IDS else "personal"
+    agent = s.get("agent_id") if s.get("agent_id") in {a.id for a in registry.all()} else "personal"
     kind = s.get("kind") if s.get("kind") in ("analyse", "draft", "tool") else "draft"
     tool, args = s.get("tool"), s.get("arguments") if isinstance(s.get("arguments"), dict) else {}
     if kind == "tool":
@@ -168,7 +168,7 @@ def _planned(registry: AgentRegistry, s: dict, objective: str) -> PlannedStep:
 
 
 def model_plan(router, registry: AgentRegistry, objective: str, kind: str, checkpoint: bool) -> MissionPlan | None:
-    prompt = PLAN_PROMPT.replace("AGENTS", ", ".join(AGENT_IDS))
+    prompt = PLAN_PROMPT.replace("AGENTS", ", ".join(a.id for a in registry.all()))
     try:
         resp = router.chat(prompt, [{"role": "user", "content": f"Mission type: {kind}\nObjective: {objective}"}])
     except Exception as exc:  # noqa: BLE001
