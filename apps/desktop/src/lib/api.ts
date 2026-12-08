@@ -189,6 +189,8 @@ export const api = {
   runDream: () => req<{ added: number; last_run: string }>("/dream/run", { method: "POST" }),
   decideSuggestion: (id: string, accept: boolean) =>
     req<Suggestion & { result: { navigate: string | null; mission?: string; url?: string | null } }>(`/dream/suggestions/${id}/decide`, { method: "POST", body: JSON.stringify({ accept }) }),
+  modelRouting: () => req<ModelRouting>("/models/routing"),
+  setModelRouting: (r: ModelRouting["routing"]) => req<ModelRouting>("/models/routing", { method: "PUT", body: JSON.stringify(r) }),
   watch: () => req<WatchStatus>("/watch"),
   setWatch: (c: WatchStatus["config"]) => req<WatchStatus>("/watch", { method: "PUT", body: JSON.stringify(c) }),
   checkWatch: () => req<{ new: number; notified: number; held: number; digest: number; quiet: boolean; errors: string[] }>("/watch/check", { method: "POST" }),
@@ -232,4 +234,10 @@ export interface WatchStatus {
   config: { github: boolean; email: boolean; important_senders: string[]; quiet_start: number; quiet_end: number; daily_limit: number; interval_minutes: number };
   last_check: string | null; notified_today: number; quiet_now: boolean;
   sources: { id: string; enabled: boolean; connected: boolean; repos?: string[] }[];
+}
+
+export interface ModelRouting {
+  routing: { local_model: string; cloud: string; cloud_for: "hard" | "all" | "fallback"; share_context: boolean; models: Record<string, string>; num_ctx: number };
+  default_local_model: string; free_tier_notice: string;
+  providers: { id: string; label: string; model: string; default_model: string; key_set: boolean; cooling_down: boolean; free: boolean; key_url: string; note: string; secret: string }[];
 }

@@ -35,7 +35,8 @@ def pick_model(preferred: str, installed: list[str]) -> str | None:
 class OllamaProvider:
     name = "ollama"
 
-    def __init__(self, host: str, model: str, timeout: float = 120.0) -> None:
+    def __init__(self, host: str, model: str, timeout: float = 120.0, num_ctx: int = 8192) -> None:
+        self.num_ctx = num_ctx  # Ollama's default window is small and silently cuts long prompts
         self.host = host.rstrip("/")
         self.preferred = model  # what you configured
         self.model = model      # what is actually used (may fall back to an installed model)
@@ -64,15 +65,21 @@ class OllamaProvider:
             "model": self.model,
             "messages": [{"role": "system", "content": system}, *messages],
             "stream": False,
-            "options": {"temperature": 0.4},
+            "think": False,          # qwen3: answer directly; reasoning text never reaches you
+            "keep_alive": "30m",     # stay loaded on the GPU between questions
+            "options": {"temperature": 0.5, "top_p": 0.9, "num_ctx": self.num_ctx, "repeat_penalty": 1.05},
         }
         try:
             r = httpx.post(f"{self.host}/api/chat", json=payload, timeout=self.timeout)
+            if r.status_code == 400 and "think" in r.text.lower():  # older Ollama or a non-thinking model
+                payload.pop("think")
+                r = httpx.post(f"{self.host}/api/chat", json=payload, timeout=self.timeout)
             r.raise_for_status()
         except httpx.HTTPError as exc:
             raise ProviderError(f"Ollama request failed: {exc}") from exc
         data = r.json()
-        text = _THINK.sub("", data.get("message", {}).get("content", "")).strip()
+        from backend.models.quality import clean_response
+        text = clean_response(_THINK.sub("", data.get("message", {}).get("content", "")))
         if not text:
             raise ProviderError("Ollama returned an empty response")
         return ModelResponse(text=text, provider=self.name, model=self.model,

@@ -1,0 +1,227 @@
+"""End-to-end UI check: the real built desktop UI (vite preview) against the real backend, driven
+by Chromium. A scripted local model server stands in for Ollama so missions do real work without
+internet. Visits every screen and runs the main flows; fails on any console error, page crash or
+5xx response. Screenshots go to the output folder.
+
+    python scripts/e2e_ui.py [--out DIR] [--chromium PATH]
+
+Needs: apps/desktop built (npm run build), playwright for Python, a Chromium."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import httpx
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+API = "http://127.0.0.1:8765/api/v1"
+UI = "http://127.0.0.1:1420"
+
+SITE = """```html
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Shree Misal House, Kothrud</title>
+<style>body{margin:0;font:16px/1.5 system-ui;color:#222}header,section,footer{padding:24px 16px;max-width:960px;margin:auto}
+.btn{display:inline-block;padding:12px 18px;background:#c0392b;color:#fff;border-radius:8px;text-decoration:none}</style>
+</head><body><header id="hero"><nav><a href="#menu">Menu</a> <a href="#hours">Hours</a></nav><h1>Shree Misal House</h1>
+<p>Kolhapuri misal on Paud Road, Kothrud.</p><a class="btn" href="tel:+919822000000">Call</a></header>
+<section id="about"><h2>About</h2><p>Family-run. Since: [confirm with owner]</p></section>
+<section id="menu"><h2>Menu</h2><p>Misal pav, poha. Prices: [confirm with owner]</p></section>
+<section id="hours"><h2>Hours</h2><p>[confirm with owner]</p></section>
+<section id="location"><h2>Location</h2><p>Paud Road, Kothrud, Pune</p></section>
+<footer id="contact"><p>Preview made for the owner's review. Not published.</p></footer></body></html>
+```"""
+
+
+class FakeOllama(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def _send(self, obj):
+        body = json.dumps(obj).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        self._send({"models": [{"name": "qwen2.5-coder:7b"}]})
+
+    def do_POST(self):
+        req = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        system = req["messages"][0]["content"]
+        user = req["messages"][-1]["content"]
+        if "You plan missions" in system:
+            text = "not json"  # use the deterministic template
+        elif "Build the complete one-page website" in user:
+            text = SITE
+        else:
+            text = ("Shree Misal House on Paud Road has no website in the listing. Facts to confirm with the owner: "
+                    "hours, prices. Design: warm red, menu first, big call button. ") * 3
+        self._send({"message": {"role": "assistant", "content": text}, "eval_count": 1, "total_duration": 1})
+
+
+def wait_http(url: str, timeout: float = 60) -> None:
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            if httpx.get(url, timeout=2).status_code < 500:
+                return
+        except httpx.HTTPError:
+            pass
+        time.sleep(0.5)
+    raise SystemExit(f"{url} did not come up")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=str(ROOT / "e2e-output"))
+    ap.add_argument("--chromium", default=os.environ.get("AURA_BROWSER_EXECUTABLE", "/opt/pw-browsers/chromium"))
+    args = ap.parse_args()
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    exe = args.chromium if Path(args.chromium).exists() else None
+
+    ollama = ThreadingHTTPServer(("127.0.0.1", 0), FakeOllama)
+    threading.Thread(target=ollama.serve_forever, daemon=True).start()
+    data = Path(tempfile.mkdtemp(prefix="aura-e2e-"))
+    env = {**os.environ, "AURA_DATA_DIR": str(data), "OLLAMA_HOST": f"http://127.0.0.1:{ollama.server_address[1]}",
+           "AURA_NO_DESKTOP_OPEN": "1", "PYTHONPATH": str(ROOT)}
+    env.pop("GITHUB_TOKEN", None)
+    if exe:
+        env["AURA_BROWSER_EXECUTABLE"] = exe
+    backend = subprocess.Popen([sys.executable, "-m", "backend"], cwd=ROOT, env=env,
+                               stdout=open(out / "backend.log", "w"), stderr=subprocess.STDOUT)
+    npx = shutil.which("npx") or "npx"
+    preview = subprocess.Popen([npx, "vite", "preview", "--port", "1420", "--strictPort", "--host", "127.0.0.1"],
+                               cwd=ROOT / "apps" / "desktop", stdout=open(out / "preview.log", "w"),
+                               stderr=subprocess.STDOUT)
+    results: list[tuple[str, bool, str]] = []
+    problems: list[str] = []
+    try:
+        wait_http(f"{API}/health")
+        wait_http(UI)
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True, executable_path=exe)
+            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            page.on("console", lambda m: m.type == "error" and problems.append(f"console: {m.text[:200]}"))
+            page.on("pageerror", lambda e: problems.append(f"page error: {str(e)[:200]}"))
+            page.on("response", lambda r: r.status >= 500 and problems.append(f"HTTP {r.status} {r.url}"))
+            page.goto(UI, wait_until="networkidle")
+            page.wait_for_timeout(1500)
+
+            def step(name: str, fn) -> None:
+                before = len(problems)
+                try:
+                    fn()
+                    ok = len(problems) == before
+                    results.append((name, ok, "; ".join(problems[before:])[:300]))
+                except Exception as exc:  # noqa: BLE001
+                    results.append((name, False, f"{type(exc).__name__}: {str(exc)[:300]}"))
+                page.screenshot(path=str(out / f"{len(results):02d}-{name.replace(' ', '_')[:40]}.png"))
+
+            def nav(label: str) -> None:
+                page.locator("nav button", has_text=label).first.click()
+                page.wait_for_timeout(900)
+
+            for label in ["Command Centre", "Missions", "Agents", "Tasks", "Workspaces", "Skill Forge", "World Model",
+                          "Simulation Lab", "Dream Engine", "Memory", "Integrations", "Security", "System Monitor",
+                          "Profile"]:
+                step(f"screen {label}", lambda label=label: nav(label))
+
+            def chat():
+                nav("Command Centre")
+                box = page.get_by_placeholder("Ask AURA anything", exact=False)
+                box.fill("Remember that my thesis draft is due on 18 December")
+                box.press("Enter")
+                page.get_by_text("Shree Misal", exact=False).first.wait_for(timeout=20000)
+            step("chat with the local model", chat)
+
+            def task():
+                nav("Tasks")
+                page.get_by_placeholder("Add a task…").fill("E2E: submit thesis draft")
+                page.get_by_placeholder("Add a task…").press("Enter")
+                page.get_by_text("E2E: submit thesis draft").first.wait_for(timeout=5000)
+            step("add a task", task)
+
+            def settings():
+                page.locator("button[title=Settings]").click()
+                page.get_by_text("Encryption and updates").wait_for(timeout=5000)
+                page.get_by_text("Database encryption").wait_for()
+                page.locator("button", has_text="Check now").last.click()
+                page.get_by_text("Connect GitHub", exact=False).first.wait_for(timeout=10000)
+                page.keyboard.press("Escape")
+                page.wait_for_timeout(300)
+                if page.get_by_text("Encryption and updates").is_visible():
+                    page.locator("button", has_text="Close").first.click(timeout=2000)
+            step("settings: encryption and update check", settings)
+
+            def recorder():
+                nav("Skill Forge")
+                page.get_by_placeholder("Skill name, e.g. Daily standup note").fill("E2E skill")
+                page.locator("button", has_text="Record").click()
+                page.get_by_text("Recording", exact=False).first.wait_for(timeout=5000)
+                page.locator("button", has_text="Stop and build workflow").click()
+                page.get_by_text("No actions were recorded", exact=False).wait_for(timeout=5000)
+                page.locator("button", has_text="Discard").last.click()
+            step("skill forge: record and stop", recorder)
+
+            def watch():
+                nav("Integrations")
+                page.get_by_text("Background watch").wait_for(timeout=5000)
+                card = page.locator("div", has=page.get_by_text("Background watch")).last
+                card.locator("button", has_text="Check now").click()
+                page.get_by_text("0 new", exact=False).first.wait_for(timeout=10000)
+            step("integrations: background watch", watch)
+
+            def website_mission():
+                nav("Missions")
+                page.locator("button", has_text="New mission").click()
+                page.locator("textarea").first.fill("Build a website for Shree Misal House, a restaurant in Kothrud, "
+                                                    "Pune that has no website")
+                page.locator("button", has_text="Start mission").click()
+                page.locator("button", has_text="Approve checkpoint").wait_for(timeout=30000)
+                page.locator("button", has_text="Approve checkpoint").click()  # direction checkpoint
+                page.get_by_text("Website preview").wait_for(timeout=60000)
+                page.get_by_text("All required checks passed").wait_for(timeout=60000)
+                page.locator("button", has_text="Approve checkpoint").wait_for(timeout=30000)
+                page.screenshot(path=str(out / "website-preview-before-owner-approval.png"), full_page=True)
+                page.locator("button", has_text="Approve checkpoint").click()  # owner approval
+                page.get_by_text("Packaged: site.zip", exact=False).wait_for(timeout=30000)
+            step("restaurant website mission with preview and owner approval", website_mission)
+
+            def memory():
+                nav("Memory")
+                page.wait_for_timeout(500)
+            step("memory screen after chat", memory)
+            browser.close()
+    finally:
+        for proc in (preview, backend):
+            proc.terminate()
+            try:
+                proc.wait(10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+        ollama.shutdown()
+
+    report = {"passed": sum(ok for _, ok, _ in results), "failed": sum(not ok for _, ok, _ in results),
+              "results": [{"step": n, "ok": ok, "detail": d} for n, ok, d in results]}
+    (out / "e2e-report.json").write_text(json.dumps(report, indent=2))
+    for n, ok, d in results:
+        print(f"{'PASS' if ok else 'FAIL'}  {n}" + (f"  -- {d}" if d else ""))
+    print(f"\n{report['passed']} passed, {report['failed']} failed. Screenshots: {out}")
+    return 0 if report["failed"] == 0 and results else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

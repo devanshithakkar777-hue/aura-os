@@ -25,7 +25,7 @@ http://127.0.0.1:1420 in Edge or Chrome. Same UI, browser instead of a native wi
 ### Local model (recommended)
 Install Ollama for Windows (https://ollama.com/download), then:
 ```powershell
-ollama pull qwen3:4b      # ~2.5 GB; fits the RTX 4060's 8 GB VRAM
+ollama pull qwen3:8b      # ~5.2 GB; fits the RTX 4060 8 GB VRAM (qwen3:4b if short on space)
 ```
 Without Ollama, AURA runs in **offline mode**: routing, tasks, approvals and memory work; replies
 are a fixed message. Optional Claude/OpenAI keys go in Settings (stored in Windows Credential Manager).

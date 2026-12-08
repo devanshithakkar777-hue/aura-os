@@ -51,7 +51,7 @@ class Settings:
     # Model routing
     provider: str = "auto"  # auto | ollama | anthropic | openai | offline
     ollama_host: str = "http://127.0.0.1:11434"
-    ollama_model: str = "qwen3:4b"
+    ollama_model: str = "qwen3:8b"  # her choice (2026-12-08); falls back to any installed chat model
     allow_private_network: bool = False  # browser.fetch to localhost/LAN (tests/dev only)
     embed_model: str = "nomic-embed-text"  # optional; keyword retrieval when not installed
     anthropic_api_key: str = ""

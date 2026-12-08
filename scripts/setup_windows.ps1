@@ -60,7 +60,7 @@ Write-Host "  RAM: $ram GB"
 try { nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader } catch { Write-Host "  nvidia-smi not found" }
 $free = [math]::Round((Get-PSDrive C).Free / 1GB, 1); Write-Host "  Free disk on C: $free GB"
 $ollama = Get-Command ollama -ErrorAction SilentlyContinue
-if ($ollama) { ollama list } else { Write-Host "  Ollama not installed. Get it from https://ollama.com/download then: ollama pull qwen3:4b" -ForegroundColor Yellow }
+if ($ollama) { ollama list } else { Write-Host "  Ollama not installed. Get it from https://ollama.com/download then: ollama pull qwen3:8b" -ForegroundColor Yellow }
 
 Write-Host "`nDone. Start AURA with: .\scripts\start_aura.ps1" -ForegroundColor Green
 Write-Host "Optional voice: .\scripts\setup_voice.ps1"

@@ -4648,6 +4648,58 @@
         "summary": "Mission Site"
       }
     },
+    "/api/v1/models/routing": {
+      "get": {
+        "operationId": "models_routing_api_v1_models_routing_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Models Routing"
+      },
+      "put": {
+        "operationId": "set_models_routing_api_v1_models_routing_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Models Routing"
+      }
+    },
     "/api/v1/models/status": {
       "get": {
         "operationId": "models_status_api_v1_models_status_get",

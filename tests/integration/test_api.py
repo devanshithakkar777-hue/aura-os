@@ -46,7 +46,7 @@ def test_memories_feed_prompt(client, fake_router):
 def test_router_offline_fallback(settings):
     router = ModelRouter(settings)  # Ollama unreachable, no API keys
     resp = router.chat("You are the Academic Agent inside AURA", [{"role": "user", "content": "hi"}])
-    assert resp.provider == "offline" and "Academic Agent" in resp.text
+    assert resp.provider == "offline" and "offline mode" in resp.text and "hi" in resp.text
     assert router.status()["active"] == "offline"
 
 
