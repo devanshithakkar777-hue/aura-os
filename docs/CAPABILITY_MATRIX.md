@@ -65,6 +65,8 @@ Phase numbers follow `MASTER_ROADMAP.md`: 1 is Windows reliability, 2 is Mission
 | 26c | Evidence Auditor, claim-to-source map, APA/IEEE/Harvard bibliography | Tested in CI | `research/pipeline.py`, `research/cite.py` | 2 |
 | 26d | Research as a mission type (plan, acceptance r1/r2, chat literature-review routing) | Tested in CI | `missions/planner.py`, `missions/engine.py`, `orchestrator/workflow.py` | 2 |
 | 26f | Audit quality gate (uncited rate, source coverage, sections) and a revision step | Built, fixture-tested | `research/pipeline.py`, planner | 1 |
+| 26h | Eval dashboard panel (System Monitor: suites, latest, trend, sparkline) | Built, UI e2e | `EvalDashboard.tsx` | 1 |
+| 26i | Chat uploads UI: files, folders, drag and drop, status chips | Built, UI e2e | `CommandBar.tsx` | 1 |
 | 26g | Identity-free unanswered-questions list (Evidence layer) | Built, tested | `evidence/store.py` | 1 |
 | 26e | Full-text reading, embedding relevance, research workspace screen | Not started | — | 2-3 |
 | 27 | Voice: push-to-talk, Whisper, Piper | Implemented (GPU path and language fix untested on Windows) | `voice/` | 1, 4 |

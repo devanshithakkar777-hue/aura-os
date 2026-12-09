@@ -80,7 +80,15 @@ async function upload(files: PickedFile[], conversationId?: string | null): Prom
   return res.json() as Promise<UploadResult>;
 }
 
+export interface EvalMetric {
+  history: { value: number; n: number; label: string; at: string }[];
+  live?: { value: number; n: number }; latest: number | null; previous: number | null;
+  trend: "better" | "worse" | "same" | null; higher_is_better?: boolean; error?: string;
+}
+export type EvalDashboard = Record<string, Record<string, EvalMetric>>;
+
 export const api = {
+  evalDashboard: () => req<EvalDashboard>("/evals/dashboard"),
   uploadFiles: upload,
   deleteAttachment: (id: string) => req<{ ok: boolean }>(`/attachments/${id}`, { method: "DELETE" }),
   conversationAttachments: (id: string) => req<Attachment[]>(`/conversations/${id}/attachments`),

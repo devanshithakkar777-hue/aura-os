@@ -10,7 +10,7 @@ migration `0009_shared_foundations.sql` in the main AURA database.
 | Need | API |
 |---|---|
 | Source record | `add_source(SourceIn(scope, url, title, publisher, owner_group, kind, doi, published_on, retrieved_on, access, meta))`. Idempotent per (scope, canonical URL). `kind`: official, academic, established, industry, news, aggregator, third_party, other. `access`: ok, abstract, metadata, paywalled, unreachable. |
-| Claim with sources | `add_claim(scope, claim, source_ids, status, checker, detail)`, `recheck(...)`, `claim(id)` |
+| Claim with sources | `add_claim(scope, claim, source_ids, status, checker, detail)`, `attach_sources(claim_id, source_ids, actor)` (idempotent, status unchanged), `recheck(...)`, `claim(id)` |
 | Claim statuses | research: verified, partially_verified, unverified. market: verified_official, corroborated, single_source, opinion, rumour, conflicting. Generic: rejected. Verified/corroborated claims need a source. |
 | Independent corroboration | `independent_sources(claim_id)` counts distinct `owner_group` values (two outlets of one group = one) |
 | Reviewed content (draft, in_review, published, unpublished) | `create_item`, `edit` (editing published sends it back to draft), `submit(id, actor, last_verified)` (needs a source), `publish(id, reviewer)`, `reject`, `unpublish`, `reverify` |

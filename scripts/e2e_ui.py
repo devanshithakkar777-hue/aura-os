@@ -237,6 +237,17 @@ def main() -> int:
                 page.locator("button", has_text="Chat").last.click()
             step("attach files to a message (local processing, secrets skipped)", uploads)
 
+            def evals():
+                httpx.post(f"{API}/evals/results", json={"suite": "research_quality", "metric": "citation_precision",
+                                                         "value": 0.95, "n": 7, "label": "e2e-1"}, timeout=10)
+                httpx.post(f"{API}/evals/results", json={"suite": "research_quality", "metric": "citation_precision",
+                                                         "value": 1.0, "n": 7, "label": "e2e-2"}, timeout=10)
+                nav("System Monitor")
+                page.get_by_text("Quality and evals").wait_for(timeout=5000)
+                page.get_by_text("citation precision").wait_for(timeout=5000)
+                page.get_by_text("▲ better").first.wait_for(timeout=5000)
+            step("eval dashboard shows recorded results and trend", evals)
+
             def memory():
                 nav("Memory")
                 page.wait_for_timeout(500)
