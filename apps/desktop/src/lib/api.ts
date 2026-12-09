@@ -1,5 +1,5 @@
 import type {
-  Connector, CustomAgentIn, Entity, Evolution, Relation, Simulation, Skill, Suggestion, WorkspaceT, WorldGraph,
+  BuiltinSkill, Connector, CustomAgentIn, Entity, Evolution, Relation, Simulation, Skill, Suggestion, WorkspaceT, WorldGraph,
   Activity, Agent, Approval, ComponentsHealth, Mission, MissionEvent, MissionKind, Overview, Conversation, Memory, Metrics, Policy, Profile, Recommendation, Tool, ConverseResult, Health, Message, ModelStatus, Task, TurnResult, VoiceStatus,
 } from "./types";
 
@@ -168,6 +168,7 @@ export const api = {
   unrelate: (id: string) => req<{ deleted: string }>(`/world/relations/${id}`, { method: "DELETE" }),
   syncWorld: () => req<{ synced_from_profile: number; extracted_added: number; extracted_reason: string }>("/world/sync", { method: "POST" }),
   skills: () => req<Skill[]>("/skills"),
+  builtinSkills: () => req<BuiltinSkill[]>("/skills/builtin"),
   createSkill: (mission_id: string, name: string, description: string, objective_template: string | null) =>
     req<Skill>("/skills", { method: "POST", body: JSON.stringify({ mission_id, name, description, objective_template }) }),
   runSkill: (id: string, values: Record<string, string>, require_checkpoint_approval = true) =>

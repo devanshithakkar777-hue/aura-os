@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Card, Workspace } from "../components/Workspace";
 import { api } from "../lib/api";
 import { useAura } from "../lib/store";
-import type { Mission, Skill } from "../lib/types";
+import type { BuiltinSkill, Mission, Skill } from "../lib/types";
 import { SkillRecorder } from "./SkillRecorder";
 
 /** Skill Forge: save a mission that worked as a reusable skill with {placeholders}. Running a skill
@@ -15,8 +15,16 @@ export function SkillForge() {
   const [values, setValues] = useState<Record<string, Record<string, string>>>({});
   const [err, setErr] = useState("");
   const [edit, setEdit] = useState<{ id: string; name: string; description: string; template: string } | null>(null);
+  const [builtin, setBuiltin] = useState<BuiltinSkill[]>([]);
+  const [idea, setIdea] = useState<Record<string, string>>({});
   const load = () => api.skills().then(setSkills).catch(() => undefined);
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(); api.builtinSkills().then(setBuiltin).catch(() => undefined); }, []);
+  const useBuiltin = (b: BuiltinSkill) => {
+    const text = (idea[b.id] ?? "").trim();
+    if (!text) return;
+    void a.sendText(`/${b.id} ${text}`, b.agent_id);
+    setIdea({ ...idea, [b.id]: "" });
+  };
   const done = a.missions.filter((m) => m.status === "completed" && !skills.some((s) => s.source_mission_id === m.id));
 
   const pick = (m: Mission) => { setFrom(m); setErr(""); setForm({ name: m.title.slice(0, 80), description: "", template: m.objective }); };
@@ -76,6 +84,18 @@ export function SkillForge() {
           {!skills.length && <div className="text-sm text-slate-500">No skills yet. Complete a mission, then save it here.</div>}
         </div>
         <div className="space-y-5">
+        {builtin.map((b) => (
+          <Card key={b.id} title={`Built-in: ${b.name}`}>
+            <div className="text-xs text-slate-400">{b.description}</div>
+            <textarea className="input mt-2 h-20 w-full" placeholder="Your rough idea or an existing prompt" value={idea[b.id] ?? ""}
+              onChange={(e) => setIdea({ ...idea, [b.id]: e.target.value })}
+              onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) useBuiltin(b); }} />
+            <div className="mt-2 flex items-center gap-2">
+              <button className="btn" disabled={!(idea[b.id] ?? "").trim()} onClick={() => useBuiltin(b)}>Write prompt</button>
+              <span className="text-[11px] text-slate-500">Or type in chat: <code>/{b.id} …</code></span>
+            </div>
+          </Card>
+        ))}
         <SkillRecorder onSaved={() => void load()} />
         <Card title="Save a completed mission">
           {from ? (

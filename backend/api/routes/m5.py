@@ -93,6 +93,13 @@ def skills(request: Request):
     return c(request).skills.list()
 
 
+@router.get("/skills/builtin")
+def builtin_skills():
+    """Skills built into AURA that you call from chat, e.g. "/prompt-master <your idea>"."""
+    from backend.skills.builtin import list_public
+    return list_public()
+
+
 @router.post("/skills", response_model=SkillOut, status_code=201)
 def skill_create(body: SkillIn, request: Request):
     return _guard(lambda: c(request).skills.create(body))
