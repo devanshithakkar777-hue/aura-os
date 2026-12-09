@@ -10,7 +10,7 @@ migration `0009_shared_foundations.sql` in the main AURA database.
 | Need | API |
 |---|---|
 | Source record | `add_source(SourceIn(scope, url, title, publisher, owner_group, kind, doi, published_on, retrieved_on, access, meta))`. Idempotent per (scope, canonical URL). `kind`: official, academic, established, industry, news, aggregator, third_party, other. `access`: ok, abstract, metadata, paywalled, unreachable. |
-| Claim with sources | `add_claim(scope, claim, source_ids, status, checker, detail)`, `recheck(...)`, `claim(id)` |
+| Claim with sources | `add_claim(scope, claim, source_ids, status, checker, detail)`, `attach_sources(claim_id, source_ids, actor)` (idempotent, status unchanged), `recheck(...)`, `claim(id)` |
 | Claim statuses | research: verified, partially_verified, unverified. market: verified_official, corroborated, single_source, opinion, rumour, conflicting. Generic: rejected. Verified/corroborated claims need a source. |
 | Independent corroboration | `independent_sources(claim_id)` counts distinct `owner_group` values (two outlets of one group = one) |
 | Reviewed content (draft, in_review, published, unpublished) | `create_item`, `edit` (editing published sends it back to draft), `submit(id, actor, last_verified)` (needs a source), `publish(id, reviewer)`, `reject`, `unpublish`, `reverify` |
@@ -71,4 +71,12 @@ links; `review_terms(id, reviewer, status, note, terms_url)` is person-only. Dom
 entries as ideas but must not use one as a data source until it is verified.
 HTTP: `GET /api/v1/catalogue`, `/catalogue/summary`, `/catalogue/categories`, `POST /catalogue/import`,
 `POST /catalogue/check`, `POST /catalogue/{id}/check`, `POST /catalogue/{id}/review`.
+
+## Chat intent hooks: `container.supervisor.register_intent(name, classify, answer)`
+
+`classify(text)` returns an intent or None; `answer(text, intent, conversation_id)` returns the reply text
+(from your own sourced data, no model call) or None to let normal chat answer. Hooks run after desktop actions
+and explicit "start a mission ..." requests, never for messages that queue a sensitive action, and a hook that
+raises is skipped. The reply is stored with provider `aura`, model `domain:<name>`. Register from your
+`attach()` (Samarthya) or in `deps.py` (Market: `classify` / `quick_answer`).
 

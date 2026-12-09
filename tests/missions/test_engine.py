@@ -280,3 +280,67 @@ def test_clean_deliverable():
     raw = "# My Intro\n\nI am Devanshi, a student. (412 characters)\n\nCharacter count: 412\n**Word count:** 70\n"
     assert clean_deliverable(raw) == "I am Devanshi, a student."
     assert clean_deliverable("## Section\nBody") == "## Section\nBody"  # only a leading H1 is removed
+
+
+def _turn(ct, msg, cid=None):
+    from backend.orchestrator.state import TurnInput
+    return ct.supervisor.handle(TurnInput(message=msg, conversation_id=cid, source="text"))
+
+
+def test_mission_reports_back_into_its_conversation(settings):
+    ct = make(settings, WorkRouter())
+    r = _turn(ct, "Start a mission to write a blog post about Pune")
+    _turn(ct, "approve", r.conversation_id)  # chat missions pause at the direction checkpoint
+    msgs = ct.db.list_messages(r.conversation_id) if hasattr(ct.db, "list_messages") else \
+        ct.db._all("SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at, rowid", (r.conversation_id,))
+    reports = [m for m in msgs if m["role"] == "assistant" and "mission_report" in (m.get("meta") or "")]
+    assert reports, [m["content"][:80] for m in msgs]
+    text = reports[-1]["content"]
+    m = ct.missions.list()[0]
+    assert f"Mission \"{m['title']}\"" in text and "Checks passed:" in text and "Missions screen" in text
+    assert reports[-1]["provider"] == "aura"
+
+
+def test_checkpoint_waits_in_chat_then_stop_from_chat(settings):
+    ct = make(settings, WorkRouter())
+    r = _turn(ct, "Start a mission to write a blog post about Pune")
+    cid = r.conversation_id
+    # a fresh mission with a checkpoint in this conversation
+    m = ct.missions.create(MissionIn(objective="Write a cover letter for a data internship", conversation_id=cid,
+                                     require_checkpoint_approval=True))
+    assert m["status"] == "awaiting_approval"
+    msgs = ct.db._all("SELECT content FROM messages WHERE conversation_id = ? ORDER BY created_at, rowid", (cid,))
+    assert any("waiting for you at a checkpoint" in x["content"] for x in msgs)
+    out = _turn(ct, "stop the mission", cid)
+    assert out.assistant_message.content.startswith("Stopped mission") and out.assistant_message.provider == "aura"
+    assert ct.missions.get(m["id"])["status"] == "cancelled"
+    again = _turn(ct, "cancel the mission", cid)  # the earlier mission was waiting at its checkpoint too
+    assert again.assistant_message.content.startswith("Stopped mission \"write a blog post")
+    assert "no running mission" in _turn(ct, "abort the mission", cid).assistant_message.content
+
+
+def test_retry_from_chat_and_detection():
+    from backend.orchestrator.workflow import detect_mission_control
+    assert detect_mission_control("Stop the mission") == "cancel"
+    assert detect_mission_control("hey aura, retry the last mission.") == "retry"
+    assert detect_mission_control("stop the mission statement from being so long please") is None
+    assert detect_mission_control("what is the mission") is None
+
+
+def test_domain_intent_hook_answers_without_a_model(settings):
+    router = WorkRouter()
+    ct = make(settings, router)
+    seen = []
+    ct.supervisor.register_intent("market", lambda t: "price" if "nifty" in t.lower() else None,
+                                  lambda t, intent, cid: seen.append((intent, cid)) or "NIFTY 50 closed at 24,000 [source: NSE]")
+
+    def broken(t):
+        raise RuntimeError("down")
+    ct.supervisor.register_intent("broken", broken, lambda *a: "never")
+    r = _turn(ct, "How did Nifty do today?")
+    assert r.assistant_message.content.startswith("NIFTY 50") and r.assistant_message.model == "domain:market"
+    assert seen == [("price", r.conversation_id)] and not router.calls
+    r2 = _turn(ct, "hello there")  # no hook matches (the broken one is skipped): normal chat path
+    assert r2.assistant_message.provider == "fake"
+    r3 = _turn(ct, "Start a mission to compare Nifty funds")  # explicit missions win over domain hooks
+    assert r3.assistant_message.model == "mission-engine"

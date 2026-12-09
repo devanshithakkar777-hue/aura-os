@@ -156,6 +156,20 @@ class EvidenceStore:
         self._audit(cid, checker, "claim.rechecked", status)
         return self.claim(cid)  # type: ignore[return-value]
 
+    def attach_sources(self, cid: str, source_ids: list[str], actor: str) -> dict:
+        """Add sources to an existing claim (idempotent). Does not change its status: call recheck for that."""
+        if self.claim(cid) is None:
+            raise KeyError(cid)
+        for sid in source_ids:
+            if self.source(sid) is None:
+                raise ValueError(f"unknown source {sid}")
+        with self.db.connect() as conn:
+            added = sum(conn.execute("INSERT OR IGNORE INTO ev_claim_sources (claim_id, source_id) VALUES (?, ?)",
+                                     (cid, s)).rowcount for s in dict.fromkeys(source_ids))
+        if added:
+            self._audit(cid, actor, "claim.sources_added", ",".join(source_ids))
+        return self.claim(cid)  # type: ignore[return-value]
+
     def independent_sources(self, cid: str) -> int:
         """Distinct owner groups behind a claim (two outlets of one media group count once)."""
         r = self.db._one("SELECT COUNT(DISTINCT s.owner_group) AS n FROM ev_claim_sources cs JOIN ev_sources s "

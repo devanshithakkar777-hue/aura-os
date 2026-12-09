@@ -91,6 +91,7 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
     skills = SkillForge(db, missions)
     missions.skill_outcome = skills.record_outcome
     supervisor.world, supervisor.workspaces = world, workspaces
+    supervisor.missions = missions
     supervisor.mission_starter = lambda objective, kind, cid: missions.create(
         MissionIn(objective=objective, kind=kind, conversation_id=cid), workspace_id=workspaces.active_id())
     dream = DreamEngine(db, missions, broker, world)

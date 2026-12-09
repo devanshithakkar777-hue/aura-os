@@ -187,3 +187,21 @@ def test_unanswered_questions_are_identity_free_and_counted(client):
     r = client.post(f"/api/v1/evidence/questions/{a['id']}/resolve", json={"reviewer": "Devanshi"}).json()
     assert r["status"] == "answered" and client.get("/api/v1/evidence/questions", params={"scope": "samarthya"}).json() == []
     assert client.post("/api/v1/evidence/questions", json={"scope": "samarthya", "question": "!!!"}).status_code == 400
+
+
+def test_attach_sources_to_existing_claim(container):
+    from backend.evidence import SourceIn
+    ev = container.evidence
+    a = ev.add_source(SourceIn(scope="market", url="https://a.example/x", title="A", owner_group="A group"))
+    b = ev.add_source(SourceIn(scope="market", url="https://b.example/y", title="B", owner_group="B group"))
+    c = ev.add_claim("market", "Repo rate unchanged", [a["id"]], "single_source", "agent:market")
+    out = ev.attach_sources(c["id"], [b["id"], a["id"]], "agent:market")
+    assert sorted(out["source_ids"]) == sorted([a["id"], b["id"]]) and out["status"] == "single_source"
+    assert ev.independent_sources(c["id"]) == 2
+    ev.attach_sources(c["id"], [b["id"]], "agent:market")  # idempotent
+    assert len(ev.claim(c["id"])["source_ids"]) == 2
+    import pytest
+    with pytest.raises(ValueError):
+        ev.attach_sources(c["id"], ["src_nope"], "agent:market")
+    with pytest.raises(KeyError):
+        ev.attach_sources("clm_nope", [a["id"]], "agent:market")
