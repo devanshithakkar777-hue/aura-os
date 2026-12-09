@@ -125,6 +125,9 @@ class Settings:
         s.api_token = _env("AURA_API_TOKEN")
         s.host = _env("AURA_HOST", s.host)
         s.port = int(_env("AURA_PORT", str(s.port)))
+        ui_port = _env("AURA_UI_PORT")  # dev/test UI served on another local port (scripts/e2e_ui.py)
+        if ui_port.isdigit():
+            s.allowed_origins = (*s.allowed_origins, f"http://127.0.0.1:{ui_port}", f"http://localhost:{ui_port}")
         s.provider = _env("AURA_PROVIDER", s.provider).lower() or "auto"
         s.ollama_host = _env("OLLAMA_HOST", s.ollama_host).rstrip("/")
         if not s.ollama_host.startswith("http"):

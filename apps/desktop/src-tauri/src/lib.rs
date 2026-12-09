@@ -51,7 +51,10 @@ fn spawn_backend(app: &AppHandle, token: &str) -> Option<Child> {
         return None;
     }
     let mut cmd = Command::new(&exe);
-    cmd.env("AURA_DATA_DIR", data_dir()).env("AURA_API_TOKEN", token);
+    cmd.env("AURA_DATA_DIR", data_dir())
+        .env("AURA_API_TOKEN", token)
+        // The backend exits on its own if this app crashes or is force-closed (no orphan holding the port).
+        .env("AURA_PARENT_PID", std::process::id().to_string());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -153,6 +156,18 @@ pub fn run() {
             };
             let supervised = child.is_some();
             app.manage(Backend { child: Mutex::new(child), token });
+
+            // Start-with-Windows stores the exe path that turned it on. After an install, update or a dev
+            // build, that path can be stale (laptop: it pointed at the repo debug build). Installed builds
+            // re-register themselves so the entry always starts THIS exe. Debug builds never touch it.
+            #[cfg(not(debug_assertions))]
+            {
+                use tauri_plugin_autostart::ManagerExt;
+                let al = app.autolaunch();
+                if al.is_enabled().unwrap_or(false) {
+                    let _ = al.enable();
+                }
+            }
             if supervised {
                 supervise(app.handle().clone());
             }

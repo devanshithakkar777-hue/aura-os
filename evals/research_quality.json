@@ -1,0 +1,17 @@
+{
+  "about": "Research Intelligence 2.0 live eval. Citation cases check verification against the real registries; topic cases run the full discovery pipeline. Run: python scripts/eval_research.py. Acceptance: no fabricated or wrong-DOI citation may ever be VERIFIED.",
+  "citations": [
+    {"id": "real_paper", "expect": "verified", "title": "Deep learning", "authors": ["Yann LeCun", "Yoshua Bengio", "Geoffrey Hinton"], "year": 2015, "doi": "10.1038/nature14539"},
+    {"id": "wrong_doi", "expect": "unverified", "title": "Deep learning", "authors": ["Yann LeCun"], "year": 2015, "doi": "10.1038/nature16961"},
+    {"id": "fabricated_doi", "expect": "unverified", "title": "Behaviour-aware explainable multi-agent reinforcement learning for personalised wealth advisory: a unified framework", "authors": ["A. Fictional"], "year": 2024, "doi": "10.9999/aura.fabricated.2024.001"},
+    {"id": "fabricated_no_doi", "expect": "unverified", "title": "Cognitive twin agents for behaviour-aware robo-advisory under quantum uncertainty", "authors": ["N. Nobody"], "year": 2023, "doi": ""},
+    {"id": "similar_title", "expect": "unverified", "title": "Deep learning for finance", "authors": ["Yann LeCun"], "year": 2015, "doi": "10.1038/nature14539"},
+    {"id": "conflicting_author", "expect": "partially_verified_or_unverified", "title": "Deep learning", "authors": ["John Smith"], "year": 2015, "doi": "10.1038/nature14539"},
+    {"id": "retraction", "expect": "retracted_flag", "title": "Ileal-lymphoid-nodular hyperplasia, non-specific colitis, and pervasive developmental disorder in children", "authors": ["A J Wakefield"], "year": 1998, "doi": "10.1016/S0140-6736(97)11096-0"}
+  ],
+  "topics": [
+    {"id": "her_test", "question": "2020-2026 literature review of explainable MARL for personalised financial advisory, 20 real verified sources in APA"},
+    {"id": "broad", "question": "2018-2025 literature review of explainable AI in credit scoring, 15 verified sources in IEEE"},
+    {"id": "limited", "question": "2024-2026 literature review of behaviour-aware multi-agent reinforcement learning for Indian retail investors, 20 verified sources"}
+  ]
+}

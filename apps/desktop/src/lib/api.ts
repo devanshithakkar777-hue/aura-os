@@ -3,7 +3,17 @@ import type {
   Activity, Agent, Approval, ComponentsHealth, Mission, MissionEvent, MissionKind, Overview, Conversation, Memory, Metrics, Policy, Profile, Recommendation, Tool, ConverseResult, Health, Message, ModelStatus, Task, TurnResult, VoiceStatus,
 } from "./types";
 
-export const API_BASE: string = (import.meta.env.VITE_AURA_API as string | undefined) ?? "http://127.0.0.1:8765";
+/** Browser/dev only: `?apiPort=8799` points the UI at a backend on another local port (test runs next to an
+ * installed AURA on 8765). Loopback ports only; the desktop app always uses its own backend. */
+function devPortOverride(): string | null {
+  if (typeof window === "undefined" || "__TAURI_INTERNALS__" in window) return null;
+  const q = new URLSearchParams(window.location.search).get("apiPort") ?? window.sessionStorage.getItem("aura.apiPort");
+  if (!q || !/^\d{2,5}$/.test(q) || Number(q) > 65535) return null;
+  window.sessionStorage.setItem("aura.apiPort", q);
+  return `http://127.0.0.1:${q}`;
+}
+
+export const API_BASE: string = devPortOverride() ?? (import.meta.env.VITE_AURA_API as string | undefined) ?? "http://127.0.0.1:8765";
 /** Versioned API contract (backend mounts every route under /api/v1). */
 export const API_ROOT = `${API_BASE}/api/v1`;
 export const WS_ROOT = API_ROOT.replace(/^http/, "ws");
@@ -51,13 +61,43 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** Files picked, dropped or from a folder (path = folder-relative path when a folder was chosen). */
+export interface PickedFile { file: File; path: string }
+
+export interface Attachment {
+  id: string; conversation_id: string | null; upload_id: string; name: string; rel_path: string; mime: string;
+  kind: string; size: number; status: "ready" | "unsupported" | "error" | "skipped"; detail: string; chars: number;
+}
+export interface UploadResult { upload_id: string; attachments: Attachment[]; summary: Record<string, number> }
+
+async function upload(files: PickedFile[], conversationId?: string | null): Promise<UploadResult> {
+  const form = new FormData();
+  for (const f of files) form.append("files", f.file, f.path || f.file.name);
+  const q = conversationId ? `?conversation_id=${encodeURIComponent(conversationId)}` : "";
+  // no Content-Type header: the browser sets the multipart boundary itself
+  const res = await fetch(`${API_ROOT}/attachments${q}`, { method: "POST", body: form, headers: await authHeaders() });
+  if (!res.ok) throw await toError(res);
+  return res.json() as Promise<UploadResult>;
+}
+
+export interface EvalMetric {
+  history: { value: number; n: number; label: string; at: string }[];
+  live?: { value: number; n: number }; latest: number | null; previous: number | null;
+  trend: "better" | "worse" | "same" | null; higher_is_better?: boolean; error?: string;
+}
+export type EvalDashboard = Record<string, Record<string, EvalMetric>>;
+
 export const api = {
+  evalDashboard: () => req<EvalDashboard>("/evals/dashboard"),
+  uploadFiles: upload,
+  deleteAttachment: (id: string) => req<{ ok: boolean }>(`/attachments/${id}`, { method: "DELETE" }),
+  conversationAttachments: (id: string) => req<Attachment[]>(`/conversations/${id}/attachments`),
   health: () => req<Health>("/health"),
   components: () => req<ComponentsHealth>("/health/components"),
   agents: () => req<Agent[]>("/agents"),
   models: () => req<ModelStatus>("/models/status"),
-  chat: (message: string, conversation_id?: string | null, agent_id?: string | null) =>
-    req<TurnResult>("/chat", { method: "POST", body: JSON.stringify({ message, conversation_id, agent_id }) }),
+  chat: (message: string, conversation_id?: string | null, agent_id?: string | null, attachment_ids: string[] = []) =>
+    req<TurnResult>("/chat", { method: "POST", body: JSON.stringify({ message, conversation_id, agent_id, attachment_ids }) }),
   conversations: () => req<Conversation[]>("/conversations"),
   messages: (id: string) => req<Message[]>(`/conversations/${id}/messages`),
   deleteConversation: (id: string) => req<{ ok: boolean }>(`/conversations/${id}`, { method: "DELETE" }),
@@ -237,7 +277,7 @@ export interface WatchStatus {
 }
 
 export interface ModelRouting {
-  routing: { local_model: string; cloud: string; cloud_for: "hard" | "all" | "fallback"; share_context: boolean; models: Record<string, string>; num_ctx: number };
+  routing: { local_model: string; cloud: string; cloud_for: "hard" | "all" | "fallback"; share_context: boolean; models: Record<string, string>; num_ctx: number; gateway_url?: string };
   default_local_model: string; free_tier_notice: string;
-  providers: { id: string; label: string; model: string; default_model: string; key_set: boolean; cooling_down: boolean; free: boolean; key_url: string; note: string; secret: string }[];
+  providers: { id: string; label: string; model: string; default_model: string; key_set: boolean; cooling_down: boolean; free: boolean; key_url: string; note: string; secret: string; base_url?: string }[];
 }

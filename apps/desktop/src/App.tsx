@@ -9,6 +9,7 @@ import { AgentsPage } from "./pages/AgentsPage";
 import { MissionControl } from "./pages/MissionControl";
 import { TasksPage } from "./pages/TasksPage";
 import { useAura } from "./lib/store";
+import { API_BASE } from "./lib/api";
 import { ConversationPanel } from "./pages/ConversationPanel";
 import { SettingsPanel } from "./settings/SettingsPanel";
 import { AnimatePresence } from "framer-motion";
@@ -60,7 +61,7 @@ export default function App() {
       {a.online && a.onboarded === false && <Onboarding />}
       {!a.online && (
         <div className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 translate-y-36 text-center text-sm text-slate-400">
-          Waiting for AURA Core on 127.0.0.1:8765…
+          Waiting for AURA Core on {API_BASE.replace(/^https?:\/\//, "")}…
         </div>
       )}
     </div>

@@ -131,10 +131,72 @@ MISSION_RE = re.compile(
     re.I | re.S)
 
 
+LIT_REVIEW_RE = re.compile(
+    r"^\s*(?:hey aura[,!]?\s*)?(?:please\s+)?(?:can you\s+)?(?:write|do|conduct|prepare|produce|create|give me|make)\b"
+    r".{0,80}\b(?:literature review|systematic review|scoping review|survey of (?:the )?literature)\b|"
+    r"\b\d{1,3}\s+(?:real|verified|peer[- ]reviewed)\s+(?:verified\s+)?(?:sources|papers|references|citations)\b",
+    re.I | re.S)
+
+
 def detect_mission(message: str) -> tuple[str, str] | None:
-    """'Start a mission to research X' -> ("research"|"general", objective). Typed and spoken alike."""
+    """'Start a mission to research X' -> ("research"|"general", objective). Typed and spoken alike.
+    A literature-review request is always a research mission: answering it from model memory is how
+    fabricated citations happen."""
     m = MISSION_RE.match(message)
     if not m:
+        if LIT_REVIEW_RE.search(message) and len(message) < 1200:
+            return "research", message.strip().rstrip(".")
         return None
     kind = (m.group(1) or "general").lower().replace("analyse", "analyze")
     return kind, m.group(2).strip().rstrip(".")
+
+
+# ---- Computer use: open apps and projects (low risk; checked by the broker) -----------------------
+OPEN_IN_RE = re.compile(r"^\s*(?:hey aura[,!]?\s*)?(?:please\s+)?(?:can you\s+)?(?:open|launch|start)\s+(?:up\s+)?"
+                        r"(?:the\s+|my\s+)?(?P<target>.+?)(?:\s+(?:project|repo|repository|folder))?"
+                        r"\s+(?:in|with|using)\s+(?:the\s+|my\s+)?(?P<app>[\w .+-]{2,40}?)\s*[.!]?\s*$", re.I)
+# "Open Claude Code in the AURA project": the app comes first and the project is named as one
+APP_IN_PROJECT_RE = re.compile(r"^\s*(?:hey aura[,!]?\s*)?(?:please\s+)?(?:can you\s+)?(?:open|launch|start)\s+(?:up\s+)?"
+                               r"(?:the\s+|my\s+)?(?P<app>[\w .+-]{2,40}?)\s+(?:in|for|on|inside)\s+(?:the\s+|my\s+)?"
+                               r"(?P<target>[\w .+-]{1,40}?)\s+(?:project|repo|repository|folder)\s*[.!]?\s*$", re.I)
+OPEN_RE = re.compile(r"^\s*(?:hey aura[,!]?\s*)?(?:please\s+)?(?:can you\s+)?(?:open|launch|start)\s+(?:up\s+)?"
+                     r"(?:the\s+|my\s+)?(?P<target>[\w .+-]{2,40}?)(?:\s+(?:app|application|project|repo|folder))?"
+                     r"\s*[.!]?\s*$", re.I)
+ALIAS_RE = re.compile(r"^\s*when i say\s+[\"']?(?P<alias>[\w .+-]{1,40}?)[\"']?\s*,?\s+i mean\s+"
+                      r"(?:the\s+(?:project|folder)\s+(?:in|at)\s+)?[\"'`]?(?P<path>(?:[A-Za-z]:[\\/]|/|~)[^\"'`]+?)[\"'`]?\s*\.?\s*$",
+                      re.I)
+NOT_APPS = {"mission", "a mission", "new mission", "a new mission", "a task", "it", "this", "that"}
+
+
+def detect_desktop(message: str) -> dict | None:
+    """'Open AURA in VS Code' -> {'action': 'open', 'target': 'AURA', 'app': 'VS Code'};
+    'When I say AURA, I mean C:\\path' -> {'action': 'alias', ...}. Missions and links are left alone."""
+    m = ALIAS_RE.match(message)
+    if m:
+        return {"action": "alias", "alias": m.group("alias").strip(), "path": m.group("path").strip()}
+    if re.search(r"https?://|\bmission\b", message, re.I):
+        return None
+    m = APP_IN_PROJECT_RE.match(message)
+    if m and m.group("app").strip().lower() not in NOT_APPS:
+        return {"action": "open", "target": m.group("target").strip(), "app": m.group("app").strip()}
+    m = OPEN_IN_RE.match(message)
+    if m and m.group("target").strip().lower() not in NOT_APPS:
+        return {"action": "open", "target": m.group("target").strip(), "app": m.group("app").strip()}
+    m = OPEN_RE.match(message)
+    if m and m.group("target").strip().lower() not in NOT_APPS:
+        return {"action": "open", "target": m.group("target").strip(), "app": None}
+    return None
+
+
+# ---- Steering missions from chat ------------------------------------------------------------------------
+MISSION_CONTROL_RE = re.compile(r"^\s*(?:hey aura[,!]?\s*)?(?:please\s+)?(?P<verb>stop|cancel|abort|retry|resume|restart)"
+                                r"\s+(?:the\s+|this\s+|my\s+|that\s+)?(?:current\s+|last\s+)?mission\b\s*[.!]?\s*$", re.I)
+
+
+def detect_mission_control(message: str) -> str | None:
+    """'stop the mission' -> 'cancel'; 'retry the mission' -> 'retry'."""
+    m = MISSION_CONTROL_RE.match(message)
+    if not m:
+        return None
+    return "cancel" if m.group("verb").lower() in ("stop", "cancel", "abort") else "retry"
+

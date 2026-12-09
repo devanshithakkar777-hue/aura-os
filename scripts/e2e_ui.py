@@ -3,7 +3,9 @@ by Chromium. A scripted local model server stands in for Ollama so missions do r
 internet. Visits every screen and runs the main flows; fails on any console error, page crash or
 5xx response. Screenshots go to the output folder.
 
-    python scripts/e2e_ui.py [--out DIR] [--chromium PATH]
+    python scripts/e2e_ui.py [--out DIR] [--chromium PATH] [--port 8799] [--ui-port 1499]
+
+Ports default to free ones, so it can run next to an installed AURA on 8765.
 
 Needs: apps/desktop built (npm run build), playwright for Python, a Chromium."""
 from __future__ import annotations
@@ -24,8 +26,15 @@ import httpx
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-API = "http://127.0.0.1:8765/api/v1"
-UI = "http://127.0.0.1:1420"
+API = ""  # set in main() from --port
+UI = ""
+
+
+def free_port() -> int:
+    import socket
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
 
 SITE = """```html
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
@@ -87,7 +96,14 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(ROOT / "e2e-output"))
     ap.add_argument("--chromium", default=os.environ.get("AURA_BROWSER_EXECUTABLE", "/opt/pw-browsers/chromium"))
+    ap.add_argument("--port", type=int, default=0, help="backend port (default: a free port)")
+    ap.add_argument("--ui-port", type=int, default=0, help="UI preview port (default: a free port)")
     args = ap.parse_args()
+    global API, UI
+    port, ui_port = args.port or free_port(), args.ui_port or free_port()
+    API = f"http://127.0.0.1:{port}/api/v1"
+    UI = f"http://127.0.0.1:{ui_port}/?apiPort={port}"
+    print(f"backend on {port}, UI on {ui_port}")
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     exe = args.chromium if Path(args.chromium).exists() else None
@@ -96,14 +112,15 @@ def main() -> int:
     threading.Thread(target=ollama.serve_forever, daemon=True).start()
     data = Path(tempfile.mkdtemp(prefix="aura-e2e-"))
     env = {**os.environ, "AURA_DATA_DIR": str(data), "OLLAMA_HOST": f"http://127.0.0.1:{ollama.server_address[1]}",
-           "AURA_NO_DESKTOP_OPEN": "1", "PYTHONPATH": str(ROOT)}
+           "AURA_NO_DESKTOP_OPEN": "1", "PYTHONPATH": str(ROOT),
+           "AURA_PORT": str(port), "AURA_UI_PORT": str(ui_port)}
     env.pop("GITHUB_TOKEN", None)
     if exe:
         env["AURA_BROWSER_EXECUTABLE"] = exe
     backend = subprocess.Popen([sys.executable, "-m", "backend"], cwd=ROOT, env=env,
                                stdout=open(out / "backend.log", "w"), stderr=subprocess.STDOUT)
     npx = shutil.which("npx") or "npx"
-    preview = subprocess.Popen([npx, "vite", "preview", "--port", "1420", "--strictPort", "--host", "127.0.0.1"],
+    preview = subprocess.Popen([npx, "vite", "preview", "--port", str(ui_port), "--strictPort", "--host", "127.0.0.1"],
                                cwd=ROOT / "apps" / "desktop", stdout=open(out / "preview.log", "w"),
                                stderr=subprocess.STDOUT)
     results: list[tuple[str, bool, str]] = []
@@ -204,13 +221,46 @@ def main() -> int:
                 page.get_by_text("Packaged: site.zip", exact=False).wait_for(timeout=30000)
             step("restaurant website mission with preview and owner approval", website_mission)
 
+            def uploads():
+                nav("Command Centre")
+                sample = out / "e2e-notes.txt"
+                sample.write_text("Thesis milestone: chapter 3 due on 18 December.\n", encoding="utf-8")
+                secret = out / ".env"
+                secret.write_text("API_KEY=do-not-read\n", encoding="utf-8")
+                page.locator("input[type=file][multiple]").set_input_files([str(sample), str(secret)])
+                page.get_by_text("e2e-notes.txt").first.wait_for(timeout=10000)
+                page.get_by_text("1 readable", exact=False).first.wait_for(timeout=10000)  # .env is skipped
+                box = page.get_by_placeholder("Ask AURA anything", exact=False)
+                box.fill("When is chapter 3 due?")
+                box.press("Enter")
+                page.get_by_text("1 readable", exact=False).first.wait_for(state="hidden", timeout=20000)  # chips clear
+                page.locator("button", has_text="Chat").last.click()
+            step("attach files to a message (local processing, secrets skipped)", uploads)
+
+            def evals():
+                httpx.post(f"{API}/evals/results", json={"suite": "research_quality", "metric": "citation_precision",
+                                                         "value": 0.95, "n": 7, "label": "e2e-1"}, timeout=10)
+                httpx.post(f"{API}/evals/results", json={"suite": "research_quality", "metric": "citation_precision",
+                                                         "value": 1.0, "n": 7, "label": "e2e-2"}, timeout=10)
+                nav("System Monitor")
+                page.get_by_text("Quality and evals").wait_for(timeout=5000)
+                page.get_by_text("citation precision").wait_for(timeout=5000)
+                page.get_by_text("▲ better").first.wait_for(timeout=5000)
+            step("eval dashboard shows recorded results and trend", evals)
+
             def memory():
                 nav("Memory")
                 page.wait_for_timeout(500)
             step("memory screen after chat", memory)
             browser.close()
     finally:
+        import psutil
         for proc in (preview, backend):
+            try:  # npx starts vite as a child: stop the whole tree, or a stray preview blocks the next run
+                for child in psutil.Process(proc.pid).children(recursive=True):
+                    child.terminate()
+            except psutil.Error:
+                pass
             proc.terminate()
             try:
                 proc.wait(10)

@@ -10,8 +10,10 @@ Turn flow:
 """
 from __future__ import annotations
 
+import logging
 import re
 from datetime import datetime
+from typing import Any
 
 from backend.agents.registry import AgentRegistry
 from backend.approvals.broker import ApprovalBroker
@@ -25,6 +27,8 @@ from backend.models.router import ModelRouter
 from backend.orchestrator import workflow
 from backend.orchestrator.planner import plan_route
 from backend.orchestrator.state import RouteDecision, TurnInput, TurnResult
+
+log = logging.getLogger("aura.supervisor")
 
 # Which agent owns each sensitive tool. The orchestrator delegates; agents never call each other's tools.
 TOOL_OWNERS = {
@@ -82,8 +86,14 @@ class Supervisor:
         self.halted = False  # set by the emergency stop
         self.embedder = None  # semantic memory (set by the container); keyword fallback when None
         self.mission_starter = None  # callable(objective, kind, conversation_id) -> mission, set by the container
+        self.missions = None         # MissionEngine, for stop/retry from chat (set by the container)
+        # Domain intent hooks (Market, Samarthya...): register_intent(name, classify, answer). A hook whose
+        # classify(text) returns an intent may answer from its own sourced data with no model call.
+        self.intent_hooks: list[tuple[str, Any, Any]] = []
         self.workspaces = None  # Workspaces (Milestone 5): active workspace context
         self.world = None  # WorldModel (Milestone 5): confirmed people/projects/goals as context
+        self.desktop = None
+        self.attachments = None  # AttachmentStore (Phase 2): files you attach in a conversation
 
     # ------------------------------------------------------------------
     def handle(self, turn: TurnInput) -> TurnResult:
@@ -95,9 +105,17 @@ class Supervisor:
         cid = conv["id"]
         language = detect_language(turn.message, turn.language)
 
-        user_msg = self.db.add_message(cid, "user", turn.message, meta={"source": turn.source, "language": language})
+        linked = self.attachments.link(turn.attachment_ids, cid) if (self.attachments and turn.attachment_ids) else []
+        user_msg = self.db.add_message(cid, "user", turn.message, meta={
+            "source": turn.source, "language": language,
+            **({"attachments": [{"id": a["id"], "name": a["rel_path"], "kind": a["kind"], "status": a["status"]}
+                                for a in linked]} if linked else {})})
         self.db.log_activity(f"input.{turn.source}", f"You ({turn.source}): {turn.message[:120]}",
                              detail={"conversation_id": cid})
+
+        control = workflow.detect_mission_control(turn.message) if self.missions is not None else None
+        if control:
+            return self._mission_control_turn(cid, user_msg, control, turn, language)
 
         decision = workflow.detect_approval_reply(turn.message)
         pending = self.broker.latest_pending_for(cid) if decision else None
@@ -121,7 +139,36 @@ class Supervisor:
             blocked.append("emergency stop is active: no actions taken")
             notes.append("Emergency stop is active, so AURA took no actions. Resume from the status bar.")
             detected_tasks, detected_sensitive = [], []
+        desk = workflow.detect_desktop(turn.message) if self.desktop is not None else None
+        if desk:
+            if self.halted:
+                blocked.append("emergency stop is active: nothing opened")
+            else:
+                note = self._desktop_action(desk, cid)
+                if note:
+                    # the reply IS the action result: no model call, so it can't contradict what happened
+                    # (a model once asked "shall I run code ...?" after AURA had already opened it)
+                    assistant = self.db.add_message(
+                        cid, "assistant", note, agent_id="productivity", provider="aura", model="desktop",
+                        meta={"route": route.model_dump(), "source": turn.source, "language": language,
+                              "notes": [note], "why": {"route_reason": "desktop action", "agent": "Productivity",
+                                                       "provider": "aura", "model": "desktop"}})
+                    return TurnResult(conversation_id=cid, user_message=user_msg, assistant_message=assistant,
+                                      route=route, blocked=blocked, speak_text=_speakable(note), language=language)
+        mission_started: dict | None = None
         mission_req = workflow.detect_mission(turn.message)
+        if not mission_req and not detected_sensitive and self.intent_hooks:
+            hit = self._domain_answer(turn.message, cid)
+            if hit:
+                name, text = hit
+                assistant = self.db.add_message(
+                    cid, "assistant", text, agent_id=agent.id, provider="aura", model=f"domain:{name}",
+                    meta={"route": route.model_dump(), "source": turn.source, "language": language, "notes": notes,
+                          "why": {"route_reason": f"{name} intent", "agent": agent.name, "provider": "aura",
+                                  "model": f"domain:{name}"}})
+                return TurnResult(conversation_id=cid, user_message=user_msg, assistant_message=assistant,
+                                  route=route, tasks_created=tasks, blocked=blocked, speak_text=_speakable(text),
+                                  language=language)
         if mission_req and self.mission_starter is not None:
             if self.halted:
                 blocked.append("emergency stop is active: mission not started")
@@ -131,6 +178,7 @@ class Supervisor:
                     mission = self.mission_starter(objective, kind, cid)
                     notes.append(f"Started mission \"{mission['title']}\" with {len(mission['steps'])} steps "
                                  f"(status: {mission['status']}). Progress is on the Missions screen.")
+                    mission_started = mission
                     detected_tasks = []  # the mission covers it
                 except Exception as exc:  # noqa: BLE001
                     blocked.append(f"mission not started: {exc}")
@@ -166,11 +214,37 @@ class Supervisor:
                 blocked.append(f"{action.tool}: {ev.reason}")
                 self.db.log_activity("action.blocked", f"Blocked {action.tool}: {ev.reason}", agent_id="security")
 
+        if mission_started is not None:
+            # The reply is what AURA actually did, not model text: a model once "summarised" a just-started
+            # research mission with invented statistics, a fake DOI and deadlines.
+            text = _mission_reply(mission_started, notes)
+            assistant = self.db.add_message(
+                cid, "assistant", text, agent_id=agent.id, provider="aura", model="mission-engine",
+                meta={"route": route.model_dump(), "source": turn.source, "language": language, "notes": notes,
+                      "mission_id": mission_started.get("id"),
+                      "why": {"route_reason": "mission started", "agent": agent.name, "provider": "aura",
+                              "model": "mission-engine"}})
+            return TurnResult(conversation_id=cid, user_message=user_msg, assistant_message=assistant, route=route,
+                              tasks_created=tasks, approvals_requested=approvals, blocked=blocked,
+                              speak_text=_speakable(text), language=language)
+
         system, cloud_system, why = self._system_prompt(agent.id, route, language, turn.source, notes,
                                                         turn.message, cid)
+        files_block, files_used = self.attachments.context(cid, turn.attachment_ids) if self.attachments else ("", [])
+        kwargs: dict = {"cloud_system": cloud_system}
+        if files_block:
+            system += "\n\n" + files_block
+            why["files"] = [a["rel_path"] for a in files_used]
+            share = bool(getattr(getattr(self.router, "routing", None), "share_context", False))
+            if share:
+                cloud_system += "\n\n" + files_block
+                kwargs["cloud_system"] = cloud_system
+            else:
+                kwargs["sensitive"] = True  # your files stay on this PC unless you allowed sharing context
+                why["files_local_only"] = True
         history = conversation_window(self.db, cid)
         try:
-            resp = self.router.chat(system, history, cloud_system=cloud_system)
+            resp = self.router.chat(system, history, **kwargs)
         except TypeError:  # simple routers (tests, plugins) take (system, messages) only
             resp = self.router.chat(system, history)
         text = resp.text
@@ -189,7 +263,98 @@ class Supervisor:
                           tasks_created=tasks, approvals_requested=approvals, blocked=blocked,
                           speak_text=_speakable(text), language=language)
 
+    def register_intent(self, name: str, classify, answer) -> None:
+        """classify(text) -> intent | None; answer(text, intent, conversation_id) -> str | None (None: let the
+        normal chat path answer). Hooks run in registration order, after desktop actions and explicit missions."""
+        self.intent_hooks = [h for h in self.intent_hooks if h[0] != name] + [(name, classify, answer)]
+
+    def _domain_answer(self, text: str, cid: str) -> tuple[str, str] | None:
+        for name, classify, answer in self.intent_hooks:
+            try:
+                intent = classify(text)
+                if not intent:
+                    continue
+                out = answer(text, intent, cid)
+            except Exception as exc:  # noqa: BLE001 - a broken domain must not break chat
+                log.warning("intent hook %s failed: %s", name, exc)
+                continue
+            if out:
+                return name, out
+        return None
+
     # ------------------------------------------------------------------
+    def _mission_control_turn(self, cid: str, user_msg: dict, action: str, turn: TurnInput, language: str) -> TurnResult:
+        """'stop the mission' / 'retry the mission' acts on this conversation's latest mission. No model call."""
+        from backend.missions.engine import TERMINAL, MissionError
+        rows = self.db._all("SELECT id, title, status FROM missions WHERE conversation_id = ? "
+                            "ORDER BY created_at DESC, rowid DESC", (cid,))
+        if action == "cancel":
+            target = next((r for r in rows if r["status"] not in TERMINAL), None)
+        else:
+            target = next((r for r in rows if r["status"] in ("failed", "blocked", "partial", "paused")), None)
+        if target is None:
+            text = ("There's no running mission in this conversation to stop." if action == "cancel" else
+                    "There's no failed, blocked or partial mission in this conversation to retry.")
+        elif self.halted and action == "retry":
+            text = "Emergency stop is active, so I didn't retry anything. Resume from the status bar first."
+        else:
+            try:
+                m = self.missions.cancel(target["id"]) if action == "cancel" else self.missions.retry(target["id"])
+                text = (f"Stopped mission \"{m['title']}\". Steps already done are kept; nothing else will run."
+                        if action == "cancel" else f"Retrying mission \"{m['title']}\" from its last checkpoint.")
+            except MissionError as exc:
+                text = str(exc)
+        assistant = self.db.add_message(cid, "assistant", text, agent_id="executive", provider="aura",
+                                        model="mission-engine", meta={"mission_control": action,
+                                                                      "mission_id": target["id"] if target else None})
+        route = RouteDecision(primary="executive", reason=f"mission {action} from chat")
+        return TurnResult(conversation_id=cid, user_message=user_msg, assistant_message=assistant, route=route,
+                          speak_text=_speakable(text), language=language)
+
+    def _desktop_action(self, desk: dict, cid: str) -> str | None:
+        """Open an app or project through the broker, verify, and log. Returns a note for the reply."""
+        from backend.desktop.launcher import describe
+        from backend.desktop.registry import Ambiguous, NotFound
+        owner = self.registry.get("productivity")
+        ev = self.broker.evaluate(owner, "desktop.launch")
+        if ev.decision != "auto":
+            return f"Did not open anything: {ev.reason}."
+        reg = self.desktop.registry
+        try:
+            if desk["action"] == "alias":
+                p = reg.add_project(desk["alias"], desk["path"])
+                self.db.log_activity("desktop.alias", f"Project alias saved: {p.alias} = {p.path}", agent_id=owner.id)
+                return (f"Saved: when you say {p.alias}, I'll use {p.path}. You can change or remove this in "
+                        "Settings > Desktop.")
+            target, app = desk["target"], desk.get("app")
+
+            def known(name: str | None) -> bool:
+                if not name:
+                    return False
+                try:
+                    reg.find_project(name)
+                    return True
+                except NotFound:
+                    return False
+            is_project = known(target)
+            if not is_project and app and known(app):  # "open Claude Code in AURA": app and project swapped
+                target, app, is_project = app, target, True
+            if is_project:
+                res = self.desktop.open_project(target, app)
+            elif app is None:
+                try:
+                    res = self.desktop.open_app(target)
+                except NotFound:
+                    return None  # "open ..." that names no app or project: answer normally
+            else:  # "open X in Y" where X is not a known project
+                return str(NotFound(f"I don't know a project called \"{target}\" yet. Tell me where it is, for "
+                                    f"example: \"When I say {target}, I mean C:\\Users\\you\\Projects\\{target}\"."))
+        except (Ambiguous, NotFound, ValueError) as exc:
+            return str(exc)
+        self.db.log_activity("desktop.launch", describe(res), agent_id=owner.id,
+                             detail={**res.as_dict(), "conversation_id": cid})
+        return describe(res)
+
     def _approval_turn(self, cid, user_msg, decision, pending, turn, language) -> TurnResult:
         via = "voice" if turn.source == "voice" else "chat"
         if decision == "approve":
@@ -263,3 +428,20 @@ class Supervisor:
             why["memory"] = [c[:240] for c in ctx]
         cloud_extra = [f"The user's name is {prof.display_name}."] if prof.display_name else []
         return "\n\n".join(common + personal), "\n\n".join(common + cloud_extra), why
+
+
+def _mission_reply(mission: dict, notes: list[str]) -> str:
+    """Deterministic reply for a mission started from chat: only facts from the mission record."""
+    steps = mission.get("steps") or []
+    lines = [f"Started mission \"{mission.get('title', 'Mission')}\" ({len(steps)} steps, status: "
+             f"{mission.get('status', 'unknown')})."]
+    if steps:
+        lines.append("")
+        lines += [f"{i}. {st.get('title', '')}" for i, st in enumerate(steps, 1)]
+    lines.append("")
+    lines.append("I'll report what each step finds, with evidence, on the Missions screen. "
+                 "Nothing here is a result yet.")
+    extra = [n for n in notes if not n.startswith("Started mission")]
+    if extra:
+        lines += ["", *extra]
+    return "\n".join(lines)

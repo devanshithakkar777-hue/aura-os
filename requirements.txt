@@ -6,3 +6,7 @@ keyring>=25
 psutil>=5.9
 cryptography>=42
 sqlcipher3-wheels>=0.5.7; python_version < "3.14"  # optional database encryption (Settings > Security)
+python-multipart>=0.0.9  # file uploads in conversations
+pypdf>=4.0               # read PDFs you attach
+python-docx>=1.1         # read Word documents you attach
+openpyxl>=3.1            # read Excel workbooks you attach (values and formulas)
