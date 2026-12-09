@@ -86,7 +86,10 @@ P0 means it blocks the current phase, P1 is the next phase, P2 is later. Complex
 | P1-TM | P1 | **Time Machine undo**: every file a mission writes, moves or deletes is snapshotted first; "Undo this mission" or one step restores them; external actions show what cannot be undone | L | `missions/engine.py`, `tools/runtime.py` (trash exists), new `timemachine/` | Undo restores files byte-identical; external actions listed as not undoable |
 | P1-OFF | P1 | **Offline-first badge**: each capability reports whether it works with no internet; status bar shows "Offline: N of M features work" and greys out the rest | S | `api/routes/system.py`, `TopBar.tsx`, capability registry | Pull the network cable: badge is right for chat, files, missions, research (off) |
 | P2-TPL | P2 | **Mission templates from her life**: "Weekly BizIQ review", "Find internships", "Prep for viva", editable, with schedules later | M | `missions/planner.py`, Skill Forge | Each template runs end to end on the laptop |
-| P3-BRIEF | P3 (Phase 7) | **Daily brief**: one morning summary of calendar, missions, approvals, research alerts and market news (from the Market Intelligence thread), shown and optionally spoken | M | `dream/`, scheduler, calendar connector | Arrives at her chosen time; every item links to its source |
+| P3-BRIEF | P3 (Phase 7) | **Daily brief**: one morning summary of calendar, missions, approvals, research alerts and market news (from the Market Intelligence thread), shown and optionally spoken. Opens with **her top three things for today** (ADHD-friendly, she asked 9 Dec), each with its first tiny step | M | `dream/`, scheduler, calendar connector | Arrives at her chosen time; top three first; every item links to its source |
+| P2-ADHD | P2 | **ADHD-friendly focus kit** (she asked 9 Dec, "both"): (1) **"What do I do right now?" button** (and voice phrase) that picks ONE next action from tasks, deadlines, energy and calendar, says why, and offers the first 2-minute step; (2) **tiny steps**: any task or mission step can be broken into 5 to 15 minute steps with a visible checklist; (3) **focus mode**: one task on screen, timer (Pomodoro-style, length she sets), notifications held, distracting apps optionally closed through computer use (approval-gated), gentle check-in at the end; (4) **gentle reminders**: kind wording, snooze without guilt, no streak shaming, quiet hours respected, escalation only for real deadlines. Folded into life mission templates (P2-TPL) and the daily brief (P3-BRIEF) | L | `tasks`, `missions/planner.py`, background watch, UI, voice | "What now?" returns one action with a reason in under 2 s; a task splits into steps under 15 min; focus mode holds notifications and restores them; reminders respect quiet hours |
+| P1-GW | P1 | **Optional local LLM gateway** (FreeLLMAPI, OmniRoute) as one more model provider: loopback only, treated as cloud (never sensitive), cool-down when not running. She installs it herself if wanted; FreeLLMAPI recommended, OmniRoute not | S | `models/providers.py`, `models/router.py`, Settings > Models | Done in code, 6 tests; laptop check when installed |
+| P3-APIS | P3 | **Free API discovery catalogue** from public-apis for the Integration Marketplace: per-entry health check and licence/terms check; unchecked entries stay unverified; Market and Samarthya may pull candidates | M | `gateway/` | Catalogue imported; each entry shows health, licence, checked date |
 | P3-PHONE | P3 (Phase 7) | **Phone companion**: approve or reject pending actions from her phone while away. Needs a relay or her home node to be reachable; no data beyond the approval card leaves the PC | L | new relay/PWA, `approvals/` | Approve from phone; laptop executes; audit shows "approved via phone" |
 | P1-1 | P1 | Intent router, plus missions from chat that report back | L | `orchestrator/intent.py`, `supervisor.py` | Routing eval at least 28/30 |
 | P1-2 | P1 | Streaming replies (SSE) with Stop | M | `api/routes/core.py`, `ConversationPanel.tsx` | First token under 1 s locally |
@@ -119,5 +122,18 @@ P0 means it blocks the current phase, P1 is the next phase, P2 is later. Complex
 **Increment 3 (done): Research Intelligence 2.0.** The "To verify" references were traced to a research template
 with no retrieval step. Built source adapters, verification, auditor and the research mission type
 (`RESEARCH_INTELLIGENCE_ARCHITECTURE.md`). 22 fixture tests. Live run pending on the laptop (P0-7).
+
+**Laptop re-test of PR 1 (9 Dec):** 231 tests pass, installer builds, watchdog works, app opening and the MARL
+research mission pass. Five bugs fixed after it: verify script and installer used the wrong binary name; the
+packaged Playwright looked for browsers inside the bundle; "open Claude Code in the AURA project" parsing and
+Claude Code verification by new `claude.exe` process only; research audit now fails on uncited claims (over 25%),
+unused sources (under 80% cited) or missing sections, with a revision step before the final audit; the chat
+reply on mission start is the mission record, never model text.
+
+**Blueprint (9 Dec):** the master document "AURA OS — Product Vision, Capability Architecture & Master
+Development Blueprint" (Claude Doc) folds in the 15 domains, AURA Critic, deliberation, Desktop Mission Recording,
+Project Digital Twin, Cross-Domain Context Graph, Agent Manager, Knowledge Boundaries, approvals by action type and
+MCP hardening, in her phase order: core reliability, computer use, flagship domains, intelligence, immersive,
+commercial.
 
 **Next exact task after that:** the laptop runs `WINDOWS_VERIFICATION_PLAN.md` V1 to V4 and returns the JSON files.

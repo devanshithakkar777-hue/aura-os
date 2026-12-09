@@ -25,6 +25,7 @@ class DiscoverArgs(BaseModel):
 
 class AuditArgs(BaseModel):
     from_step: int = Field(ge=1, le=12)
+    final: bool = True  # False: a check before the revision step (its findings feed the revision)
 
 
 def _sources() -> tuple[list[Any], list[Any]]:
@@ -63,9 +64,14 @@ def research_audit(a: AuditArgs, ctx: ToolContext) -> ToolResult:
     scope = json.loads((d / "scope.json").read_text(encoding="utf-8"))
     out = pipeline.audit(row["output"], chosen, scope.get("style", "apa"))
     report = out["report"] + "\n\n## Appendix: source verification\n\n" + pipeline.appendix(chosen) + "\n"
+    if not a.final:  # pre-revision check: keep the findings, the final audit writes the deliverable
+        (d / "audit_draft.json").write_text(json.dumps({k: out[k] for k in ("metrics", "rejected", "unsupported",
+                                                                            "issues", "passed")}, indent=2), encoding="utf-8")
+        return ToolResult(True, revision_brief(out), {"metrics": out["metrics"], "issues": out["issues"]})
     (d / "report.md").write_text(report, encoding="utf-8")
     (d / "evidence.json").write_text(json.dumps(out["evidence"], indent=2), encoding="utf-8")
     (d / "audit.json").write_text(json.dumps({k: out[k] for k in ("metrics", "rejected", "unsupported", "weak",
+                                                                    "issues", "integrity_passed", "quality_passed",
                                                                     "passed")}, indent=2), encoding="utf-8")
     _record_claims(ctx, out["evidence"], out["unsupported"], chosen)
     m = out["metrics"]
@@ -75,8 +81,26 @@ def research_audit(a: AuditArgs, ctx: ToolContext) -> ToolResult:
              f"(rate {m['unsupported_rate']}), weak support {m['weak_support']}.",
              f"Rejected citations: {m['rejected_citations']}. Model reference list replaced: "
              f"{m['model_reference_list_replaced']}. Report completeness: {m['report_completeness']}."]
+    lines += [f"- quality problem: {i}" for i in out["issues"]]
     lines += [f"- rejected {r['value']}: {r['reason']}" for r in out["rejected"][:20]]
     return ToolResult(True, "\n".join(lines), {"metrics": m, "report": "research/report.md"})
+
+
+def revision_brief(out: dict) -> str:
+    """What the revision step must fix, in plain lines (it sees this as untrusted tool output)."""
+    if out["passed"]:
+        return "Audit of the draft: no problems found. No revision needed: return the draft unchanged."
+    lines = ["Audit of the draft: REVISION NEEDED."]
+    lines += [f"- {i}" for i in out["issues"]]
+    if out["rejected"]:
+        lines.append(f"- {len(out['rejected'])} citations were not among the verified sources and must be removed")
+    if out["unsupported"]:
+        lines.append("Uncited claims (cite a verified source for each, or delete it):")
+        lines += [f"  * {u}" for u in out["unsupported"][:15]]
+    uncited = out["metrics"].get("uncited_sources") or []
+    if uncited:
+        lines.append("Verified sources not yet cited (discuss each where relevant): " + ", ".join(uncited))
+    return "\n".join(lines)
 
 
 # ---- shared Evidence & Source layer ----------------------------------------------------------------

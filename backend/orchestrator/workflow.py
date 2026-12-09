@@ -155,6 +155,10 @@ def detect_mission(message: str) -> tuple[str, str] | None:
 OPEN_IN_RE = re.compile(r"^\s*(?:hey aura[,!]?\s*)?(?:please\s+)?(?:can you\s+)?(?:open|launch|start)\s+(?:up\s+)?"
                         r"(?:the\s+|my\s+)?(?P<target>.+?)(?:\s+(?:project|repo|repository|folder))?"
                         r"\s+(?:in|with|using)\s+(?:the\s+|my\s+)?(?P<app>[\w .+-]{2,40}?)\s*[.!]?\s*$", re.I)
+# "Open Claude Code in the AURA project": the app comes first and the project is named as one
+APP_IN_PROJECT_RE = re.compile(r"^\s*(?:hey aura[,!]?\s*)?(?:please\s+)?(?:can you\s+)?(?:open|launch|start)\s+(?:up\s+)?"
+                               r"(?:the\s+|my\s+)?(?P<app>[\w .+-]{2,40}?)\s+(?:in|for|on|inside)\s+(?:the\s+|my\s+)?"
+                               r"(?P<target>[\w .+-]{1,40}?)\s+(?:project|repo|repository|folder)\s*[.!]?\s*$", re.I)
 OPEN_RE = re.compile(r"^\s*(?:hey aura[,!]?\s*)?(?:please\s+)?(?:can you\s+)?(?:open|launch|start)\s+(?:up\s+)?"
                      r"(?:the\s+|my\s+)?(?P<target>[\w .+-]{2,40}?)(?:\s+(?:app|application|project|repo|folder))?"
                      r"\s*[.!]?\s*$", re.I)
@@ -172,6 +176,9 @@ def detect_desktop(message: str) -> dict | None:
         return {"action": "alias", "alias": m.group("alias").strip(), "path": m.group("path").strip()}
     if re.search(r"https?://|\bmission\b", message, re.I):
         return None
+    m = APP_IN_PROJECT_RE.match(message)
+    if m and m.group("app").strip().lower() not in NOT_APPS:
+        return {"action": "open", "target": m.group("target").strip(), "app": m.group("app").strip()}
     m = OPEN_IN_RE.match(message)
     if m and m.group("target").strip().lower() not in NOT_APPS:
         return {"action": "open", "target": m.group("target").strip(), "app": m.group("app").strip()}

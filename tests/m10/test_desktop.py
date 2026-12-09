@@ -124,6 +124,26 @@ def test_an_already_open_window_is_not_evidence(reg, project, monkeypatch):
     assert lz2.open_project("AURA", "Claude Code").status == "attempted_not_verified"
 
 
+def test_claude_code_new_terminal_title_without_claude_process_is_not_verified(reg, project, monkeypatch):
+    """Laptop: Windows Terminal reused a window, so a title naming the folder is ambiguous."""
+    fake = FakeOS(new_proc="WindowsTerminal.exe", title_for=lambda argv, cwd: f"{Path(cwd).name} - Terminal")
+    lz = launcher(reg, fake, monkeypatch)
+    lz.wait_s, lz.windows = 0.3, True
+    reg.add_project("AURA", str(project))
+    assert lz.open_project("AURA", "Claude Code").status == "attempted_not_verified"
+
+
+def test_chat_open_app_in_project_swapped_order(client, container, project, monkeypatch):
+    fake = FakeOS(new_proc="claude.exe")
+    lz = launcher(container.desktop, fake, monkeypatch)
+    lz.windows = True
+    container.supervisor.desktop = lz
+    container.desktop.add_project("AURA", str(project))
+    r = client.post("/api/v1/chat", json={"message": "open Claude Code in AURA"})
+    notes = r.json()["assistant_message"]["meta"]["notes"]
+    assert any("Opened AURA in Claude Code" in n for n in notes), notes
+
+
 def test_vscode_title_that_arrives_late_is_still_verified(reg, project, monkeypatch):
     """Laptop: at 8 s the title still read 'Visual Studio Code'; the project name came ~10 s later."""
     fake = FakeOS(new_proc="code.exe")
@@ -190,6 +210,8 @@ def test_policy_is_low_risk_automatic_and_scoped():
     ("Open AURA in VS Code", ("open", "AURA", "VS Code")),
     ("hey aura, open BizIQ in Claude Code.", ("open", "BizIQ", "Claude Code")),
     ("Open Docker Desktop", ("open", "Docker Desktop", None)),
+    ("Open Claude Code in the AURA project", ("open", "AURA", "Claude Code")),
+    ("open VS Code for my BizIQ repo", ("open", "BizIQ", "VS Code")),
     ("start a mission to build a website", None),
     ("open https://github.com", None),
 ])
