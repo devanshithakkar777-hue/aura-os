@@ -384,6 +384,8 @@ class MissionEngine:
         self._set_step(step["id"], status="waiting", approval_id=rec["id"])
         self._set(m["id"], status="awaiting_approval")
         self._event(m["id"], "approval", "Waiting for your approval at the checkpoint", step["id"])
+        self._chat(m, f"Mission \"{m['title']}\" is waiting for you at a checkpoint: {step['title']}. "
+                      "Say \"approve\" to continue or \"reject\" to stop, or use the Approvals page.", "checkpoint")
         return "wait"
 
     @staticmethod
@@ -578,9 +580,40 @@ class MissionEngine:
         if ws.is_dir():
             (ws / "RECEIPT.md").write_text(self._receipt_md(m["title"], receipt), encoding="utf-8")
         self._event(mission_id, "finished", f"Mission {status}" + (f": {error}" if error else ""))
+        self._report_to_chat(m, status, error, receipt)
         if m.get("skill_id") and status in TERMINAL and self.skill_outcome:
             self.skill_outcome(m["skill_id"], status)
         self.db.log_activity(f"mission.{status}", f"Mission {status}: {m['title']}", detail={"mission_id": mission_id})
+
+    STATUS_WORDS = {"completed": "is complete", "partial": "finished partly", "blocked": "is blocked",
+                    "failed": "failed", "cancelled": "was cancelled"}
+
+    def _chat(self, m: dict[str, Any], text: str, kind: str) -> None:
+        """Post into the conversation that started the mission. Text comes from the mission record only."""
+        cid = m.get("conversation_id")
+        if not cid or not self.db.get_conversation(cid):
+            return
+        self.db.add_message(cid, "assistant", text, agent_id="executive", provider="aura", model="mission-engine",
+                            meta={"mission_id": m["id"], "mission_report": kind,
+                                  "why": {"route_reason": f"mission {kind}", "provider": "aura",
+                                          "model": "mission-engine"}})
+
+    def _report_to_chat(self, m: dict[str, Any], status: str, error: str, receipt: dict[str, Any]) -> None:
+        crit = receipt.get("criteria") or []
+        lines = [f"Mission \"{m['title']}\" {self.STATUS_WORDS.get(status, status)}."]
+        if crit:
+            lines.append(f"Checks passed: {sum(c['passed'] for c in crit)} of {len(crit)}.")
+            lines += [f"- Not met: {c['description']} ({c['detail']})" for c in crit if not c["passed"]][:6]
+        if error and status != "completed":
+            lines.append(f"Reason: {error[:300]}")
+        if receipt.get("deliverable"):
+            lines.append(f"Deliverable: {Path(m['workspace_dir']) / receipt['deliverable']}")
+        if receipt.get("preview"):
+            lines.append(f"Preview: {Path(m['workspace_dir']) / receipt['preview']}")
+        lines.append("The full receipt, with evidence for each check, is on the Missions screen.")
+        if status in ("failed", "blocked", "partial"):
+            lines.append("Say \"retry the mission\" to run the unfinished steps again.")
+        self._chat(m, "\n".join(lines), "finished")
 
     def _tests(self, mission_id: str) -> list[dict[str, Any]]:
         rows = self.db._all("SELECT tool, ok, output, error, created_at FROM tool_runs WHERE mission_id = ? AND tool IN "

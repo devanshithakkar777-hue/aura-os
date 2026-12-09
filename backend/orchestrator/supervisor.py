@@ -10,8 +10,10 @@ Turn flow:
 """
 from __future__ import annotations
 
+import logging
 import re
 from datetime import datetime
+from typing import Any
 
 from backend.agents.registry import AgentRegistry
 from backend.approvals.broker import ApprovalBroker
@@ -25,6 +27,8 @@ from backend.models.router import ModelRouter
 from backend.orchestrator import workflow
 from backend.orchestrator.planner import plan_route
 from backend.orchestrator.state import RouteDecision, TurnInput, TurnResult
+
+log = logging.getLogger("aura.supervisor")
 
 # Which agent owns each sensitive tool. The orchestrator delegates; agents never call each other's tools.
 TOOL_OWNERS = {
@@ -82,6 +86,10 @@ class Supervisor:
         self.halted = False  # set by the emergency stop
         self.embedder = None  # semantic memory (set by the container); keyword fallback when None
         self.mission_starter = None  # callable(objective, kind, conversation_id) -> mission, set by the container
+        self.missions = None         # MissionEngine, for stop/retry from chat (set by the container)
+        # Domain intent hooks (Market, Samarthya...): register_intent(name, classify, answer). A hook whose
+        # classify(text) returns an intent may answer from its own sourced data with no model call.
+        self.intent_hooks: list[tuple[str, Any, Any]] = []
         self.workspaces = None  # Workspaces (Milestone 5): active workspace context
         self.world = None  # WorldModel (Milestone 5): confirmed people/projects/goals as context
         self.desktop = None
@@ -104,6 +112,10 @@ class Supervisor:
                                 for a in linked]} if linked else {})})
         self.db.log_activity(f"input.{turn.source}", f"You ({turn.source}): {turn.message[:120]}",
                              detail={"conversation_id": cid})
+
+        control = workflow.detect_mission_control(turn.message) if self.missions is not None else None
+        if control:
+            return self._mission_control_turn(cid, user_msg, control, turn, language)
 
         decision = workflow.detect_approval_reply(turn.message)
         pending = self.broker.latest_pending_for(cid) if decision else None
@@ -145,6 +157,18 @@ class Supervisor:
                                       route=route, blocked=blocked, speak_text=_speakable(note), language=language)
         mission_started: dict | None = None
         mission_req = workflow.detect_mission(turn.message)
+        if not mission_req and not detected_sensitive and self.intent_hooks:
+            hit = self._domain_answer(turn.message, cid)
+            if hit:
+                name, text = hit
+                assistant = self.db.add_message(
+                    cid, "assistant", text, agent_id=agent.id, provider="aura", model=f"domain:{name}",
+                    meta={"route": route.model_dump(), "source": turn.source, "language": language, "notes": notes,
+                          "why": {"route_reason": f"{name} intent", "agent": agent.name, "provider": "aura",
+                                  "model": f"domain:{name}"}})
+                return TurnResult(conversation_id=cid, user_message=user_msg, assistant_message=assistant,
+                                  route=route, tasks_created=tasks, blocked=blocked, speak_text=_speakable(text),
+                                  language=language)
         if mission_req and self.mission_starter is not None:
             if self.halted:
                 blocked.append("emergency stop is active: mission not started")
@@ -239,7 +263,54 @@ class Supervisor:
                           tasks_created=tasks, approvals_requested=approvals, blocked=blocked,
                           speak_text=_speakable(text), language=language)
 
+    def register_intent(self, name: str, classify, answer) -> None:
+        """classify(text) -> intent | None; answer(text, intent, conversation_id) -> str | None (None: let the
+        normal chat path answer). Hooks run in registration order, after desktop actions and explicit missions."""
+        self.intent_hooks = [h for h in self.intent_hooks if h[0] != name] + [(name, classify, answer)]
+
+    def _domain_answer(self, text: str, cid: str) -> tuple[str, str] | None:
+        for name, classify, answer in self.intent_hooks:
+            try:
+                intent = classify(text)
+                if not intent:
+                    continue
+                out = answer(text, intent, cid)
+            except Exception as exc:  # noqa: BLE001 - a broken domain must not break chat
+                log.warning("intent hook %s failed: %s", name, exc)
+                continue
+            if out:
+                return name, out
+        return None
+
     # ------------------------------------------------------------------
+    def _mission_control_turn(self, cid: str, user_msg: dict, action: str, turn: TurnInput, language: str) -> TurnResult:
+        """'stop the mission' / 'retry the mission' acts on this conversation's latest mission. No model call."""
+        from backend.missions.engine import TERMINAL, MissionError
+        rows = self.db._all("SELECT id, title, status FROM missions WHERE conversation_id = ? "
+                            "ORDER BY created_at DESC, rowid DESC", (cid,))
+        if action == "cancel":
+            target = next((r for r in rows if r["status"] not in TERMINAL), None)
+        else:
+            target = next((r for r in rows if r["status"] in ("failed", "blocked", "partial", "paused")), None)
+        if target is None:
+            text = ("There's no running mission in this conversation to stop." if action == "cancel" else
+                    "There's no failed, blocked or partial mission in this conversation to retry.")
+        elif self.halted and action == "retry":
+            text = "Emergency stop is active, so I didn't retry anything. Resume from the status bar first."
+        else:
+            try:
+                m = self.missions.cancel(target["id"]) if action == "cancel" else self.missions.retry(target["id"])
+                text = (f"Stopped mission \"{m['title']}\". Steps already done are kept; nothing else will run."
+                        if action == "cancel" else f"Retrying mission \"{m['title']}\" from its last checkpoint.")
+            except MissionError as exc:
+                text = str(exc)
+        assistant = self.db.add_message(cid, "assistant", text, agent_id="executive", provider="aura",
+                                        model="mission-engine", meta={"mission_control": action,
+                                                                      "mission_id": target["id"] if target else None})
+        route = RouteDecision(primary="executive", reason=f"mission {action} from chat")
+        return TurnResult(conversation_id=cid, user_message=user_msg, assistant_message=assistant, route=route,
+                          speak_text=_speakable(text), language=language)
+
     def _desktop_action(self, desk: dict, cid: str) -> str | None:
         """Open an app or project through the broker, verify, and log. Returns a note for the reply."""
         from backend.desktop.launcher import describe

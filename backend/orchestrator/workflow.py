@@ -186,3 +186,17 @@ def detect_desktop(message: str) -> dict | None:
     if m and m.group("target").strip().lower() not in NOT_APPS:
         return {"action": "open", "target": m.group("target").strip(), "app": None}
     return None
+
+
+# ---- Steering missions from chat ------------------------------------------------------------------------
+MISSION_CONTROL_RE = re.compile(r"^\s*(?:hey aura[,!]?\s*)?(?:please\s+)?(?P<verb>stop|cancel|abort|retry|resume|restart)"
+                                r"\s+(?:the\s+|this\s+|my\s+|that\s+)?(?:current\s+|last\s+)?mission\b\s*[.!]?\s*$", re.I)
+
+
+def detect_mission_control(message: str) -> str | None:
+    """'stop the mission' -> 'cancel'; 'retry the mission' -> 'retry'."""
+    m = MISSION_CONTROL_RE.match(message)
+    if not m:
+        return None
+    return "cancel" if m.group("verb").lower() in ("stop", "cancel", "abort") else "retry"
+
