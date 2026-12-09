@@ -39,7 +39,7 @@ Phase numbers follow `MASTER_ROADMAP.md`: 1 is Windows reliability, 2 is Mission
 | 6e | Phone companion for approvals | Not started | new relay/PWA | 7 |
 | 6f | ADHD focus kit: "What do I do right now?", tiny steps, focus mode, gentle reminders, top three in the daily brief | Not started | tasks, planner, UI | 2 |
 | 6g | Optional local LLM gateway provider (FreeLLMAPI/OmniRoute), loopback only, never sensitive | Built, fixture-tested; not run against a real gateway | `models/providers.py` | 1 |
-| 6h | Free API discovery catalogue (public-apis) with health and licence checks | Not started | `gateway/` | 3 |
+| 6h | Free API discovery catalogue (public-apis, about 2,700 listings in 52 categories) with docs health check, terms/pricing link scan and person-only terms review | Backend built, fixture-tested; UI not started; live import not run | `gateway/catalogue.py`, `/catalogue/*` | 3 |
 | 7 | Projects (Workspaces) | Tested in CI | `workspaces/`, `pages/WorkspacesPage.tsx` | 2 (extend) |
 | 8 | Mission engine: plan, steps, gates, retry, resume, cancel, receipts | Verified on Windows (basic mission) | `missions/engine.py`, `missions/planner.py` | 2 |
 | 9 | Act-observe-repair loop inside steps | Not started | `missions/engine.py` | 2 |
@@ -65,6 +65,8 @@ Phase numbers follow `MASTER_ROADMAP.md`: 1 is Windows reliability, 2 is Mission
 | 26c | Evidence Auditor, claim-to-source map, APA/IEEE/Harvard bibliography | Tested in CI | `research/pipeline.py`, `research/cite.py` | 2 |
 | 26d | Research as a mission type (plan, acceptance r1/r2, chat literature-review routing) | Tested in CI | `missions/planner.py`, `missions/engine.py`, `orchestrator/workflow.py` | 2 |
 | 26f | Audit quality gate (uncited rate, source coverage, sections) and a revision step | Built, fixture-tested | `research/pipeline.py`, planner | 1 |
+| 26h | Eval dashboard panel (System Monitor: suites, latest, trend, sparkline) | Built, UI e2e | `EvalDashboard.tsx` | 1 |
+| 26i | Chat uploads UI: files, folders, drag and drop, status chips | Built, UI e2e | `CommandBar.tsx` | 1 |
 | 26g | Identity-free unanswered-questions list (Evidence layer) | Built, tested | `evidence/store.py` | 1 |
 | 26e | Full-text reading, embedding relevance, research workspace screen | Not started | — | 2-3 |
 | 27 | Voice: push-to-talk, Whisper, Piper | Implemented (GPU path and language fix untested on Windows) | `voice/` | 1, 4 |

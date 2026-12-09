@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { EvalDashboard } from "../components/EvalDashboard";
 import { Card, Meter, Workspace } from "../components/Workspace";
 import { api } from "../lib/api";
 import type { ComponentsHealth, Metrics } from "../lib/types";
@@ -49,6 +50,7 @@ export function SystemMonitor() {
           </Card>
         </div>
       )}
+      <div className="mt-5"><EvalDashboard /></div>
     </Workspace>
   );
 }

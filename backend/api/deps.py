@@ -60,6 +60,7 @@ class Container:
     evidence: "EvidenceStore | None" = None   # shared Evidence & Source layer (research, market, samarthya)
     consent: "ConsentStore | None" = None     # shared consent model
     evals: "EvalStore | None" = None          # eval history for the dashboard
+    catalogue: "ApiCatalogue | None" = None   # Integration Marketplace discovery catalogue (public-apis)
     market: "Any" = None                      # Market & World Intelligence (backend/market, own market.db)
     market_scheduler: "Any" = None
 
@@ -109,6 +110,8 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
     evidence, consent, evals = EvidenceStore(db), ConsentStore(db), EvalStore(db)
     consent.register_domain("research", export=lambda: evidence.export_scope("research"),
                             delete=lambda: evidence.delete_scope("research"))
+    from backend.gateway import ApiCatalogue
+    catalogue = ApiCatalogue(db)
     simulation = SimulationLab(db, registry, router, broker)
     from backend.market.service import MarketScheduler, MarketService
     market = MarketService(settings.profile_dir / "database" / "market.db", secrets=secrets, evidence=evidence)
@@ -121,6 +124,6 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
                      entitlements, missions, tools, world, skills, studio, workspaces, dream, simulation, connectors,
                      BackupService(db, settings, missions), EncryptionService(db, secrets, missions),
                      UpdateService(db, connectors), SkillRecorder(db, skills, tools, registry, broker),
-                     Watcher(db, tools, connectors, dream), desktop, attachments, evidence, consent, evals)
+                     Watcher(db, tools, connectors, dream), desktop, attachments, evidence, consent, evals, catalogue)
     container.market, container.market_scheduler = market, MarketScheduler(market)
     return container

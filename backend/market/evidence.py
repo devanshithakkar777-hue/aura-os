@@ -152,9 +152,7 @@ def publish(store, claim_id: str | None, ev: Evidence, articles: list[dict], ins
     status = shared_status(ev.status, ev.conflicts)
     detail = {"market_status": ev.status, "conflicts": ev.conflicts, "notes": ev.notes}
     if claim_id and store.claim(claim_id):
-        with store.db.connect() as conn:
-            conn.executemany("INSERT OR IGNORE INTO ev_claim_sources (claim_id, source_id) VALUES (?, ?)",
-                             [(claim_id, s) for s in ids])
+        store.attach_sources(claim_id, ids, "market.verify")
         store.recheck(claim_id, status, "market.verify", detail)
         return claim_id
     return store.add_claim("market", ev.claim, ids, status, "market.verify", detail)["id"]

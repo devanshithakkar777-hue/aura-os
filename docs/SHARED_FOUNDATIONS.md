@@ -10,7 +10,7 @@ migration `0009_shared_foundations.sql` in the main AURA database.
 | Need | API |
 |---|---|
 | Source record | `add_source(SourceIn(scope, url, title, publisher, owner_group, kind, doi, published_on, retrieved_on, access, meta))`. Idempotent per (scope, canonical URL). `kind`: official, academic, established, industry, news, aggregator, third_party, other. `access`: ok, abstract, metadata, paywalled, unreachable. |
-| Claim with sources | `add_claim(scope, claim, source_ids, status, checker, detail)`, `recheck(...)`, `claim(id)` |
+| Claim with sources | `add_claim(scope, claim, source_ids, status, checker, detail)`, `attach_sources(claim_id, source_ids, actor)` (idempotent, status unchanged), `recheck(...)`, `claim(id)` |
 | Claim statuses | research: verified, partially_verified, unverified. market: verified_official, corroborated, single_source, opinion, rumour, conflicting. Generic: rejected. Verified/corroborated claims need a source. |
 | Independent corroboration | `independent_sources(claim_id)` counts distinct `owner_group` values (two outlets of one group = one) |
 | Reviewed content (draft, in_review, published, unpublished) | `create_item`, `edit` (editing published sends it back to draft), `submit(id, actor, last_verified)` (needs a source), `publish(id, reviewer)`, `reject`, `unpublish`, `reverify` |
@@ -61,3 +61,14 @@ HTTP: `GET /api/v1/evals/dashboard`, `POST /api/v1/evals/results`.
   `evals.register_provider("market_forecast", ...)`.
 - Keep domain-specific tables in your own store if you need them, but sources, claims, reviewed content and
   consent go through these classes so one audit log, one consent screen and one export exist.
+
+## API discovery catalogue: `backend/gateway` (`container.catalogue`, class `ApiCatalogue`)
+
+Candidate data sources from public-apis. `search(q, category, verified_only=True)` returns only entries whose
+documentation answered within 30 days AND whose terms a named person reviewed as OK. `check(id)` /
+`check_many(category=...)` fetch docs pages (public addresses only) and scan for terms, licence and pricing
+links; `review_terms(id, reviewer, status, note, terms_url)` is person-only. Domains may browse unverified
+entries as ideas but must not use one as a data source until it is verified.
+HTTP: `GET /api/v1/catalogue`, `/catalogue/summary`, `/catalogue/categories`, `POST /catalogue/import`,
+`POST /catalogue/check`, `POST /catalogue/{id}/check`, `POST /catalogue/{id}/review`.
+
