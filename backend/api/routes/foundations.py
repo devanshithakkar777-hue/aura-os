@@ -62,6 +62,40 @@ def claim(cid: str, request: Request):
     return {**c, "independent_sources": _ct(request).evidence.independent_sources(cid)}
 
 
+class QuestionIn(BaseModel):
+    scope: str = "research"
+    question: str = Field(min_length=1, max_length=2000)
+
+
+class ResolveIn(BaseModel):
+    reviewer: str
+    item_id: str | None = None
+    dismiss: bool = False
+
+
+@router.get("/evidence/questions")
+def unanswered_questions(request: Request, scope: str = "research", status: str = "open"):
+    return _ct(request).evidence.unanswered(scope, status)
+
+
+@router.post("/evidence/questions")
+def record_question(body: QuestionIn, request: Request):
+    try:
+        return _ct(request).evidence.record_unanswered(body.scope, body.question)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.post("/evidence/questions/{qid}/resolve")
+def resolve_question(qid: str, body: ResolveIn, request: Request):
+    try:
+        return _ct(request).evidence.resolve_question(qid, body.reviewer, body.item_id, body.dismiss)
+    except KeyError as exc:
+        raise HTTPException(404, "question not found") from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
 @router.get("/evidence/items")
 def items(request: Request, scope: str = "research", status: str | None = None):
     return _ct(request).evidence.items(scope, status)

@@ -7,6 +7,10 @@ for _name in ("stdout", "stderr"):
     if getattr(sys, _name) is None:
         setattr(sys, _name, open(os.devnull, "w", encoding="utf-8"))
 
+from backend.frozen_env import fix_playwright_path  # noqa: E402
+
+fix_playwright_path()  # packaged build: find Chromium in %LOCALAPPDATA%\ms-playwright, not inside the bundle
+
 if "--verify" in sys.argv:  # Windows self-check (docs/WINDOWS_VERIFICATION_PLAN.md)
     from backend.verify import main as verify_main  # noqa: E402
 

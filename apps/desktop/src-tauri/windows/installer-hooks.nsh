@@ -6,7 +6,10 @@
   ; Installing there would let an update or uninstall touch your data, so redirect it.
   ${If} $INSTDIR == "$LOCALAPPDATA\AURA"
     StrCpy $INSTDIR "$LOCALAPPDATA\Programs\AURA"
-    ; Older builds installed the program into the data folder: remove only the program files there.
+  ${EndIf}
+  ; Older builds installed the program into the data folder: remove only the program files there.
+  ; Runs on every install (also upgrades that already use Programs\AURA); your data subfolders are never touched.
+  ${If} $INSTDIR != "$LOCALAPPDATA\AURA"
     Delete "$LOCALAPPDATA\AURA\AURA.exe"
     Delete "$LOCALAPPDATA\AURA\aura-desktop.exe"
     Delete "$LOCALAPPDATA\AURA\${MAINBINARYNAME}.exe"
