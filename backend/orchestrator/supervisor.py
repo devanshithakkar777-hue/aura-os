@@ -82,6 +82,7 @@ class Supervisor:
         self.halted = False  # set by the emergency stop
         self.embedder = None  # semantic memory (set by the container); keyword fallback when None
         self.mission_starter = None  # callable(objective, kind, conversation_id) -> mission, set by the container
+        self.missions = None         # MissionEngine, for stop/retry from chat (set by the container)
         self.workspaces = None  # Workspaces (Milestone 5): active workspace context
         self.world = None  # WorldModel (Milestone 5): confirmed people/projects/goals as context
         self.desktop = None
@@ -104,6 +105,10 @@ class Supervisor:
                                 for a in linked]} if linked else {})})
         self.db.log_activity(f"input.{turn.source}", f"You ({turn.source}): {turn.message[:120]}",
                              detail={"conversation_id": cid})
+
+        control = workflow.detect_mission_control(turn.message) if self.missions is not None else None
+        if control:
+            return self._mission_control_turn(cid, user_msg, control, turn, language)
 
         decision = workflow.detect_approval_reply(turn.message)
         pending = self.broker.latest_pending_for(cid) if decision else None
@@ -240,6 +245,34 @@ class Supervisor:
                           speak_text=_speakable(text), language=language)
 
     # ------------------------------------------------------------------
+    def _mission_control_turn(self, cid: str, user_msg: dict, action: str, turn: TurnInput, language: str) -> TurnResult:
+        """'stop the mission' / 'retry the mission' acts on this conversation's latest mission. No model call."""
+        from backend.missions.engine import TERMINAL, MissionError
+        rows = self.db._all("SELECT id, title, status FROM missions WHERE conversation_id = ? "
+                            "ORDER BY created_at DESC, rowid DESC", (cid,))
+        if action == "cancel":
+            target = next((r for r in rows if r["status"] not in TERMINAL), None)
+        else:
+            target = next((r for r in rows if r["status"] in ("failed", "blocked", "partial", "paused")), None)
+        if target is None:
+            text = ("There's no running mission in this conversation to stop." if action == "cancel" else
+                    "There's no failed, blocked or partial mission in this conversation to retry.")
+        elif self.halted and action == "retry":
+            text = "Emergency stop is active, so I didn't retry anything. Resume from the status bar first."
+        else:
+            try:
+                m = self.missions.cancel(target["id"]) if action == "cancel" else self.missions.retry(target["id"])
+                text = (f"Stopped mission \"{m['title']}\". Steps already done are kept; nothing else will run."
+                        if action == "cancel" else f"Retrying mission \"{m['title']}\" from its last checkpoint.")
+            except MissionError as exc:
+                text = str(exc)
+        assistant = self.db.add_message(cid, "assistant", text, agent_id="executive", provider="aura",
+                                        model="mission-engine", meta={"mission_control": action,
+                                                                      "mission_id": target["id"] if target else None})
+        route = RouteDecision(primary="executive", reason=f"mission {action} from chat")
+        return TurnResult(conversation_id=cid, user_message=user_msg, assistant_message=assistant, route=route,
+                          speak_text=_speakable(text), language=language)
+
     def _desktop_action(self, desk: dict, cid: str) -> str | None:
         """Open an app or project through the broker, verify, and log. Returns a note for the reply."""
         from backend.desktop.launcher import describe
