@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from backend.agents.registry import AgentRegistry
 from backend.approvals.broker import ApprovalBroker
@@ -59,6 +60,8 @@ class Container:
     evidence: "EvidenceStore | None" = None   # shared Evidence & Source layer (research, market, samarthya)
     consent: "ConsentStore | None" = None     # shared consent model
     evals: "EvalStore | None" = None          # eval history for the dashboard
+    market: "Any" = None                      # Market & World Intelligence (backend/market, own market.db)
+    market_scheduler: "Any" = None
 
 
 def build_container(settings: Settings | None = None, router: ModelRouter | None = None,
@@ -107,8 +110,15 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
     consent.register_domain("research", export=lambda: evidence.export_scope("research"),
                             delete=lambda: evidence.delete_scope("research"))
     simulation = SimulationLab(db, registry, router, broker)
-    return Container(settings, db, registry, router, broker, supervisor, VoiceService(settings), secrets,
+    from backend.market.service import MarketScheduler, MarketService
+    market = MarketService(settings.profile_dir / "database" / "market.db", secrets=secrets, evidence=evidence)
+    consent.register_domain("market", export=lambda: market.export_personal() | {"evidence": evidence.export_scope("market")},
+                            delete=lambda: market.delete_personal())
+    evals.register_provider("market_forecast", market.eval_metrics)
+    container = Container(settings, db, registry, router, broker, supervisor, VoiceService(settings), secrets,
                      entitlements, missions, tools, world, skills, studio, workspaces, dream, simulation, connectors,
                      BackupService(db, settings, missions), EncryptionService(db, secrets, missions),
                      UpdateService(db, connectors), SkillRecorder(db, skills, tools, registry, broker),
                      Watcher(db, tools, connectors, dream), desktop, attachments, evidence, consent, evals)
+    container.market, container.market_scheduler = market, MarketScheduler(market)
+    return container
