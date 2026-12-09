@@ -276,3 +276,86 @@ def unanswered(request: Request, status: str = Query("open", pattern="^(open|ans
 @router.get("/stale")
 def stale(request: Request) -> dict[str, Any]:
     return {"stale_days": 180, "items": _shared(request).stale()}
+
+
+# ---- Explore: fit engine; My Journey: resume tools (stateless: nothing you send is stored) ----------
+
+class FitIn(BaseModel):
+    qualification: str | None = Field(None, pattern=r"^[a-z0-9-]{1,120}$")
+    interests: list[str] = Field(default_factory=list, max_length=30)
+    skills: list[str] = Field(default_factory=list, max_length=100)
+    completed_requirement_ids: list[str | int] = Field(default_factory=list, max_length=500)
+    sort: str = Field("eligibility", pattern="^(eligibility|compatibility|readiness|opportunity)$")
+
+
+@router.post("/fit")
+def fit(body: FitIn, request: Request) -> dict[str, Any]:
+    from backend.samarthya.fit import compute_fit
+    import re as _re
+    if any(not _re.fullmatch(r"[a-z0-9-]{1,120}", x) for x in [*body.interests, *body.skills]):
+        raise HTTPException(422, "Interests and skills must be slugs")
+    results = compute_fit(_evidence(request).items(DOMAIN), body.qualification, body.interests, body.skills,
+                          body.completed_requirement_ids, body.sort)
+    return {"results": results, "note": "Four separate answers per role, never one score. Only reviewed, published roles appear."}
+
+
+class EntryIn(BaseModel):
+    id: int
+    section: str
+    title: str = Field(min_length=1, max_length=200)
+    organisation: str | None = Field(None, max_length=200)
+    start_date: str | None = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    end_date: str | None = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    current: bool = False
+    detail: str | None = Field(None, max_length=2000)
+    bullets: list[str] = Field(default_factory=list, max_length=20)
+    evidence: list[dict] = Field(default_factory=list, max_length=10)
+    tags: list[str] = Field(default_factory=list, max_length=20)
+    position: int = 0
+
+
+class ResumeIn(BaseModel):
+    entries: list[EntryIn] = Field(default_factory=list, max_length=200)
+    job_description: str | None = Field(None, max_length=20000)
+    role_terms: list[str] = Field(default_factory=list, max_length=100)
+
+
+def _entries(body: ResumeIn):
+    from datetime import date as _d
+    from backend.samarthya.journey import Entry
+    try:
+        return [Entry(**{**e.model_dump(), "start_date": _d.fromisoformat(e.start_date) if e.start_date else None,
+                         "end_date": _d.fromisoformat(e.end_date) if e.end_date else None}) for e in body.entries]
+    except ValueError as ex:
+        raise HTTPException(422, str(ex)) from ex
+
+
+@router.post("/resume/gaps")
+def resume_gaps(body: ResumeIn) -> dict[str, Any]:
+    from backend.samarthya.resume import gap_analysis
+    return gap_analysis(_entries(body), body.job_description, body.role_terms or None)
+
+
+@router.post("/resume/defence")
+def resume_defence(body: ResumeIn, level: int = Query(5, ge=1, le=5),
+                   mode: str = Query("practice", pattern="^(study|practice|simulation)$")) -> dict[str, Any]:
+    """Same behaviour as Samarthya GET /v1/me/resumes/{id}/defence: hints only in study mode, 120 s in simulation."""
+    from backend.samarthya.resume import LEVELS_TEXT, defence_questions
+    qs = [q for q in defence_questions(_entries(body)) if q["level"] <= level]
+    if mode != "study":
+        for q in qs:
+            q.pop("hint", None)
+    return {"questions": qs, "level": level, "mode": mode, "levels": LEVELS_TEXT,
+            "time_limit_seconds": 120 if mode == "simulation" else None,
+            "note": "Every question comes from something you wrote. If you cannot answer it honestly, fix the resume, not the answer."}
+
+
+class AnswerIn(BaseModel):
+    question: str = Field("", max_length=1000)
+    answer: str = Field(min_length=1, max_length=8000)
+
+
+@router.post("/resume/defence/check")
+def defence_check(body: AnswerIn) -> dict[str, Any]:
+    from backend.samarthya.resume import answer_dimensions, answer_feedback
+    return {**answer_dimensions(body.answer, body.question), "feedback": answer_feedback(body.answer)}

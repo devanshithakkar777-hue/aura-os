@@ -132,8 +132,10 @@ Delivered:
 - the editorial workspace API on the shared layer: list, submit, approve (different named human reviewer), reject,
   unpublish, re-verify, audit, stale list; Ask answers from published items with citations;
 - registration with the shared consent model: domain export and typed delete (which also revokes Samarthya grants);
+- increment 2: the four-answer fit engine (published roles only, never one score), resume gap analysis, resume defence
+  (5 levels, study / practice / simulation, six shown-or-not-yet-shown checks, adaptive follow-up), all stateless;
 - the parity data, the generated matrix and `/api/v1/samarthya/capabilities`;
-- 99 tests in `tests/samarthya`.
+- 113 tests in `tests/samarthya`.
 
 No personal records are stored yet, nothing leaves the machine, no draft is shown as a fact, Samarthya adds no tables of
 its own, and the AURA chat, agents and screens do not use Samarthya yet. Order of the rest:

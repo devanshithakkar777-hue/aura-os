@@ -170,6 +170,27 @@
         "title": "Answer",
         "type": "object"
       },
+      "AnswerIn": {
+        "properties": {
+          "answer": {
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Answer",
+            "type": "string"
+          },
+          "question": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "title": "AnswerIn",
+        "type": "object"
+      },
       "AppIn": {
         "properties": {
           "mechanism": {
@@ -894,6 +915,114 @@
         "title": "EntityPatch",
         "type": "object"
       },
+      "EntryIn": {
+        "properties": {
+          "bullets": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Bullets",
+            "type": "array"
+          },
+          "current": {
+            "default": false,
+            "title": "Current",
+            "type": "boolean"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "evidence": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "maxItems": 10,
+            "title": "Evidence",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "organisation": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation"
+          },
+          "position": {
+            "default": 0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "section": {
+            "title": "Section",
+            "type": "string"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "section",
+          "title"
+        ],
+        "title": "EntryIn",
+        "type": "object"
+      },
       "EvalIn": {
         "properties": {
           "higher_is_better": {
@@ -1005,6 +1134,61 @@
           "path"
         ],
         "title": "FileIn",
+        "type": "object"
+      },
+      "FitIn": {
+        "properties": {
+          "completed_requirement_ids": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "maxItems": 500,
+            "title": "Completed Requirement Ids",
+            "type": "array"
+          },
+          "interests": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Interests",
+            "type": "array"
+          },
+          "qualification": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9-]{1,120}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qualification"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Skills",
+            "type": "array"
+          },
+          "sort": {
+            "default": "eligibility",
+            "pattern": "^(eligibility|compatibility|readiness|opportunity)$",
+            "title": "Sort",
+            "type": "string"
+          }
+        },
+        "title": "FitIn",
         "type": "object"
       },
       "Folders": {
@@ -1983,6 +2167,40 @@
           "confirm"
         ],
         "title": "RestoreIn",
+        "type": "object"
+      },
+      "ResumeIn": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/EntryIn"
+            },
+            "maxItems": 200,
+            "title": "Entries",
+            "type": "array"
+          },
+          "job_description": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Description"
+          },
+          "role_terms": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Role Terms",
+            "type": "array"
+          }
+        },
+        "title": "ResumeIn",
         "type": "object"
       },
       "RouteDecision": {
@@ -7209,6 +7427,49 @@
         ]
       }
     },
+    "/api/v1/samarthya/fit": {
+      "post": {
+        "operationId": "fit_api_v1_samarthya_fit_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Fit Api V1 Samarthya Fit Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fit",
+        "tags": [
+          "samarthya"
+        ]
+      }
+    },
     "/api/v1/samarthya/privacy": {
       "get": {
         "operationId": "privacy_api_v1_samarthya_privacy_get",
@@ -7227,6 +7488,161 @@
           }
         },
         "summary": "Privacy",
+        "tags": [
+          "samarthya"
+        ]
+      }
+    },
+    "/api/v1/samarthya/resume/defence": {
+      "post": {
+        "description": "Same behaviour as Samarthya GET /v1/me/resumes/{id}/defence: hints only in study mode, 120 s in simulation.",
+        "operationId": "resume_defence_api_v1_samarthya_resume_defence_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "maximum": 5,
+              "minimum": 1,
+              "title": "Level",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "default": "practice",
+              "pattern": "^(study|practice|simulation)$",
+              "title": "Mode",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Resume Defence Api V1 Samarthya Resume Defence Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Defence",
+        "tags": [
+          "samarthya"
+        ]
+      }
+    },
+    "/api/v1/samarthya/resume/defence/check": {
+      "post": {
+        "operationId": "defence_check_api_v1_samarthya_resume_defence_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Defence Check Api V1 Samarthya Resume Defence Check Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Defence Check",
+        "tags": [
+          "samarthya"
+        ]
+      }
+    },
+    "/api/v1/samarthya/resume/gaps": {
+      "post": {
+        "operationId": "resume_gaps_api_v1_samarthya_resume_gaps_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Resume Gaps Api V1 Samarthya Resume Gaps Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Gaps",
         "tags": [
           "samarthya"
         ]

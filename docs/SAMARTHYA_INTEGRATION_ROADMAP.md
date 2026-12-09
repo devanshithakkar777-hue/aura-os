@@ -29,6 +29,6 @@ Gujarati stays deferred project-wide. Every phase ends with tests in CI; nothing
 
 ## Next increment (recommended)
 
-Port the fit engine (`services/fit.py`, four separate answers) and the resume gap analysis (`services/resume.py`) with
-Samarthya's tests, then the first screens: the editorial workspace and the calculators and scam checker under Live.
+Fit engine, resume gap analysis and resume defence are ported (increment 2, same PR). Next: the first screens (the
+editorial workspace, and the calculators and scam checker under Live), then personal records under the consent scopes.
 Screens are coordinated with the immersive track so they sit inside its design system.
