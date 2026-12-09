@@ -241,3 +241,25 @@ def write(ws: Path, name: str, data) -> None:
     d = ws / "market"
     d.mkdir(parents=True, exist_ok=True)
     (d / name).write_text(data if isinstance(data, str) else json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def chat_answer(text: str, intent: str | None = None, conversation_id: str | None = None) -> str | None:
+    """Chat hook (supervisor.register_intent): sourced findings as a readable reply, no model, no
+    network refresh (uses what is stored; the background refresh or a mission fetches new news)."""
+    if SERVICE is None:
+        return None
+    F = gather(SERVICE, text, refresh=False)
+    lines = []
+    for i in F.items[:12]:
+        refs = " ".join(f"[{r.get('source') or 'source'}]({r['url']})" for r in i["refs"] if r.get("url"))
+        lines.append(f"- {i['text']}" + (f" {refs}" if refs else ""))
+    if not lines and not F.unknowns:
+        return None
+    out = ["Here is what AURA's market sources show (no AI-generated facts):", *lines]
+    if F.unknowns:
+        out.append("\nNot available: " + "; ".join(F.unknowns))
+    stamp = SERVICE.store.meta("last_auto_refresh") or max((f["last_fetch"] or "" for f in SERVICE.news.feeds()), default="")
+    out.append(f"\nNews last refreshed: {stamp[:16].replace('T', ' ') + ' UTC' if stamp else 'never (refresh news in Market, or start a mission)'}.")
+    out.append("For a full written answer with an audit, say \"start a mission to\" followed by your question.")
+    out.append(f"\n_{DISCLAIMER}_")
+    return "\n".join(out)

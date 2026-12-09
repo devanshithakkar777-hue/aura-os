@@ -74,3 +74,18 @@ def test_quick_answer_for_chat(settings):
     a = MM.quick_answer(Q)
     assert a and a["intent"] == "world_today" and a["findings"] and "investment advice" in a["text"]
     assert MM.quick_answer("Write a go-to-market plan for BizIQ") is None
+
+
+def test_chat_routes_market_questions_to_sourced_findings(settings):
+    from fastapi.testclient import TestClient
+    from backend.api.main import create_app
+    ct = make(settings, "model should not be used")
+    ct.market.news.refresh()
+    with TestClient(create_app(ct)) as c:
+        r = c.post("/api/v1/chat", json={"message": Q})
+        assert r.status_code == 200, r.text
+        body = r.json()
+        text = body.get("reply") or body.get("message", {}).get("content") or str(body)
+        assert "market sources" in text and "investment advice" in text
+        r2 = c.post("/api/v1/chat", json={"message": "Write a go-to-market plan for BizIQ"})
+        assert "market sources" not in str(r2.json())

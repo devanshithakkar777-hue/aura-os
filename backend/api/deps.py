@@ -127,4 +127,6 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
                      UpdateService(db, connectors), SkillRecorder(db, skills, tools, registry, broker),
                      Watcher(db, tools, connectors, dream), desktop, attachments, evidence, consent, evals, catalogue)
     container.market, container.market_scheduler = market, MarketScheduler(market)
+    if hasattr(supervisor, "register_intent"):
+        supervisor.register_intent("market", market_mission.classify, market_mission.chat_answer)
     return container
