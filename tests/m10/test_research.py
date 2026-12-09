@@ -204,6 +204,34 @@ Smith, J. (2023). A paper that does not exist. Journal of Nothing. https://doi.o
 """
 
 
+REVISED = """## Research question
+How is explainable MARL used for personalised financial advisory?
+
+## Executive summary
+Explainable multi-agent reinforcement learning has been applied to personalised advisory with Shapley values [S1].
+
+## Scope and methodology
+We searched four databases.
+
+## Literature review
+Interpretable reinforcement learning robo-advisors adapt portfolios to client risk profiles [S2].
+Cooperative agents with Shapley explanations are a recurring design in the advisory literature [S3].
+Further work studies explanation quality for personalised financial recommendations by learning agents [S4].
+
+## Thematic findings
+Shapley value explanations recur across cooperative multi-agent advisory systems in the literature [S1, S3].
+
+## Research gaps
+Few of these studies evaluate their explanations with real retail clients in the field [S2, S4].
+
+## Limitations
+Abstracts only.
+
+## Conclusion
+Explainable multi-agent advisory is promising but still evaluated mostly in simulation so far [S1, S4].
+"""
+
+
 def chosen_records(world):
     _, res = run(world)
     return res["chosen"]
@@ -221,7 +249,9 @@ def test_auditor_rejects_fabrications_and_replaces_references(world):
     assert "Rao, A., & Lee, B. (2022)" in rep  # generated APA reference from verified metadata
     assert "(Rao & Lee, 2022)" in rep          # APA in-text citation
     assert m["unsupported_claims"] >= 2 and 0 < m["unsupported_rate"] < 1
-    assert m["fabricated_marked_verified"] == 0 and out["passed"]
+    assert m["fabricated_marked_verified"] == 0 and out["integrity_passed"]
+    # laptop bug: too many uncited claims must not pass
+    assert not out["quality_passed"] and not out["passed"] and any("no citation" in i for i in out["issues"])
     assert m["report_completeness"] >= 0.85
     ev = out["evidence"]
     assert any(e["sources"] == ["S1"] and e["access"] == ["abstract"] for e in ev)
@@ -242,13 +272,16 @@ def test_citation_styles(world):
 
 # ---- research as a first-class mission ---------------------------------------------------------
 class ResearchRouter:
-    def __init__(self, draft: str) -> None:
-        self.draft, self.prompts = draft, []
+    def __init__(self, draft: str, revised: str | None = None) -> None:
+        self.draft, self.revised, self.prompts = draft, revised or draft, []
 
     def chat(self, system, messages):
         user = messages[-1]["content"]
         self.prompts.append(user)
         assert "[S1]" in user and "Abstract:" in user  # the draft step saw the verified source brief
+        if user.rstrip().endswith("Revise the review to fix every audit finding"):
+            assert "REVISION NEEDED" in user and "Uncited claims" in user  # it saw the audit findings
+            return ModelResponse(text=self.revised, provider="fake", model="m")
         return ModelResponse(text=self.draft, provider="fake", model="m")
 
     def status(self):
@@ -281,11 +314,22 @@ def test_research_mission_end_to_end(settings, monkeypatch, world):
 
 
 def test_research_mission_completes_when_target_is_met(settings, monkeypatch, world):
-    ct = make(settings, ResearchRouter(DRAFT), monkeypatch, world)
+    ct = make(settings, ResearchRouter(DRAFT, REVISED), monkeypatch, world)
     q = "Literature review of explainable MARL for personalised financial advisory, 4 verified sources, IEEE"
     m = ct.missions.create(MissionIn(objective=q, kind="research", require_checkpoint_approval=False))
     assert m["status"] == "completed", m["receipt"]
     assert "[1]" in (Path(m["workspace_dir"]) / "DELIVERABLE.md").read_text()
+    crit = {c["id"]: c for c in m["receipt"]["criteria"]}
+    assert crit["r3"]["passed"], crit["r3"]
+
+
+def test_unrevised_poor_draft_ends_partial_with_the_reason(settings, monkeypatch, world):
+    ct = make(settings, ResearchRouter(DRAFT), monkeypatch, world)  # the model ignores the audit findings
+    q = "Literature review of explainable MARL for personalised financial advisory, 4 verified sources, IEEE"
+    m = ct.missions.create(MissionIn(objective=q, kind="research", require_checkpoint_approval=False))
+    crit = {c["id"]: c for c in m["receipt"]["criteria"]}
+    assert m["status"] == "partial" and crit["r2"]["passed"] and not crit["r3"]["passed"]
+    assert "no citation" in crit["r3"]["detail"]
 
 
 def test_offline_databases_block_instead_of_writing_from_memory(settings, monkeypatch):

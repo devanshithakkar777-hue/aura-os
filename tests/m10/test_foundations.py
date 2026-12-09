@@ -167,3 +167,23 @@ def test_research_mission_fills_the_evidence_layer(settings, monkeypatch):
     assert srcs and all(s["kind"] == "academic" and s["url"].startswith("https://") for s in srcs)
     claims = ct.db._all("SELECT status FROM ev_claims WHERE scope = 'research'")
     assert {c["status"] for c in claims} >= {"unverified"} and len(claims) >= 4
+
+
+def test_unanswered_questions_are_identity_free_and_counted(client):
+    from backend.evidence.store import normalize_question, redact
+    assert redact("My name is Priya Shah, email priya@x.com, call +91 98765 43210") == \
+        "My name is [name], email [email], call [number]"
+    assert normalize_question("How do I apply for a PM-KISAN loan??") == "how do i apply for a pm kisan loan"
+    a = client.post("/api/v1/evidence/questions", json={"scope": "samarthya",
+                                                        "question": "How do I apply for a PM-KISAN loan? 9876543210"}).json()
+    b = client.post("/api/v1/evidence/questions", json={"scope": "samarthya",
+                                                        "question": "how do I apply for a pm kisan loan"}).json()
+    assert a["id"] == b["id"] and b["times_asked"] == 2 and "9876543210" not in b["example"]
+    assert set(b) >= {"normalized", "example", "times_asked", "first_asked", "last_asked"}
+    assert not any(k in b for k in ("user_id", "conversation_id", "profile_id"))
+    lst = client.get("/api/v1/evidence/questions", params={"scope": "samarthya"}).json()
+    assert [q["id"] for q in lst] == [a["id"]]
+    assert client.post(f"/api/v1/evidence/questions/{a['id']}/resolve", json={"reviewer": "agent:samarthya"}).status_code == 400
+    r = client.post(f"/api/v1/evidence/questions/{a['id']}/resolve", json={"reviewer": "Devanshi"}).json()
+    assert r["status"] == "answered" and client.get("/api/v1/evidence/questions", params={"scope": "samarthya"}).json() == []
+    assert client.post("/api/v1/evidence/questions", json={"scope": "samarthya", "question": "!!!"}).status_code == 400

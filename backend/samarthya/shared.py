@@ -88,7 +88,13 @@ class SharedEvidence:
         raise NotImplementedError("use import_drafts / submit / approve")
 
     def record_unanswered(self, domain: str, normalized: str, example: str) -> None:
-        return None  # the shared layer has no unanswered list yet; requested from the platform track
+        try:  # identity-free list in the shared layer (redacted text, counts only): the editors' to-do list
+            self.ev.record_unanswered(SCOPE, example)
+        except ValueError:
+            pass
+
+    def unanswered(self, status: str = "open") -> list[dict]:
+        return self.ev.unanswered(SCOPE, status)
 
     # -- writing ----------------------------------------------------------------------------------
     def import_drafts(self, actor: str) -> dict[str, int]:

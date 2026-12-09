@@ -14,7 +14,7 @@ StepKind = Literal["analyse", "draft", "tool", "approval", "verify"]
 StepStatus = Literal["pending", "running", "waiting", "done", "failed", "blocked", "skipped"]
 CheckType = Literal["steps_completed", "artifact_exists", "artifact_contains", "approval_obtained", "min_length",
                     "max_length", "step_done", "research_min_sources",
-                    "research_audit_passed"]
+                    "research_audit_passed", "research_quality_passed"]
 
 TERMINAL = {"completed", "partial", "blocked", "failed", "cancelled"}
 

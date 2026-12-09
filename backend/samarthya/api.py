@@ -267,6 +267,12 @@ def audit(item_id: str, request: Request) -> dict[str, Any]:
     return {"audit": _wf(ev.audit, item_id)}
 
 
+@router.get("/unanswered")
+def unanswered(request: Request, status: str = Query("open", pattern="^(open|answered|dismissed)$")) -> dict[str, Any]:
+    """Questions Ask could not answer from published content: text only, no identity. The content to-do list."""
+    return {"questions": _shared(request).unanswered(status)}
+
+
 @router.get("/stale")
 def stale(request: Request) -> dict[str, Any]:
     return {"stale_days": 180, "items": _shared(request).stale()}

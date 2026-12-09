@@ -1,6 +1,8 @@
 """Samarthya on the shared Evidence and consent layers: import, four-eyes review, Ask, audit, export, delete."""
 from __future__ import annotations
 
+import json
+
 C = "/api/v1/samarthya"
 ED = {"name": "Devanshi", "role": "editor"}
 RV = {"name": "Faculty Mentor", "role": "reviewer"}
@@ -47,6 +49,10 @@ def test_four_eyes_review_then_ask_cites_the_published_item(client, container):
     out = client.post(f"{C}/ask", json=q).json()
     assert out["answered"] is True and out["citations"][0]["source"]["publisher"]
     assert "ISIC" in out["answer"]
+    client.post(f"{C}/ask", json={"question": "What is quantum chromodynamics?"})
+    client.post(f"{C}/ask", json={"question": "what is quantum chromodynamics"})
+    qs = [q for q in client.get(f"{C}/unanswered").json()["questions"] if "chromodynamics" in q["normalized"]]
+    assert len(qs) == 1 and qs[0]["times_asked"] == 2 and "person" not in json.dumps(qs[0]).lower()
     actions = [a["action"] for a in client.get(f"{C}/content/{sec['id']}/audit").json()["audit"]]
     assert actions == ["item.created", "item.submitted", "item.published"]
     assert client.get(C).json()["published_items"] == 1

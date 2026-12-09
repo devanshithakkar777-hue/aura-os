@@ -180,6 +180,9 @@ REFS_HEAD = re.compile(r"^#{1,6}\s*(references|bibliography|works cited|sources|
 # sections that describe the review itself rather than make claims about the literature
 NO_CLAIM_HEADS = ("references", "search strategy", "scope", "methodology", "limitations", "research question",
                   "question")
+# Quality gates (laptop: an audit "passed" with 12 of 14 claims uncited and 8 of 20 sources unused)
+MAX_UNSUPPORTED_RATE = 0.25
+MIN_SOURCE_COVERAGE = 0.8
 REQUIRED = ["executive summary", "method", "literature review", "finding", "gap", "limitation", "conclusion"]
 
 
@@ -269,8 +272,21 @@ def audit(draft: str, chosen: list[Record], style: str = "apa") -> dict:
         "fabricated_marked_verified": fabricated_verified,
         "model_reference_list_replaced": bool(model_refs),
     }
+    uncited = [r.id for r in chosen if r.id not in used]
+    metrics["source_coverage"] = round(len(used) / len(chosen), 3) if chosen else 0.0
+    metrics["uncited_sources"] = uncited
+    issues: list[str] = []
+    if claims and metrics["unsupported_rate"] > MAX_UNSUPPORTED_RATE:
+        issues.append(f"{len(unsupported)} of {claims} claims have no citation (rate {metrics['unsupported_rate']}, "
+                      f"limit {MAX_UNSUPPORTED_RATE})")
+    if chosen and metrics["source_coverage"] < MIN_SOURCE_COVERAGE:
+        issues.append(f"only {len(used)} of {len(chosen)} verified sources are cited; uncited: {', '.join(uncited)}")
+    if metrics["missing_sections"]:
+        issues.append("missing sections: " + ", ".join(metrics["missing_sections"]))
+    integrity = fabricated_verified == 0
     return {"report": report, "evidence": evidence, "unsupported": unsupported, "weak": weak,
-            "rejected": rejected, "metrics": metrics, "passed": fabricated_verified == 0}
+            "rejected": rejected, "metrics": metrics, "issues": issues, "integrity_passed": integrity,
+            "quality_passed": not issues, "passed": integrity and not issues}
 
 
 def status_label(s: str) -> str:

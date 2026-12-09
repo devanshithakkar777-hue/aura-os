@@ -281,6 +281,13 @@ Comparative analysis; Research gaps; Limitations; Conclusion. If the discovery s
 say so plainly instead of padding."""
 
 
+RESEARCH_REVISE = """REVISE the literature review from the draft step using the audit findings above. Return the
+COMPLETE review (all sections, not a list of changes). Give every factual claim a citation to one of the verified
+source ids, like [S3], or delete the claim. Discuss every verified source the audit lists as uncited where it is
+relevant. Include every section listed in the draft instructions, including Conclusion. Never cite anything else
+and do not write a reference list. If the audit says no revision is needed, return the draft unchanged."""
+
+
 def is_academic_research(objective: str) -> bool:
     return bool(ACADEMIC_RE.search(objective))
 
@@ -307,8 +314,14 @@ def research_plan(objective: str, checkpoint: bool) -> MissionPlan:
     steps.append(PlannedStep(title="Draft the literature review citing only verified sources", agent_id="research",
                              kind="draft", instructions=RESEARCH_DRAFT))
     draft_idx = len(steps)
+    steps.append(PlannedStep(title="Check the draft: uncited claims, unused sources, missing sections",
+                             agent_id="research", kind="tool", tool="research.audit",
+                             arguments={"from_step": draft_idx, "final": False}))
+    steps.append(PlannedStep(title="Revise the review to fix every audit finding", agent_id="research",
+                             kind="draft", instructions=RESEARCH_REVISE))
+    revise_idx = len(steps)
     steps.append(PlannedStep(title="Audit every citation and claim against the evidence", agent_id="research",
-                             kind="tool", tool="research.audit", arguments={"from_step": draft_idx}))
+                             kind="tool", tool="research.audit", arguments={"from_step": revise_idx}))
     plan = MissionPlan(title=_title(objective), steps=steps, planner="research-pipeline",
                        assumptions=[f"Years {scope.year_from or 'any'}-{scope.year_to or 'any'}, target "
                                     f"{scope.target} sources, {scope.style.upper()} style.",
@@ -319,6 +332,8 @@ def research_plan(objective: str, checkpoint: bool) -> MissionPlan:
                   check="research_min_sources", value=scope.target),
         Criterion(id="r2", description="No citation outside the verified sources survived the audit",
                   check="research_audit_passed"),
+        Criterion(id="r3", description="Claims are cited, the verified sources are used and every section is there",
+                  check="research_quality_passed"),
     ]
     return plan
 

@@ -199,6 +199,11 @@ def test_chat_starts_mission(settings):
     ms = ct.missions.list()
     assert len(ms) == 1 and ms[0]["conversation_id"] == r.conversation_id
     assert any("Started mission" in n for n in r.assistant_message.meta["notes"])
+    # laptop bug: the reply was free model text with invented facts; now it is the mission record itself
+    msg = r.assistant_message
+    assert msg.provider == "aura" and msg.model == "mission-engine"
+    assert msg.content.startswith("Started mission") and "Nothing here is a result yet" in msg.content
+    assert all(st["title"] in msg.content for st in ms[0]["steps"])
 
 
 def test_tool_step_runs_after_approval(settings, tmp_path):

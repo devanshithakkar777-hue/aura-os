@@ -143,6 +143,7 @@ class Supervisor:
                                                        "provider": "aura", "model": "desktop"}})
                     return TurnResult(conversation_id=cid, user_message=user_msg, assistant_message=assistant,
                                       route=route, blocked=blocked, speak_text=_speakable(note), language=language)
+        mission_started: dict | None = None
         mission_req = workflow.detect_mission(turn.message)
         if mission_req and self.mission_starter is not None:
             if self.halted:
@@ -153,6 +154,7 @@ class Supervisor:
                     mission = self.mission_starter(objective, kind, cid)
                     notes.append(f"Started mission \"{mission['title']}\" with {len(mission['steps'])} steps "
                                  f"(status: {mission['status']}). Progress is on the Missions screen.")
+                    mission_started = mission
                     detected_tasks = []  # the mission covers it
                 except Exception as exc:  # noqa: BLE001
                     blocked.append(f"mission not started: {exc}")
@@ -187,6 +189,20 @@ class Supervisor:
             else:
                 blocked.append(f"{action.tool}: {ev.reason}")
                 self.db.log_activity("action.blocked", f"Blocked {action.tool}: {ev.reason}", agent_id="security")
+
+        if mission_started is not None:
+            # The reply is what AURA actually did, not model text: a model once "summarised" a just-started
+            # research mission with invented statistics, a fake DOI and deadlines.
+            text = _mission_reply(mission_started, notes)
+            assistant = self.db.add_message(
+                cid, "assistant", text, agent_id=agent.id, provider="aura", model="mission-engine",
+                meta={"route": route.model_dump(), "source": turn.source, "language": language, "notes": notes,
+                      "mission_id": mission_started.get("id"),
+                      "why": {"route_reason": "mission started", "agent": agent.name, "provider": "aura",
+                              "model": "mission-engine"}})
+            return TurnResult(conversation_id=cid, user_message=user_msg, assistant_message=assistant, route=route,
+                              tasks_created=tasks, approvals_requested=approvals, blocked=blocked,
+                              speak_text=_speakable(text), language=language)
 
         system, cloud_system, why = self._system_prompt(agent.id, route, language, turn.source, notes,
                                                         turn.message, cid)
@@ -240,11 +256,18 @@ class Supervisor:
                 return (f"Saved: when you say {p.alias}, I'll use {p.path}. You can change or remove this in "
                         "Settings > Desktop.")
             target, app = desk["target"], desk.get("app")
-            is_project = True
-            try:
-                reg.find_project(target)
-            except NotFound:
-                is_project = False
+
+            def known(name: str | None) -> bool:
+                if not name:
+                    return False
+                try:
+                    reg.find_project(name)
+                    return True
+                except NotFound:
+                    return False
+            is_project = known(target)
+            if not is_project and app and known(app):  # "open Claude Code in AURA": app and project swapped
+                target, app, is_project = app, target, True
             if is_project:
                 res = self.desktop.open_project(target, app)
             elif app is None:
@@ -334,3 +357,20 @@ class Supervisor:
             why["memory"] = [c[:240] for c in ctx]
         cloud_extra = [f"The user's name is {prof.display_name}."] if prof.display_name else []
         return "\n\n".join(common + personal), "\n\n".join(common + cloud_extra), why
+
+
+def _mission_reply(mission: dict, notes: list[str]) -> str:
+    """Deterministic reply for a mission started from chat: only facts from the mission record."""
+    steps = mission.get("steps") or []
+    lines = [f"Started mission \"{mission.get('title', 'Mission')}\" ({len(steps)} steps, status: "
+             f"{mission.get('status', 'unknown')})."]
+    if steps:
+        lines.append("")
+        lines += [f"{i}. {st.get('title', '')}" for i, st in enumerate(steps, 1)]
+    lines.append("")
+    lines.append("I'll report what each step finds, with evidence, on the Missions screen. "
+                 "Nothing here is a result yet.")
+    extra = [n for n in notes if not n.startswith("Started mission")]
+    if extra:
+        lines += ["", *extra]
+    return "\n".join(lines)

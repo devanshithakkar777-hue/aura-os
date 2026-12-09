@@ -72,8 +72,8 @@ How a Samarthya item sits in the shared layer: one `ev_items` row per item (scop
 `open_data` and `licensed` kinds map to `other`, with the original kept in `meta.samarthya_kind`). The shared store keeps
 the single audit log (`ev_audit`) and applies 180-day staleness to scope `samarthya`.
 
-Still requested from the platform track: an identity-free unanswered-questions list (Samarthya's content to-do list); until
-then unanswered questions are not kept.
+Questions Ask cannot answer go to the shared layer's identity-free unanswered list (`ev_questions`, redacted text and
+counts only), served as Samarthya's content to-do list at `GET /api/v1/samarthya/unanswered`.
 
 Samarthya's rules, enforced by `workflow.transition()` before every shared-store call (the shared store then adds its own
 named, different, non-agent reviewer check):

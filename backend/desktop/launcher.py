@@ -120,6 +120,12 @@ class Launcher:
             new = sorted({n for pid, n in now.items() if pid not in before and n in names})
             current = self.titles()
             fresh = [t for t in current if t not in seen and hint and hint in t.lower()]
+            if process_ok:
+                # A CLI in a terminal (Claude Code): Windows Terminal may reuse a window whose title changes,
+                # so a title is ambiguous. Only a new process of the CLI itself counts.
+                if new:
+                    return True, {"new_processes": new, "windows": fresh[:3], "evidence": "new process"}
+                fresh = []
             if fresh:
                 return True, {"windows": fresh[:3], "new_processes": new, "evidence": "new window"}
             if hint and app_title:

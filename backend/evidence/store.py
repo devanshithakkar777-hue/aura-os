@@ -26,6 +26,26 @@ TRACKING = re.compile(r"^(utm_|fbclid$|gclid$|mc_|ref$|ref_src$|cmpid$)")
 AGENT_PREFIXES = ("agent:", "aura", "ai:", "claude", "model:")
 
 
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+_URL = re.compile(r"https?://\S+")
+_DIGITS = re.compile(r"(?:\+?\d[\d\s-]{5,}\d)")       # phone, Aadhaar, account numbers
+_NAME_INTRO = re.compile(r"\b(my name is|i am|i'm|this is)\s+[A-Z][a-z]+(\s+[A-Z][a-z]+)?", re.I)
+
+
+def redact(text: str) -> str:
+    t = _EMAIL.sub("[email]", text)
+    t = _URL.sub("[link]", t)
+    t = _DIGITS.sub("[number]", t)
+    t = _NAME_INTRO.sub(lambda m: m.group(1) + " [name]", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def normalize_question(text: str) -> str:
+    t = re.sub(r"\[(email|link|number|name)\]", " ", text.lower())
+    t = re.sub(r"[^\w\s]", " ", t)
+    return re.sub(r"\s+", " ", t).strip()[:200]
+
+
 class ReviewError(ValueError):
     pass
 
@@ -250,14 +270,52 @@ class EvidenceStore:
                                 (scope, status))
         return self.db._all("SELECT * FROM ev_items WHERE scope = ? ORDER BY updated_at DESC", (scope,))
 
+    # ---- unanswered questions (identity-free) -----------------------------------------------------
+    def record_unanswered(self, scope: str, question: str) -> dict:
+        """Count a question the domain could not answer. Stores no identity: personal details are redacted
+        and nothing links the entry to a person or conversation."""
+        example = redact(question)[:300].strip()
+        norm = normalize_question(example)
+        if not norm:
+            raise ValueError("empty question")
+        ts = now_iso()
+        with self.db.connect() as conn:
+            conn.execute("INSERT INTO ev_questions (id, scope, normalized, example, first_asked, last_asked) "
+                         "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (scope, normalized) DO UPDATE SET "
+                         "times_asked = times_asked + 1, last_asked = excluded.last_asked, "
+                         "status = CASE WHEN status = 'dismissed' THEN 'dismissed' ELSE 'open' END",
+                         (new_id("q"), scope, norm, example, ts, ts))
+        return self.db._one("SELECT * FROM ev_questions WHERE scope = ? AND normalized = ?", (scope, norm))
+
+    def unanswered(self, scope: str, status: str = "open", limit: int = 200) -> list[dict]:
+        return self.db._all("SELECT * FROM ev_questions WHERE scope = ? AND status = ? "
+                            "ORDER BY times_asked DESC, last_asked DESC LIMIT ?", (scope, status, limit))
+
+    def resolve_question(self, qid: str, reviewer: str, item_id: str | None = None, dismiss: bool = False) -> dict:
+        if not reviewer.strip() or _is_agent(reviewer):
+            raise ReviewError("a named person must resolve a question, not an agent")
+        who = _person(reviewer)
+        q = self.db._one("SELECT * FROM ev_questions WHERE id = ?", (qid,))
+        if not q:
+            raise KeyError(qid)
+        if item_id and not self.item(item_id):
+            raise ReviewError("that guidance item does not exist")
+        with self.db.connect() as conn:
+            conn.execute("UPDATE ev_questions SET status = ?, resolved_by = ?, item_id = ? WHERE id = ?",
+                         ("dismissed" if dismiss else "answered", who, item_id, qid))
+        self._audit(qid, who, "question.dismissed" if dismiss else "question.answered", item_id or "")
+        return self.db._one("SELECT * FROM ev_questions WHERE id = ?", (qid,))
+
     # ---- domain export / delete ------------------------------------------------------------------
     def export_scope(self, scope: str) -> dict:
         claims = self.db._all("SELECT * FROM ev_claims WHERE scope = ?", (scope,))
-        return {"sources": self.sources(scope, 100_000), "claims": claims, "items": self.items(scope)}
+        questions = self.db._all("SELECT * FROM ev_questions WHERE scope = ?", (scope,))
+        return {"sources": self.sources(scope, 100_000), "claims": claims, "items": self.items(scope),
+                "unanswered_questions": questions}
 
     def delete_scope(self, scope: str) -> int:
         with self.db.connect() as conn:
             n = 0
-            for t in ("ev_items", "ev_claims", "ev_sources"):
+            for t in ("ev_items", "ev_claims", "ev_sources", "ev_questions"):
                 n += conn.execute(f"DELETE FROM {t} WHERE scope = ?", (scope,)).rowcount  # noqa: S608 (fixed names)
         return n
