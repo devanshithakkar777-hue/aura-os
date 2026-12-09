@@ -22,6 +22,13 @@ from tests.m10.research_fixtures import FakeScholarly
 Q = "2020-2026 literature review of explainable MARL for personalised financial advisory, 20 real verified sources in APA"
 
 
+@pytest.fixture(autouse=True)
+def no_backoff_sleep(monkeypatch):
+    slept = []
+    monkeypatch.setattr("backend.research.sources.SLEEP", slept.append)
+    return slept
+
+
 @pytest.fixture
 def world():
     return FakeScholarly()
@@ -307,3 +314,52 @@ def test_parse_scope():
     assert (s.year_from, s.year_to, s.target, s.style) == (2020, 2026, 20, "apa")
     assert any("multi-agent reinforcement learning" in q for q in s.queries)
     assert isinstance(Scope("x"), Scope)
+
+
+def test_rate_limits_and_timeouts_are_retried_with_backoff(world, no_backoff_sleep):
+    calls = {"n": 0}
+
+    def flaky(url):
+        calls["n"] += 1
+        if "semanticscholar" in url and calls["n"] <= 2:
+            return 429, ""
+        if "openalex" in url and calls["n"] <= 3:
+            return 0, "read timeout"
+        return world(url)
+    assert SemanticScholar(flaky).search("explainable advisory", 2020, 2026, 10)
+    assert no_backoff_sleep[:2] == [1.5, 3.0]  # 429 waits longer
+    calls["n"] = 2
+    assert OpenAlex(flaky).search("explainable advisory", 2020, 2026, 10)
+
+
+def test_gives_up_after_retries_and_logs_the_error(no_backoff_sleep):
+    always = FakeScholarly(down={"semanticscholar"})
+    _, res = run(always)
+    errs = [e for e in res["log"] if e["database"] == "semanticscholar"]
+    assert errs and all("error" in e for e in errs)
+    assert len(no_backoff_sleep) == 3 * len(errs)
+    assert res["chosen"]  # the other databases still delivered
+
+
+def test_databases_are_searched_in_parallel():
+    import threading
+    import time as _t
+    world = FakeScholarly()
+    active, peak, lock = [0], [0], threading.Lock()
+
+    def slow(url):
+        with lock:
+            active[0] += 1
+            peak[0] = max(peak[0], active[0])
+        _t.sleep(0.05)
+        try:
+            return world(url)
+        finally:
+            with lock:
+                active[0] -= 1
+    t0 = _t.monotonic()
+    scope = parse_scope(Q)
+    discover(scope, default_sources(slow), regs(slow))
+    assert peak[0] >= 3  # several databases at once
+    serial = len(world.urls) * 0.05
+    assert _t.monotonic() - t0 < serial * 0.7

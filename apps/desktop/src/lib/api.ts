@@ -3,7 +3,17 @@ import type {
   Activity, Agent, Approval, ComponentsHealth, Mission, MissionEvent, MissionKind, Overview, Conversation, Memory, Metrics, Policy, Profile, Recommendation, Tool, ConverseResult, Health, Message, ModelStatus, Task, TurnResult, VoiceStatus,
 } from "./types";
 
-export const API_BASE: string = (import.meta.env.VITE_AURA_API as string | undefined) ?? "http://127.0.0.1:8765";
+/** Browser/dev only: `?apiPort=8799` points the UI at a backend on another local port (test runs next to an
+ * installed AURA on 8765). Loopback ports only; the desktop app always uses its own backend. */
+function devPortOverride(): string | null {
+  if (typeof window === "undefined" || "__TAURI_INTERNALS__" in window) return null;
+  const q = new URLSearchParams(window.location.search).get("apiPort") ?? window.sessionStorage.getItem("aura.apiPort");
+  if (!q || !/^\d{2,5}$/.test(q) || Number(q) > 65535) return null;
+  window.sessionStorage.setItem("aura.apiPort", q);
+  return `http://127.0.0.1:${q}`;
+}
+
+export const API_BASE: string = devPortOverride() ?? (import.meta.env.VITE_AURA_API as string | undefined) ?? "http://127.0.0.1:8765";
 /** Versioned API contract (backend mounts every route under /api/v1). */
 export const API_ROOT = `${API_BASE}/api/v1`;
 export const WS_ROOT = API_ROOT.replace(/^http/, "ws");

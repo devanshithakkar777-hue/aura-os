@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -52,8 +53,25 @@ def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _get_json(fetch: Fetch, url: str, name: str) -> dict | None:
+RETRY_CODES = {0, 429, 500, 502, 503, 504}  # 0 = timeout or connection error
+RETRIES = 3
+SLEEP = time.sleep  # tests replace this
+
+
+def fetch_with_retry(fetch: Fetch, url: str) -> tuple[int, str]:
+    """Back off on rate limits, timeouts and server errors (laptop run: Semantic Scholar 429s and
+    OpenAlex/Crossref read timeouts). 1 s, 2 s, 4 s, then report the error honestly."""
     code, body = fetch(url)
+    for attempt in range(RETRIES):
+        if code not in RETRY_CODES:
+            break
+        SLEEP(2 ** attempt * (1.5 if code == 429 else 1.0))
+        code, body = fetch(url)
+    return code, body
+
+
+def _get_json(fetch: Fetch, url: str, name: str) -> dict | None:
+    code, body = fetch_with_retry(fetch, url)
     if code == 404:
         return None
     if code == 429:
@@ -189,7 +207,7 @@ class Arxiv:
     def search(self, query, year_from=None, year_to=None, limit=20):
         terms = " AND ".join(f"all:{w}" for w in re.findall(r"[A-Za-z0-9-]{3,}", query)[:8])
         url = f"{self.base}?{urllib.parse.urlencode({'search_query': terms, 'max_results': str(limit), 'sortBy': 'relevance'})}"
-        code, body = self.fetch(url)
+        code, body = fetch_with_retry(self.fetch, url)
         if code != 200:
             raise SourceError(f"arxiv answered {code or 'no connection'}")
         try:

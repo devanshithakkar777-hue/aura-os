@@ -82,25 +82,39 @@ def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def discover(scope: Scope, sources: list, registries: list, per_query: int = 20) -> dict:
-    log: list[dict] = []
-    found: list[Record] = []
-    for q in scope.queries:
-        for src in sources:
+def discover(scope: Scope, sources: list, registries: list, per_query: int = 20, workers: int = 6) -> dict:
+    """Databases are searched in parallel; each database gets its queries one after another, so no single
+    provider is hammered (Semantic Scholar rate-limits anonymous callers). Results keep a fixed order."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def run_source(src) -> list[tuple[dict, list[Record]]]:
+        out = []
+        for q in scope.queries:
             entry = {"database": src.name, "query": q, "years": [scope.year_from, scope.year_to], "at": _now()}
             try:
                 hits = src.search(q, scope.year_from, scope.year_to, per_query)
                 entry["results"] = len(hits)
-                found += hits
             except SourceError as exc:
+                hits = []
                 entry["results"], entry["error"] = 0, str(exc)
+            out.append((entry, hits))
+        return out
+
+    with ThreadPoolExecutor(max_workers=max(1, len(sources))) as ex:
+        per_source = list(ex.map(run_source, sources))
+    log: list[dict] = []
+    found: list[Record] = []
+    for q_idx in range(len(scope.queries)):  # interleave: query 1 from every database first
+        for rows in per_source:
+            entry, hits = rows[q_idx]
             log.append(entry)
+            found += hits
     unique, merged = dedupe(found)
     ranked = rank(unique, scope.question)
     # verify the most relevant candidates (registry lookups cost a request each)
     pool = [r for r in ranked if r.relevance > 0][: max(scope.target * 3, 30)]
-    for r in pool:
-        verify_record(r, registries)
+    with ThreadPoolExecutor(max_workers=workers) as ex:  # registry lookups: one request per candidate
+        list(ex.map(lambda r: verify_record(r, registries), pool))
     usable = [r for r in pool if r.status in (VERIFIED, PARTIAL) and not r.retracted]
     usable.sort(key=lambda r: (r.status != VERIFIED, -r.relevance))
     chosen = usable[: scope.target]

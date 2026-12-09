@@ -1,7 +1,7 @@
 """Answer-quality eval: sends every case in evals/answer_quality.json to a RUNNING AURA (its normal
 chat API, each case in a new conversation) and scores the replies.
 
-    python scripts/eval_answers.py --label after  [--api http://127.0.0.1:8765] [--judge]
+    python scripts/eval_answers.py --label after  [--port 8799 | --api http://127.0.0.1:8799] [--judge]
     python scripts/eval_answers.py --compare evals/results/before.json evals/results/after.json
 
 Rule checks (objective): length window, required/forbidden patterns, reply language (Hinglish in
@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import time
@@ -138,7 +139,10 @@ def compare(a_path: str, b_path: str) -> int:
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--api", default="http://127.0.0.1:8765")
+    ap.add_argument("--api", default=os.environ.get("AURA_EVAL_API", ""),
+                    help="AURA base URL (default http://127.0.0.1:<--port>)")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("AURA_PORT", "8765")),
+                    help="port of the AURA to test, e.g. a second AURA_PROFILE=eval backend on 8799")
     ap.add_argument("--token", default="")
     ap.add_argument("--label", default="run")
     ap.add_argument("--out")
@@ -146,4 +150,5 @@ if __name__ == "__main__":
     ap.add_argument("--judge", action="store_true")
     ap.add_argument("--compare", nargs=2)
     a = ap.parse_args()
+    a.api = (a.api or f"http://127.0.0.1:{a.port}").rstrip("/")
     sys.exit(compare(*a.compare) if a.compare else run(a))
