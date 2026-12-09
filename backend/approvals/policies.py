@@ -61,6 +61,12 @@ POLICIES: dict[str, ActionPolicy] = {p.tool: p for p in [
                  Permission.AUTOMATIC, "low"),
     ActionPolicy("research.audit", "Check a research draft against its verified sources (offline)",
                  Permission.AUTOMATIC, "low"),
+    # Market & World Intelligence (Devanshi, 2026-12-09): read-only news/market research; the enabled
+    # news feeds receive only plain requests. No trading or brokerage tool exists.
+    ActionPolicy("market.gather", "Gather verified market news and analysis for a question (read-only)",
+                 Permission.AUTOMATIC, "low"),
+    ActionPolicy("market.audit", "Check a market answer against its sourced findings (offline)",
+                 Permission.AUTOMATIC, "low"),
     ActionPolicy("site.build", "Build a website inside the mission folder", Permission.AUTOMATIC, "low"),
     ActionPolicy("site.check", "Check a website (links, phone and laptop layout) offline", Permission.AUTOMATIC, "low"),
     ActionPolicy("site.package", "Zip an approved website for you to publish", Permission.AUTOMATIC, "low"),

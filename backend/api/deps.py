@@ -115,6 +115,8 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
     consent.register_domain("market", export=lambda: market.export_personal() | {"evidence": evidence.export_scope("market")},
                             delete=lambda: market.delete_personal())
     evals.register_provider("market_forecast", market.eval_metrics)
+    import backend.market.mission as market_mission
+    market_mission.SERVICE = market
     container = Container(settings, db, registry, router, broker, supervisor, VoiceService(settings), secrets,
                      entitlements, missions, tools, world, skills, studio, workspaces, dream, simulation, connectors,
                      BackupService(db, settings, missions), EncryptionService(db, secrets, missions),

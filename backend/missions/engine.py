@@ -593,11 +593,12 @@ class MissionEngine:
         work = [s for s in steps if s["kind"] in ("analyse", "draft")]
         final = work[-1] if work else None
         ws = Path(m["workspace_dir"])
-        if ws.is_dir() and (ws / "research" / "report.md").is_file():
-            # research: the audited report (verified bibliography), never the raw draft
-            (ws / "DELIVERABLE.md").write_text(f"# {m['title']}\n\n" + (ws / "research" / "report.md").read_text(
-                encoding="utf-8"), encoding="utf-8")
-            return "DELIVERABLE.md"
+        for audited in ("research", "market"):
+            if ws.is_dir() and (ws / audited / "report.md").is_file():
+                # research / market: the audited report (sources, audit, disclaimer), never the raw draft
+                (ws / "DELIVERABLE.md").write_text(f"# {m['title']}\n\n" + (ws / audited / "report.md").read_text(
+                    encoding="utf-8"), encoding="utf-8")
+                return "DELIVERABLE.md"
         if not final or final["status"] != "done" or not final["output"] or not ws.is_dir():
             return None
         (ws / "DELIVERABLE.md").write_text(f"# {m['title']}\n\n{final['output']}\n", encoding="utf-8")

@@ -338,11 +338,38 @@ def research_plan(objective: str, checkpoint: bool) -> MissionPlan:
     return plan
 
 
+def market_plan(objective: str, checkpoint: bool) -> MissionPlan:
+    """Market & World Intelligence: sourced findings first, an answer that may only use them, then an
+    audit that rejects unsupported numbers and citations (see backend/market/mission.py)."""
+    from backend.market.mission import DRAFT_INSTRUCTIONS, classify
+    steps = [PlannedStep(title="Gather verified news, market data and analysis", agent_id="research", kind="tool",
+                         tool="market.gather", arguments={"question": objective[:600]})]
+    if checkpoint:
+        steps.append(PlannedStep(title="Checkpoint: review the findings before the answer is written",
+                                 agent_id="executive", kind="approval", instructions="Check market/findings.json."))
+    steps.append(PlannedStep(title="Answer using only the sourced findings", agent_id="research", kind="draft",
+                             instructions=DRAFT_INSTRUCTIONS))
+    draft_idx = len(steps)
+    steps.append(PlannedStep(title="Audit every number and citation against the findings", agent_id="research",
+                             kind="tool", tool="market.audit", arguments={"from_step": draft_idx}))
+    plan = MissionPlan(title=_title(objective), steps=steps, planner="market-intelligence",
+                       assumptions=[f"Question type: {classify(objective)}.",
+                                    "Research and decision support only: no trading, no personalised advice.",
+                                    "Only plain requests go to the enabled news and data sources."])
+    plan.acceptance = default_acceptance(plan)
+    plan.acceptance.append(Criterion(id="m1", description="Every number and citation in the answer is backed by a sourced finding",
+                                     check="step_done", step=len(steps)))
+    return plan
+
+
 def make_plan(router, registry: AgentRegistry, objective: str, kind: str, checkpoint: bool) -> MissionPlan:
     if is_website_mission(objective):
         return website_plan(objective, checkpoint)
     if kind in ("research", "general") and is_academic_research(objective):
         return research_plan(objective, checkpoint)
+    from backend.market.mission import classify as market_intent
+    if kind in ("research", "analyze", "general") and market_intent(objective):
+        return market_plan(objective, checkpoint)
     if kind == "general":
         kind = infer_kind(objective)
     return model_plan(router, registry, objective, kind, checkpoint) or \
