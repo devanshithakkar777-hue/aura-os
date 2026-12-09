@@ -10,8 +10,10 @@ Turn flow:
 """
 from __future__ import annotations
 
+import logging
 import re
 from datetime import datetime
+from typing import Any
 
 from backend.agents.registry import AgentRegistry
 from backend.approvals.broker import ApprovalBroker
@@ -25,6 +27,8 @@ from backend.models.router import ModelRouter
 from backend.orchestrator import workflow
 from backend.orchestrator.planner import plan_route
 from backend.orchestrator.state import RouteDecision, TurnInput, TurnResult
+
+log = logging.getLogger("aura.supervisor")
 
 # Which agent owns each sensitive tool. The orchestrator delegates; agents never call each other's tools.
 TOOL_OWNERS = {
@@ -83,6 +87,9 @@ class Supervisor:
         self.embedder = None  # semantic memory (set by the container); keyword fallback when None
         self.mission_starter = None  # callable(objective, kind, conversation_id) -> mission, set by the container
         self.missions = None         # MissionEngine, for stop/retry from chat (set by the container)
+        # Domain intent hooks (Market, Samarthya...): register_intent(name, classify, answer). A hook whose
+        # classify(text) returns an intent may answer from its own sourced data with no model call.
+        self.intent_hooks: list[tuple[str, Any, Any]] = []
         self.workspaces = None  # Workspaces (Milestone 5): active workspace context
         self.world = None  # WorldModel (Milestone 5): confirmed people/projects/goals as context
         self.desktop = None
@@ -150,6 +157,18 @@ class Supervisor:
                                       route=route, blocked=blocked, speak_text=_speakable(note), language=language)
         mission_started: dict | None = None
         mission_req = workflow.detect_mission(turn.message)
+        if not mission_req and not detected_sensitive and self.intent_hooks:
+            hit = self._domain_answer(turn.message, cid)
+            if hit:
+                name, text = hit
+                assistant = self.db.add_message(
+                    cid, "assistant", text, agent_id=agent.id, provider="aura", model=f"domain:{name}",
+                    meta={"route": route.model_dump(), "source": turn.source, "language": language, "notes": notes,
+                          "why": {"route_reason": f"{name} intent", "agent": agent.name, "provider": "aura",
+                                  "model": f"domain:{name}"}})
+                return TurnResult(conversation_id=cid, user_message=user_msg, assistant_message=assistant,
+                                  route=route, tasks_created=tasks, blocked=blocked, speak_text=_speakable(text),
+                                  language=language)
         if mission_req and self.mission_starter is not None:
             if self.halted:
                 blocked.append("emergency stop is active: mission not started")
@@ -243,6 +262,25 @@ class Supervisor:
         return TurnResult(conversation_id=cid, user_message=user_msg, assistant_message=assistant, route=route,
                           tasks_created=tasks, approvals_requested=approvals, blocked=blocked,
                           speak_text=_speakable(text), language=language)
+
+    def register_intent(self, name: str, classify, answer) -> None:
+        """classify(text) -> intent | None; answer(text, intent, conversation_id) -> str | None (None: let the
+        normal chat path answer). Hooks run in registration order, after desktop actions and explicit missions."""
+        self.intent_hooks = [h for h in self.intent_hooks if h[0] != name] + [(name, classify, answer)]
+
+    def _domain_answer(self, text: str, cid: str) -> tuple[str, str] | None:
+        for name, classify, answer in self.intent_hooks:
+            try:
+                intent = classify(text)
+                if not intent:
+                    continue
+                out = answer(text, intent, cid)
+            except Exception as exc:  # noqa: BLE001 - a broken domain must not break chat
+                log.warning("intent hook %s failed: %s", name, exc)
+                continue
+            if out:
+                return name, out
+        return None
 
     # ------------------------------------------------------------------
     def _mission_control_turn(self, cid: str, user_msg: dict, action: str, turn: TurnInput, language: str) -> TurnResult:

@@ -325,3 +325,22 @@ def test_retry_from_chat_and_detection():
     assert detect_mission_control("hey aura, retry the last mission.") == "retry"
     assert detect_mission_control("stop the mission statement from being so long please") is None
     assert detect_mission_control("what is the mission") is None
+
+
+def test_domain_intent_hook_answers_without_a_model(settings):
+    router = WorkRouter()
+    ct = make(settings, router)
+    seen = []
+    ct.supervisor.register_intent("market", lambda t: "price" if "nifty" in t.lower() else None,
+                                  lambda t, intent, cid: seen.append((intent, cid)) or "NIFTY 50 closed at 24,000 [source: NSE]")
+
+    def broken(t):
+        raise RuntimeError("down")
+    ct.supervisor.register_intent("broken", broken, lambda *a: "never")
+    r = _turn(ct, "How did Nifty do today?")
+    assert r.assistant_message.content.startswith("NIFTY 50") and r.assistant_message.model == "domain:market"
+    assert seen == [("price", r.conversation_id)] and not router.calls
+    r2 = _turn(ct, "hello there")  # no hook matches (the broken one is skipped): normal chat path
+    assert r2.assistant_message.provider == "fake"
+    r3 = _turn(ct, "Start a mission to compare Nifty funds")  # explicit missions win over domain hooks
+    assert r3.assistant_message.model == "mission-engine"

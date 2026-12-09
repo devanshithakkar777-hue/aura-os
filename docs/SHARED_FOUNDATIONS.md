@@ -72,3 +72,11 @@ entries as ideas but must not use one as a data source until it is verified.
 HTTP: `GET /api/v1/catalogue`, `/catalogue/summary`, `/catalogue/categories`, `POST /catalogue/import`,
 `POST /catalogue/check`, `POST /catalogue/{id}/check`, `POST /catalogue/{id}/review`.
 
+## Chat intent hooks: `container.supervisor.register_intent(name, classify, answer)`
+
+`classify(text)` returns an intent or None; `answer(text, intent, conversation_id)` returns the reply text
+(from your own sourced data, no model call) or None to let normal chat answer. Hooks run after desktop actions
+and explicit "start a mission ..." requests, never for messages that queue a sensitive action, and a hook that
+raises is skipped. The reply is stored with provider `aura`, model `domain:<name>`. Register from your
+`attach()` (Samarthya) or in `deps.py` (Market: `classify` / `quick_answer`).
+
