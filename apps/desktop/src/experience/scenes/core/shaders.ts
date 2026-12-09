@@ -1,6 +1,7 @@
 // Living AURA core: simplex-noise displacement + fresnel rim + holographic scan bands.
 export const coreVertex = /* glsl */ `
 uniform float uTime;
+uniform float uFlow;
 uniform float uAmp;
 uniform float uLevel;
 varying vec3 vNormal;
@@ -32,8 +33,8 @@ float snoise(vec3 v){
 }
 
 void main(){
-  float n = snoise(normal * 1.6 + vec3(uTime * 0.35));
-  float n2 = snoise(normal * 4.0 - vec3(uTime * 0.8)) * 0.35;
+  float n = snoise(normal * 1.6 + vec3(uFlow));
+  float n2 = snoise(normal * 4.0 - vec3(uFlow * 2.3)) * 0.35;
   float disp = (n + n2) * (uAmp + uLevel * 0.35);
   vNoise = n;
   vec3 pos = position + normal * disp;

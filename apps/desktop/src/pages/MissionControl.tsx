@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Card, Workspace } from "../components/Workspace";
+import { UniverseLayout, ViewToggle, useUniverse } from "../components/UniverseLayout";
+import { sceneSelection } from "../experience/scenes/selection";
 import { Stages } from "../command/CommandHome";
 import { ACTIVE } from "../command/actions";
 import { AGENT_COLORS } from "../lib/agentMeta";
@@ -13,6 +15,10 @@ const STEP_ICON: Record<string, string> = { done: "✓", running: "◌", waiting
 /** Mission Control: every mission with its plan, live step progress, deliverables, events and receipt. */
 export function MissionControl() {
   const a = useAura();
+  const universe = useUniverse("missions");
+  const pickedStep = useSyncExternalStore(sceneSelection.subscribe, sceneSelection.getStep);
+  const stepRefs = useRef<Record<string, HTMLLIElement | null>>({});
+  useEffect(() => { if (pickedStep) stepRefs.current[pickedStep]?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [pickedStep]);
   const [filter, setFilter] = useState<"all" | "active" | "done">("all");
   const selectedId = a.focusMission ?? a.missions[0]?.id ?? null;
   const [detail, setDetail] = useState<Mission | null>(null);
@@ -46,35 +52,38 @@ export function MissionControl() {
     duration_seconds?: number; model_usage?: Record<string, number>; external_actions?: string; failures?: string[]; deliverable?: string | null;
     tests?: { tool: string; ok: boolean; summary: string }[] };
 
-  return (
-    <Workspace title="Missions" subtitle="Plan → steps with agents → checkpoints → verification → receipt. Deliverables stay in each mission's folder."
-      actions={<button className="btn" onClick={() => a.setComposer({ kind: "general", objective: "" })}>New mission</button>}>
-      <div className="grid h-full grid-cols-[280px_minmax(0,1fr)] gap-5">
+  const subtitle = "Plan → steps with agents → checkpoints → verification → receipt. Deliverables stay in each mission's folder.";
+  const actions = <>
+    <button className="btn" onClick={() => a.setComposer({ kind: "general", objective: "" })}>New mission</button>
+    <ViewToggle screen="missions" />
+  </>;
+  const listView = (
         <div className="flex min-h-0 flex-col">
-          <div className="mb-2 flex gap-1">
-            {(["all", "active", "done"] as const).map((f) => (
-              <button key={f} onClick={() => setFilter(f)} className={`pill ${filter === f ? "pill--on" : ""}`}>{f}</button>
-            ))}
-          </div>
-          <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
-            {list.map((x) => (
-              <button key={x.id} onClick={() => a.setFocusMission(x.id)}
-                className={`block w-full rounded-xl border px-3 py-2 text-left transition ${x.id === selectedId ? "border-aura-line/40 bg-aura-violet/10" : "border-white/5 bg-white/[0.02] hover:bg-white/5"}`}>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-[13px]">{x.title}</span>
-                  <span className={`status-pill status-pill--${x.status}`}>{x.status.replace("_", " ")}</span>
-                </div>
-                <div className="mt-1.5"><Stages m={x} /></div>
-                <div className="mt-1 text-[10px] text-slate-500">{x.kind} · {new Date(x.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</div>
-              </button>
-            ))}
-            {!list.length && <div className="text-xs text-slate-500">No missions yet. Start one from a card on the Command Centre or with “New mission”.</div>}
-          </div>
-        </div>
+      <div className="mb-2 flex gap-1">
+        {(["all", "active", "done"] as const).map((f) => (
+          <button key={f} onClick={() => setFilter(f)} className={`pill ${filter === f ? "pill--on" : ""}`}>{f}</button>
+        ))}
+      </div>
+      <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
+        {list.map((x) => (
+          <button key={x.id} onClick={() => a.setFocusMission(x.id)}
+            className={`block w-full rounded-xl border px-3 py-2 text-left transition ${x.id === selectedId ? "border-aura-line/40 bg-aura-violet/10" : "border-white/5 bg-white/[0.02] hover:bg-white/5"}`}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate text-[13px]">{x.title}</span>
+              <span className={`status-pill status-pill--${x.status}`}>{x.status.replace("_", " ")}</span>
+            </div>
+            <div className="mt-1.5"><Stages m={x} /></div>
+            <div className="mt-1 text-[10px] text-slate-500">{x.kind} · {new Date(x.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</div>
+          </button>
+        ))}
+        {!list.length && <div className="text-xs text-slate-500">No missions yet. Start one from a card on the Command Centre or with “New mission”.</div>}
+      </div>
+    </div>
 
-        {m ? (
+  );
+  const detailView = m ? (
           <div className="min-h-0 min-w-0 space-y-4 overflow-y-auto pr-1">
-            <div className="flex items-start justify-between gap-4">
+            <div className={`flex items-start justify-between gap-4 ${universe.on ? "flex-col" : ""}`}>
               <div>
                 <h2 className="text-lg text-white">{m.title}</h2>
                 <p className="mt-1 max-w-3xl text-xs text-slate-400">{m.objective}</p>
@@ -92,11 +101,12 @@ export function MissionControl() {
             {error && <div className="text-xs text-red-300">{error}</div>}
             {m.error && <div className="rounded-lg border border-amber-400/30 bg-amber-400/10 p-2 text-xs text-amber-100">{m.error}</div>}
 
-            <div className="grid grid-cols-1 gap-4 2xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+            <div className={`grid grid-cols-1 gap-4 ${universe.on ? "" : "2xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]"}`}>
               <Card title={`Steps · ${Math.round(m.progress * 100)}%`}>
                 <ol className="space-y-2">
                   {m.steps.map((s) => (
-                    <li key={s.id} className="flex gap-3">
+                    <li key={s.id} ref={(el) => { stepRefs.current[s.id] = el; }} onClick={() => sceneSelection.setStep(s.id === pickedStep ? null : s.id)}
+                      className={`flex cursor-default gap-3 rounded-lg p-1 ${pickedStep === s.id ? "step-hl" : ""}`} data-testid={`step-${s.idx}`}>
                       <span className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[11px] ${s.status === "done" ? "border-aura-line/60 text-aura-soft" : s.status === "running" ? "border-amber-400/70 text-amber-200 animate-pulse" : s.status === "failed" || s.status === "blocked" ? "border-red-400/60 text-red-200" : "border-white/15 text-slate-500"}`}>
                         {STEP_ICON[s.status]}
                       </span>
@@ -154,7 +164,16 @@ export function MissionControl() {
               </div>
             </Card>
           </div>
-        ) : <div className="grid place-items-center text-sm text-slate-500">Select a mission</div>}
+        ) : <div className="grid place-items-center text-sm text-slate-500">Select a mission</div>;
+  if (universe.on) {
+    return <UniverseLayout title="Missions" subtitle="The Operations Universe: every mission on one spiral. Click a mission or a step."
+      actions={actions} left={listView} right={detailView} rightLabel="Mission details" />;
+  }
+  return (
+    <Workspace title="Missions" subtitle={subtitle} actions={actions}>
+      <div className="grid h-full grid-cols-[280px_minmax(0,1fr)] gap-5">
+        {listView}
+        {detailView}
       </div>
     </Workspace>
   );

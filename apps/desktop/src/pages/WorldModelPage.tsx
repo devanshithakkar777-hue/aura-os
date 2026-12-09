@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Card, Workspace } from "../components/Workspace";
+import { UniverseLayout, ViewToggle, useUniverse } from "../components/UniverseLayout";
+import { worldData, worldSelection } from "../experience/scenes/knowledge/layout";
 import { api } from "../lib/api";
 import type { Entity, WorldGraph } from "../lib/types";
 
@@ -25,8 +27,12 @@ function layout(g: WorldGraph) {
 /** World Model: the people, projects, goals and organisations in your life, and how they connect.
  *  Items AURA extracted from chats stay dashed and unused until you confirm them. */
 export function WorldModelPage() {
-  const [g, setG] = useState<WorldGraph>({ entities: [], relations: [] });
-  const [sel, setSel] = useState<string | null>(null);
+  const universe = useUniverse("world");
+  const g = useSyncExternalStore(worldData.subscribe, worldData.get);
+  const setG = worldData.set;
+  // selection is shared with the 3D Knowledge Universe
+  const sel = useSyncExternalStore(worldSelection.subscribe, worldSelection.get);
+  const setSel = worldSelection.set;
   const [form, setForm] = useState({ type: "person" as Entity["type"], name: "", notes: "" });
   const [link, setLink] = useState({ target: "", kind: "related_to" });
   const [msg, setMsg] = useState("");
@@ -37,17 +43,16 @@ export function WorldModelPage() {
   const s = sel ? byId[sel] : null;
   const pending = g.entities.filter((e) => !e.confirmed);
 
-  return (
-    <Workspace title="World Model" subtitle="Who and what matters in your life. Confirmed items give AURA context; unconfirmed ones are ignored."
-      actions={<button className="btn" onClick={async () => {
+  const syncButton = (
+      <button className="btn" onClick={async () => {
         setMsg("Reviewing…");
         const r = await api.syncWorld().catch((e) => ({ synced_from_profile: 0, extracted_added: 0, extracted_reason: (e as Error).message }));
         setMsg(`From profile: ${r.synced_from_profile}. From chats: ${r.extracted_added} new to review${r.extracted_reason ? ` (${r.extracted_reason})` : ""}.`);
         void load();
-      }}>Update from profile & chats</button>}>
-      {msg && <div className="mb-3 text-xs text-aura-soft">{msg}</div>}
-      <div className="grid grid-cols-[1fr_360px] gap-5">
-        <div className="space-y-4">
+      }}>Update from profile & chats</button>
+  );
+  const actions = <>{syncButton}<ViewToggle screen="world" /></>;
+  const graphCard = (
           <Card className="p-2">
             {g.entities.length ? (
               <svg viewBox="0 0 600 380" className="h-[380px] w-full">
@@ -73,22 +78,21 @@ export function WorldModelPage() {
               <span className="ml-auto">dashed = waiting for your confirmation</span>
             </div>
           </Card>
-          {!!pending.length && (
+  );
+  const reviewCard = !!pending.length && (
             <Card title={`Review (${pending.length})`}>
               <div className="space-y-1.5">
                 {pending.map((e) => (
                   <div key={e.id} className="flex items-center gap-2 text-xs">
                     <span className="w-20 text-slate-500">{e.type}</span><span className="flex-1 text-slate-200">{e.name}{e.notes && <span className="text-slate-500"> · {e.notes}</span>}</span>
-                    <button className="btn btn--approve" onClick={async () => { await api.patchEntity(e.id, { confirmed: true }); void load(); }}>Confirm</button>
+                    <button className="btn btn--approve" data-sound="ui.confirm" onClick={async () => { await api.patchEntity(e.id, { confirmed: true }); void load(); }}>Confirm</button>
                     <button className="btn btn--reject" onClick={async () => { await api.deleteEntity(e.id); void load(); }}>Remove</button>
                   </div>
                 ))}
               </div>
             </Card>
-          )}
-        </div>
-        <div className="space-y-4">
-          {s && (
+          );
+  const detailCard = s && (
             <Card title={s.name}>
               <div className="text-[11px] text-slate-500">{s.type} · from {s.source} · {s.confirmed ? "confirmed" : "not confirmed"}</div>
               <textarea className="input mt-2 h-20 w-full" defaultValue={s.notes} key={s.id} placeholder="Notes"
@@ -109,11 +113,12 @@ export function WorldModelPage() {
                 <button className="btn" disabled={!link.target} onClick={async () => { await api.relate(s.id, link.target, link.kind); setLink({ ...link, target: "" }); void load(); }}>Link</button>
               </div>
               <div className="mt-3 flex gap-2">
-                {!s.confirmed && <button className="btn btn--approve" onClick={async () => { await api.patchEntity(s.id, { confirmed: true }); void load(); }}>Confirm</button>}
+                {!s.confirmed && <button className="btn btn--approve" data-sound="ui.confirm" onClick={async () => { await api.patchEntity(s.id, { confirmed: true }); void load(); }}>Confirm</button>}
                 <button className="btn btn--reject" onClick={async () => { await api.deleteEntity(s.id); setSel(null); void load(); }}>Delete</button>
               </div>
             </Card>
-          )}
+          );
+  const addCard = (
           <Card title="Add">
             <div className="space-y-2">
               <select className="input w-full" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as Entity["type"] })}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select>
@@ -122,7 +127,38 @@ export function WorldModelPage() {
               <button className="btn" disabled={!form.name.trim()} onClick={async () => { await api.addEntity(form); setForm({ ...form, name: "", notes: "" }); void load(); }}>Add</button>
             </div>
           </Card>
-        </div>
+  );
+  const message = msg && <div className="mb-3 text-xs text-aura-soft">{msg}</div>;
+
+  if (universe.on) {
+    return (
+      <UniverseLayout title="World Model" subtitle="The Knowledge Universe: you at the centre, your world in constellations. Faint wireframes wait for your confirmation."
+        actions={actions} rightLabel="Details"
+        left={<div className="space-y-3">{message}
+          <div className="flex flex-wrap gap-2 text-[10px] text-slate-400">
+            {TYPES.map((t) => <span key={t} className="flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: COLOR[t] }} />{t}</span>)}
+          </div>
+          <div className="space-y-1">
+            {g.entities.map((e) => (
+              <button key={e.id} onClick={() => setSel(e.id)} data-sound="ui.select"
+                className={`flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-[12px] ${sel === e.id ? "bg-aura-violet/15 text-white" : "text-slate-300 hover:bg-white/5"}`}>
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: e.confirmed ? COLOR[e.type] : "transparent", border: `1px dashed ${COLOR[e.type]}` }} />
+                <span className="truncate">{e.name}</span><span className="ml-auto text-[10px] text-slate-500">{e.type}</span>
+              </button>
+            ))}
+            {!g.entities.length && <div className="text-xs text-slate-500">Nothing here yet. Add someone or something on the right, or update from your profile.</div>}
+          </div>
+        </div>}
+        right={<div className="space-y-4">{reviewCard}{detailCard}{addCard}</div>} />
+    );
+  }
+  return (
+    <Workspace title="World Model" subtitle="Who and what matters in your life. Confirmed items give AURA context; unconfirmed ones are ignored."
+      actions={actions}>
+      {message}
+      <div className="grid grid-cols-[1fr_360px] gap-5">
+        <div className="space-y-4">{graphCard}{reviewCard}</div>
+        <div className="space-y-4">{detailCard}{addCard}</div>
       </div>
     </Workspace>
   );

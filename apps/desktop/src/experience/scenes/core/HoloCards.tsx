@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Html } from "@react-three/drei";
-import { ACTIONS } from "./actions";
-import type { MissionKind } from "../lib/types";
+import { ACTIONS } from "../../../command/actions";
+import type { MissionKind } from "../../../lib/types";
 
 // Two curved tiers around the orb (x, y, z, rotationY). Left: research, build, create, automate;
 // right: analyze, plan, execute, learn. The centre stays clear so the core is always visible.
@@ -26,7 +26,7 @@ export function HoloCards({ onPick, busy, counts }: {
         return (
           <Html key={a.kind} transform position={[x, y, z]} rotation={[0, ry, 0]}
             distanceFactor={4.2} zIndexRange={[6, 0]}>
-            <button className={`holo-card ${busy.has(a.kind) ? "holo-card--busy" : ""}`} onClick={() => onPick(a.kind)}
+            <button data-sound="ui.select" data-sound-hover className={`holo-card ${busy.has(a.kind) ? "holo-card--busy" : ""}`} onClick={() => onPick(a.kind)}
               aria-label={`Start a ${a.label} mission`}>
               <div className="icon text-aura-soft">{a.icon}</div>
               <div className="mt-3 text-[15px] font-semibold tracking-wide">{a.label}</div>

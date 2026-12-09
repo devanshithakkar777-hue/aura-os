@@ -39,7 +39,7 @@ export function MissionComposer() {
               and writes an execution receipt. Deliverables are files in the mission folder; nothing is sent or changed outside it.</p>
             <div className="mt-4 flex flex-wrap gap-1.5">
               {ACTIONS.map((x) => (
-                <button type="button" key={x.kind} onClick={() => setKind(x.kind)}
+                <button type="button" data-sound="ui.select" key={x.kind} onClick={() => setKind(x.kind)}
                   className={`pill ${kind === x.kind ? "pill--on" : ""}`}>{x.icon} {x.label}</button>
               ))}
             </div>
