@@ -123,6 +123,8 @@ def rename(conv_id: str, body: Rename, request: Request):
 @router.delete("/conversations/{conv_id}")
 def delete_conversation(conv_id: str, request: Request):
     ct = c(request)
+    if ct.attachments is not None:
+        ct.attachments.delete_for_conversation(conv_id)  # your files go with the conversation
     ct.db.delete_conversation(conv_id)
     ct.db.log_activity("conversation.deleted", "You deleted a conversation", detail={"conversation_id": conv_id})
     return {"ok": True}

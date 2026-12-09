@@ -31,7 +31,12 @@ Phase numbers follow `MASTER_ROADMAP.md`: 1 is Windows reliability, 2 is Mission
 | 3 | Model routing: local plus Claude, Gemini, Groq, OpenRouter, OpenAI; sensitive asks stay local | Tested in CI | `models/router.py`, `models/providers.py` | 1 (verify keys) |
 | 4 | Intent routing (answer vs research vs execute vs guidance) | Not started | new `orchestrator/intent.py` | 2 |
 | 5 | Conversational workspace (streaming, stop, edit/resend, regenerate, search, pin, archive, branch) | In progress (send, list, delete only) | `pages/ConversationPanel.tsx`, `api/routes/core.py` | 2 |
-| 6 | Uploads: files, folders, images, audio, video, with processing | Not started | new `attachments/` | 2 |
+| 6 | Uploads: files, folders, images, audio, video, with processing | In progress (backend: text, code, CSV, PDF, DOCX, XLSX, image metadata, ZIP listing; local-only by default; UI next) | `attachments/`, `api/routes/attachments.py` | 2 |
+| 6a | Time Machine undo for mission file changes | Not started | new `timemachine/` | 2 |
+| 6b | Offline-first badge | Not started | `TopBar.tsx`, `api/routes/system.py` | 2 |
+| 6c | Mission templates from her life | Not started | `missions/planner.py` | 2/5 |
+| 6d | Daily morning brief | Not started | `dream/` | 7 |
+| 6e | Phone companion for approvals | Not started | new relay/PWA | 7 |
 | 7 | Projects (Workspaces) | Tested in CI | `workspaces/`, `pages/WorkspacesPage.tsx` | 2 (extend) |
 | 8 | Mission engine: plan, steps, gates, retry, resume, cancel, receipts | Verified on Windows (basic mission) | `missions/engine.py`, `missions/planner.py` | 2 |
 | 9 | Act-observe-repair loop inside steps | Not started | `missions/engine.py` | 2 |

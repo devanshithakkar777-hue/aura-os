@@ -40,6 +40,7 @@ def research_discover(a: DiscoverArgs, ctx: ToolContext) -> ToolResult:
     sources, registries = _sources()
     res = pipeline.discover(scope, sources, registries)
     pipeline.write_workspace(ws, scope, res)
+    _record_sources(ctx, res["chosen"])
     if not res["reachable"]:
         raise ToolError("no scholarly database could be reached (check the internet connection); "
                         "AURA will not write a literature review from memory")
@@ -66,6 +67,7 @@ def research_audit(a: AuditArgs, ctx: ToolContext) -> ToolResult:
     (d / "evidence.json").write_text(json.dumps(out["evidence"], indent=2), encoding="utf-8")
     (d / "audit.json").write_text(json.dumps({k: out[k] for k in ("metrics", "rejected", "unsupported", "weak",
                                                                     "passed")}, indent=2), encoding="utf-8")
+    _record_claims(ctx, out["evidence"], out["unsupported"], chosen)
     m = out["metrics"]
     lines = [f"Audit {'passed' if out['passed'] else 'FAILED'}: {m['sources_cited']} sources cited "
              f"({m['verified_cited']} verified, {m['partial_cited']} partially verified).",
@@ -75,3 +77,49 @@ def research_audit(a: AuditArgs, ctx: ToolContext) -> ToolResult:
              f"{m['model_reference_list_replaced']}. Report completeness: {m['report_completeness']}."]
     lines += [f"- rejected {r['value']}: {r['reason']}" for r in out["rejected"][:20]]
     return ToolResult(True, "\n".join(lines), {"metrics": m, "report": "research/report.md"})
+
+
+# ---- shared Evidence & Source layer ----------------------------------------------------------------
+def _evidence(ctx: ToolContext):
+    from backend.evidence import EvidenceStore
+    return EvidenceStore(ctx.db)
+
+
+def _record_sources(ctx: ToolContext, chosen) -> None:
+    from backend.evidence import SourceIn
+    ev = _evidence(ctx)
+    for r in chosen:
+        url = f"https://doi.org/{r.doi}" if r.doi else (r.url or "")
+        if not url:
+            continue
+        ev.add_source(SourceIn(scope="research", url=url, title=r.title[:500], publisher=r.venue[:200],
+                               owner_group=r.venue[:200] or r.source, kind="academic", doi=r.doi,
+                               published_on=str(r.year) if r.year else None,
+                               access="abstract" if r.abstract else "metadata",
+                               meta={"status": r.status, "databases": r.found_in, "mission_id": ctx.mission_id,
+                                     "report_id": r.id, "retracted": r.retracted}), actor="research.discover")
+
+
+def _record_claims(ctx: ToolContext, evidence: list[dict], unsupported: list[str], chosen) -> None:
+    ev = _evidence(ctx)
+    by_id = {r.id: r for r in chosen}
+    for e in evidence:
+        srcs = []
+        for sid in e["sources"]:
+            r = by_id.get(sid)
+            url = (f"https://doi.org/{r.doi}" if r.doi else r.url) if r else ""
+            row = ctx.db._one("SELECT id FROM ev_sources WHERE scope = 'research' AND url = ?",
+                              (__import__("backend.evidence", fromlist=["canonical_url"]).canonical_url(url),)) \
+                if url else None
+            if row:
+                srcs.append(row["id"])
+        statuses = {by_id[s].status for s in e["sources"] if s in by_id}
+        status = "verified" if statuses == {"verified"} and not e.get("flag") else "partially_verified"
+        if not srcs:
+            status = "unverified"
+        ev.add_claim("research", e["claim"], srcs, status, "research.audit",
+                     {"support": e["support"], "access": e["access"], "flag": e.get("flag", ""),
+                      "mission_id": ctx.mission_id})
+    for sent in unsupported:
+        ev.add_claim("research", sent, [], "unverified", "research.audit",
+                     {"reason": "no citation", "mission_id": ctx.mission_id})

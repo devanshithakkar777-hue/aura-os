@@ -84,7 +84,8 @@ class Supervisor:
         self.mission_starter = None  # callable(objective, kind, conversation_id) -> mission, set by the container
         self.workspaces = None  # Workspaces (Milestone 5): active workspace context
         self.world = None  # WorldModel (Milestone 5): confirmed people/projects/goals as context
-        self.desktop = None  # Launcher (Phase 1): open apps and projects, then verify
+        self.desktop = None
+        self.attachments = None  # AttachmentStore (Phase 2): files you attach in a conversation
 
     # ------------------------------------------------------------------
     def handle(self, turn: TurnInput) -> TurnResult:
@@ -96,7 +97,11 @@ class Supervisor:
         cid = conv["id"]
         language = detect_language(turn.message, turn.language)
 
-        user_msg = self.db.add_message(cid, "user", turn.message, meta={"source": turn.source, "language": language})
+        linked = self.attachments.link(turn.attachment_ids, cid) if (self.attachments and turn.attachment_ids) else []
+        user_msg = self.db.add_message(cid, "user", turn.message, meta={
+            "source": turn.source, "language": language,
+            **({"attachments": [{"id": a["id"], "name": a["rel_path"], "kind": a["kind"], "status": a["status"]}
+                                for a in linked]} if linked else {})})
         self.db.log_activity(f"input.{turn.source}", f"You ({turn.source}): {turn.message[:120]}",
                              detail={"conversation_id": cid})
 
@@ -185,9 +190,21 @@ class Supervisor:
 
         system, cloud_system, why = self._system_prompt(agent.id, route, language, turn.source, notes,
                                                         turn.message, cid)
+        files_block, files_used = self.attachments.context(cid, turn.attachment_ids) if self.attachments else ("", [])
+        kwargs: dict = {"cloud_system": cloud_system}
+        if files_block:
+            system += "\n\n" + files_block
+            why["files"] = [a["rel_path"] for a in files_used]
+            share = bool(getattr(getattr(self.router, "routing", None), "share_context", False))
+            if share:
+                cloud_system += "\n\n" + files_block
+                kwargs["cloud_system"] = cloud_system
+            else:
+                kwargs["sensitive"] = True  # your files stay on this PC unless you allowed sharing context
+                why["files_local_only"] = True
         history = conversation_window(self.db, cid)
         try:
-            resp = self.router.chat(system, history, cloud_system=cloud_system)
+            resp = self.router.chat(system, history, **kwargs)
         except TypeError:  # simple routers (tests, plugins) take (system, messages) only
             resp = self.router.chat(system, history)
         text = resp.text

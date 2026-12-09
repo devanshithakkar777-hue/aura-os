@@ -118,6 +118,17 @@ def run(args) -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(res, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"\nRule score {res['rule_score']:.0%}" + (f", judge {res['judge_score']}/5" if js else "") + f"  -> {path}")
+    # the tested AURA keeps the history for its eval dashboard
+    try:
+        httpx.post(f"{args.api}/api/v1/evals/results", timeout=10, json={
+            "suite": "answer_quality", "metric": "rule_score", "value": res["rule_score"], "n": len(out),
+            "label": args.label}, headers={"Authorization": f"Bearer {args.token}"} if args.token else {})
+        for k, v in res["by_category"].items():
+            httpx.post(f"{args.api}/api/v1/evals/results", timeout=10, json={
+                "suite": "answer_quality", "metric": f"category.{k}", "value": v, "label": args.label},
+                headers={"Authorization": f"Bearer {args.token}"} if args.token else {})
+    except httpx.HTTPError:
+        print("(could not record the result on the eval dashboard)")
     return 0
 
 

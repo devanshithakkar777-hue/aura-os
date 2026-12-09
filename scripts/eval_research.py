@@ -60,6 +60,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cases", default=str(ROOT / "evals" / "research_quality.json"))
     ap.add_argument("--out", default=str(ROOT / "evals" / "results" / "research.json"))
+    ap.add_argument("--record", default="", help="AURA base URL (e.g. http://127.0.0.1:8765) to add the results "
+                                                 "to the eval dashboard")
+    ap.add_argument("--label", default="live")
     a = ap.parse_args(argv)
     spec = json.loads(Path(a.cases).read_text(encoding="utf-8"))
     regs, srcs = [Crossref(), OpenAlex()], default_sources()
@@ -81,6 +84,20 @@ def main(argv: list[str] | None = None) -> int:
               f"{t['partial']}), precision {t['citation_precision']}, retrieval {t['retrieval_success']}, "
               f"{t['seconds']} s{'; errors: ' + '; '.join(t['errors'][:3]) if t['errors'] else ''}")
     print(f"Acceptance: {out['summary']['acceptance']} (fabricated marked verified: {fabricated}). Saved {a.out}")
+    if a.record:
+        import httpx
+        rows = [("citation_cases_passed", sum(c["passed"] for c in cites) / len(cites), len(cites), True),
+                ("fabricated_marked_verified", fabricated, len(cites), False)]
+        for t in topics:
+            if t["citation_precision"] is not None:
+                rows += [(f"{t['id']}.citation_precision", t["citation_precision"], t["usable"], True),
+                         (f"{t['id']}.usable_vs_target", t["usable"] / t["target"], t["target"], True),
+                         (f"{t['id']}.retrieval_success", t["retrieval_success"], len(t["sources"]), True)]
+        for metric, value, n, hib in rows:
+            httpx.post(f"{a.record.rstrip('/')}/api/v1/evals/results", timeout=10,
+                       json={"suite": "research", "metric": metric, "value": value, "n": n, "label": a.label,
+                             "higher_is_better": hib})
+        print(f"Recorded {len(rows)} metrics on the eval dashboard.")
     return 1 if fabricated else 0
 
 
