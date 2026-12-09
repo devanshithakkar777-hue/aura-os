@@ -61,3 +61,14 @@ HTTP: `GET /api/v1/evals/dashboard`, `POST /api/v1/evals/results`.
   `evals.register_provider("market_forecast", ...)`.
 - Keep domain-specific tables in your own store if you need them, but sources, claims, reviewed content and
   consent go through these classes so one audit log, one consent screen and one export exist.
+
+## API discovery catalogue: `backend/gateway` (`container.catalogue`, class `ApiCatalogue`)
+
+Candidate data sources from public-apis. `search(q, category, verified_only=True)` returns only entries whose
+documentation answered within 30 days AND whose terms a named person reviewed as OK. `check(id)` /
+`check_many(category=...)` fetch docs pages (public addresses only) and scan for terms, licence and pricing
+links; `review_terms(id, reviewer, status, note, terms_url)` is person-only. Domains may browse unverified
+entries as ideas but must not use one as a data source until it is verified.
+HTTP: `GET /api/v1/catalogue`, `/catalogue/summary`, `/catalogue/categories`, `POST /catalogue/import`,
+`POST /catalogue/check`, `POST /catalogue/{id}/check`, `POST /catalogue/{id}/review`.
+
