@@ -271,7 +271,7 @@ FEATURES: list[Feature] = [
     F("ask", "core", "Ask: retrieval-only sourced answers, refusal when unsourced, 50-question eval set", "README",
       f"{API}services/ask.py; routers/public.py POST /v1/ask; tests/eval_ask_set.py", "built", "AURA chat (generative)",
       "AURA Core chat, 'Samarthya sourced' mode", "partial", ("content", "review"), f"{T}test_shared.py",
-      "Engine and the full 50-question eval set ported; answers from published shared-layer items only (tested end to end). Nothing is published yet, so it refuses. Not yet in AURA chat."),
+      "Engine and the full 50-question eval set ported; answers from published shared-layer items only (tested end to end). Nothing is published yet, so it refuses. Wired into AURA chat: messages naming Samarthya get strict sourced answers (never the model); ordinary career questions are answered only when reviewed content covers them."),
     F("unanswered", "core", "Unanswered questions list (text only, no identity)", "README", f"{API}services/ask.py record_unanswered; GET /v1/admin/unanswered",
       "built", "-", "Shared Evidence layer", "partial", (), f"{T}test_shared.py",
       "Recorded in the shared layer's identity-free unanswered list (ev_questions); GET /api/v1/samarthya/unanswered. No screen yet."),

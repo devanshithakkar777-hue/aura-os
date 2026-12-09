@@ -107,6 +107,10 @@ Details: [SAMARTHYA_PRIVACY_AND_CONSENT_MODEL.md](SAMARTHYA_PRIVACY_AND_CONSENT_
 - **General mode**: AURA's normal chat, clearly labelled as general, with Samarthya's guardrails (no diagnosis, no
   medical, legal or financial advice, crisis hand-off) carried over from Samarthya `services/safety.py` in a later increment.
 - Samarthya content reaches the companion only as published Items; personal context only through the consent gate.
+- Wiring (supervisor.register_intent, `shared.chat_hook`): a message that names Samarthya ("Samarthya, what does a data
+  analyst need?") is answered in strict sourced mode, refusals included, with no model call. An ordinary career question is
+  answered by Samarthya only when published, reviewed content covers it, with sources listed; otherwise AURA's general chat
+  answers as usual. Nothing is claimed while nothing is published.
 
 ## 7. Agents
 
@@ -135,7 +139,8 @@ Delivered:
 - increment 2: the four-answer fit engine (published roles only, never one score), resume gap analysis, resume defence
   (5 levels, study / practice / simulation, six shown-or-not-yet-shown checks, adaptive follow-up), all stateless;
 - the parity data, the generated matrix and `/api/v1/samarthya/capabilities`;
-- 113 tests in `tests/samarthya`.
+- sourced Ask in AURA chat through the supervisor intent hook;
+- 115 tests in `tests/samarthya`.
 
 No personal records are stored yet, nothing leaves the machine, no draft is shown as a fact, Samarthya adds no tables of
 its own, and the AURA chat, agents and screens do not use Samarthya yet. Order of the rest:

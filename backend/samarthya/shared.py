@@ -14,6 +14,7 @@ source + last_verified required) and keeps the one audit log.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import replace
 from datetime import date
 from typing import Any
@@ -197,3 +198,45 @@ def attach(app, container) -> None:
         return n
 
     consent.register_domain(SCOPE, export=lambda: ev.export_scope(SCOPE), delete=_delete)
+
+    sup = getattr(container, "supervisor", None)
+    if sup is not None and hasattr(sup, "register_intent"):
+        classify, answer = chat_hook(shared)
+        sup.register_intent(SCOPE, classify, answer)
+
+
+EXPLICIT = re.compile(r"\b(samarthya|sourced answer|with sources only)\b", re.I)
+
+
+def chat_hook(shared: SharedEvidence):
+    """Samarthya's strict sourced mode inside AURA chat (supervisor.register_intent).
+
+    * "explicit": the message names Samarthya ("Samarthya, what does a data analyst need?"). Samarthya
+      answers in strict sourced mode, refusals included; the general model never answers it.
+    * "career": an ordinary career or education question. Samarthya answers only when published, reviewed
+      content covers it; otherwise it returns None and AURA's general chat answers, labelled as general.
+    """
+    from backend.samarthya import ask as ask_engine
+
+    def classify(text: str) -> str | None:
+        if EXPLICIT.search(text):
+            return "explicit"
+        items = shared.items()
+        if not items:  # nothing published: never claim ordinary chat
+            return None
+        # only claim an ordinary message when reviewed content really answers it
+        return "career" if ask_engine.answer(items, text)["answered"] else None
+
+    def answer(text: str, intent: str, conversation_id: str) -> str | None:
+        question = EXPLICIT.sub(" ", text).strip(" ,:;-") or text
+        out = ask_engine.answer(shared.items(), question)
+        if not out["answered"]:
+            if out.get("reason") in ("no_match", "weak_match", "gap"):
+                shared.record_unanswered(SCOPE, "", question[:300])
+            return f"Samarthya (sourced answers only): {out['answer']}" if intent == "explicit" else None
+        cites = "; ".join(f"{c['title']}: {c['source']['publisher'] if c['source'] else 'no source'}, "
+                          f"checked {c['last_verified']}{' (may be out of date)' if c['stale'] else ''}"
+                          for c in out["citations"])
+        return f"Samarthya (sourced answer from reviewed content): {out['answer']}\n\nSources: {cites}"
+
+    return classify, answer

@@ -100,3 +100,34 @@ def test_consent_journal_scope_is_sensitive_and_delete_wipes_domain(client, cont
     assert container.evidence.items("samarthya") == []
     assert not c.allowed("career", "samarthya.resume") and not c.allowed("personal", "wellness.samarthya_journal")
     assert "samarthya" in client.get("/api/v1/consent/domains").json()
+
+
+def _publish_mining(client):
+    _import(client)
+    sec = _find(client, "sector", "mining")
+    client.post(f"{C}/content/{sec['id']}/submit", json={"editor": ED})
+    client.post(f"{C}/content/{sec['id']}/approve", json={"reviewer": RV})
+
+
+def test_chat_explicit_samarthya_is_strict_and_never_goes_to_the_model(client, fake_router):
+    r = client.post("/api/v1/chat", json={"message": "Samarthya, how much will a data analyst earn?"})
+    assert r.status_code == 200, r.text
+    text = r.json()["assistant_message"]["content"]
+    assert text.startswith("Samarthya (sourced answers only):") and "can't predict" in text
+    r = client.post("/api/v1/chat", json={"message": "Samarthya: what is quantum chromodynamics?"})
+    assert "I do not have a sourced answer" in r.json()["assistant_message"]["content"]
+    assert fake_router.calls == []
+
+
+def test_chat_answers_career_questions_from_published_content_with_sources(client, fake_router):
+    # nothing published: ordinary chat is untouched
+    client.post("/api/v1/chat", json={"message": "What skills do I need for the mining sector?"})
+    assert len(fake_router.calls) == 1
+    _publish_mining(client)
+    r = client.post("/api/v1/chat", json={"message": "Tell me about the Mining and quarrying sector"})
+    msg = r.json()["assistant_message"]
+    assert msg["content"].startswith("Samarthya (sourced answer") and "Sources:" in msg["content"]
+    assert msg["model"] == "domain:samarthya"
+    # a career-shaped question with no sourced answer falls back to general chat
+    client.post("/api/v1/chat", json={"message": "What skills do I need to become an astronaut?"})
+    assert len(fake_router.calls) == 2
