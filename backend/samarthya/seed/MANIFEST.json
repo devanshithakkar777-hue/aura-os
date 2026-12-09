@@ -1,0 +1,22 @@
+{
+  "origin_repo": "devanshithakkar777-hue/Samarthya",
+  "origin_commit": "0fb06f0e927165f6a8f90e28adbcb0c4c157c11b",
+  "origin_path": "content/imports/",
+  "copied_on": "2026-12-09",
+  "status": "ALL ROWS ARE UNREVIEWED DRAFTS. Nothing here is published or verified by a second person.",
+  "files": {
+    "enrich_councils.csv": "0abcff2afd3f7f2262ec3deebad0aaed2bab3d9ca877329c2b3058ab4ae5fcdd",
+    "enrich_professional.csv": "c3810c42e17c35149dccf5efb9f4b3c476af1f04a26c93c153187a05dc14d5ba",
+    "lessons.csv": "b0bf860b7dad886ac596de523e90c58aaf0ead943683853823f41a878a67dfe6",
+    "library_items.csv": "cad0833851ec2cf7e2fa9d55124699d8d801d777b8be114b156187be8950e674",
+    "opportunities.csv": "3f71b45ec04134a15cc4767178ac434a361ec786ffd7833e7dc72d4d0d953b8d",
+    "pathways.csv": "74d8af3c0be5b9eb4757bb2d0e2bde7d0904a3a4e08e5330044987eb6ad4afdb",
+    "pathways_tables.csv": "98f314fa60f4f1b82412390273576d9ac58f6e96e11e21fe0d9b7eeb47be0948",
+    "practical_tools.csv": "ffcb6a97bb68c5a03fb4fe5d29df91d01d0b6548ea4e4b7ec8d8d97ca321eb48",
+    "qualifications.csv": "e48a101c7147d228d4f1aad257257f2f48b76c603a9e60ee0bf484278e74d1da",
+    "roles.csv": "75b0a141d0c98eaf3dbb383859c1b93d26c3c7a3f51b01f41ba5b44e57e7371c",
+    "sectors.csv": "9283a690ec3d5633d9fc810ef471c088d52d92332ff3850414e405f2dfb3c1af",
+    "ugc_streams.csv": "6cb8b5b362de0b22c5f0442e51111fad00ed2aaad5686b3142158a07d4ae54fc",
+    "wellness_resources.csv": "6e42cd523d2641791627c36a6c55bb39d5e6216a7d9ad42ee86ac6980d606260"
+  }
+}
