@@ -1,0 +1,272 @@
+"""Samarthya domain API under /api/v1/samarthya.
+
+Increment 1: deterministic tools (calculators, scam checker), strict sourced Ask, the read-only
+draft catalogue and the honest capability matrix. Nothing here stores personal data, sends anything
+outside the machine, or shows a draft as a fact.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, Body, HTTPException, Query, Request
+from pydantic import BaseModel, Field
+
+from backend.samarthya import ask as ask_engine
+from backend.samarthya import calc, catalogue, parity, scam
+from backend.samarthya.ports import AGGREGATE_MIN_K, SCOPES, SENSITIVE, DenyAll, NoEvidenceYet
+
+router = APIRouter(prefix="/samarthya", tags=["samarthya"])
+DOMAIN = "samarthya"
+
+_CALCS = {"emi": calc.emi, "growth": calc.compound, "inflation": calc.real_value, "budget": calc.budget,
+          "goal": calc.savings_goal, "ctc": calc.ctc, "offers": calc.offer_compare}
+
+PRINCIPLES = [
+    "Every factual career and education claim has a source and a date.",
+    "Fit stays four separate answers (degree, interests, readiness, hiring pages), never one score.",
+    "Requirement tiers: required, commonly preferred, recommended, stand-out.",
+    "Nothing is published without a second person's review; an AI can never be that reviewer.",
+    "Application links go to official hiring pages only.",
+    "No public leaderboards and no manipulative streaks.",
+    "Personal data is private by default; export and deletion are always available.",
+    "Institution and pay aggregates need explicit consent and a group of at least 10.",
+    "Internal badges are not accredited qualifications.",
+    "No automated verdict that someone is or is not qualified; no invented salaries, guarantees or placement promises.",
+    "Wellness tools never diagnose and never act as a therapist.",
+    "Reduced-motion and accessible 2D paths for everything 3D.",
+]
+
+
+def _evidence(request: Request):
+    return getattr(request.app.state, "samarthya_evidence", None) or NoEvidenceYet()
+
+
+def _consent(request: Request):
+    return getattr(request.app.state, "samarthya_consent", None) or DenyAll()
+
+
+@router.get("")
+def overview(request: Request) -> dict[str, Any]:
+    published = len(_evidence(request).items(DOMAIN))
+    return {
+        "name": "Samarthya", "motto": "Every potential deserves an opportunity",
+        "destinations": [{"key": k, "name": v} for k, v in parity.DESTINATIONS.items() if k != "core"],
+        "principles": PRINCIPLES,
+        "published_items": published,
+        "storage": "shared AURA Evidence layer" if published else "waiting for AURA's shared Evidence & Source layer",
+        "parity": parity.summary(),
+        "catalogue": catalogue.summary(),
+    }
+
+
+@router.get("/capabilities")
+def capabilities(destination: str | None = None, integration: str | None = None) -> dict[str, Any]:
+    rows = [f.as_dict() for f in parity.FEATURES
+            if (destination is None or f.destination == destination) and (integration is None or f.integration == integration)]
+    return {"summary": parity.summary(), "features": rows,
+            "legend": {"integration": "none / partial (logic ported + tested, no screen or store) / integrated (none yet)",
+                       "verified_windows": "false for all until the laptop checks run", "release_ready": "false for all"}}
+
+
+@router.post("/calc/{name}")
+def calculate(name: str, body: dict = Body(...)) -> dict[str, Any]:
+    fn = _CALCS.get(name)
+    if fn is None:
+        raise HTTPException(404, "Unknown calculator")
+    try:
+        out = fn(**body)
+    except (ValueError, TypeError) as e:
+        raise HTTPException(422, str(e) if isinstance(e, ValueError) else "Some values are missing or not numbers") from e
+    return {**out, "disclaimer": "Arithmetic with stated assumptions. Not tax, legal or financial advice."}
+
+
+class ScamIn(BaseModel):
+    text: str = Field(min_length=10, max_length=5000)
+
+
+@router.post("/scam-check")
+def scam_check(body: ScamIn) -> dict[str, Any]:
+    return scam.check(body.text)  # nothing pasted is stored or logged
+
+
+class AskIn(BaseModel):
+    question: str = Field(min_length=3, max_length=300)
+
+
+@router.post("/ask")
+def ask(body: AskIn, request: Request) -> dict[str, Any]:
+    ev = _evidence(request)
+    out = ask_engine.answer(ev.items(DOMAIN), body.question)
+    if not out["answered"] and out.get("reason") in ("no_match", "weak_match", "gap"):
+        ev.record_unanswered(DOMAIN, ask_engine.normalize_unanswered(body.question), body.question[:300])
+    out["label"] = "Samarthya sourced answer: published, reviewed content only"
+    return out
+
+
+@router.get("/catalogue")
+def catalogue_summary() -> dict[str, Any]:
+    return catalogue.summary()
+
+
+@router.get("/catalogue/{kind}")
+def catalogue_items(kind: str, q: str = Query("", max_length=100), limit: int = Query(50, ge=1, le=200),
+                    offset: int = Query(0, ge=0)) -> dict[str, Any]:
+    items = catalogue.by_kind(kind)
+    if not items:
+        raise HTTPException(404, "Unknown content type")
+    if q.strip():
+        words = q.lower().split()
+        items = [i for i in items if all(w in (catalogue.item_view(i)["title"] + " " + i.slug).lower() for w in words)]
+    page = items[offset: offset + limit]
+    return {"kind": kind, "total": len(items), "notice": "Editorial view of unreviewed drafts. Not facts; do not rely on them.",
+            "items": [catalogue.item_view(i) for i in page]}
+
+
+@router.get("/privacy")
+def privacy(request: Request) -> dict[str, Any]:
+    gate = _consent(request)
+    from backend.samarthya.shared import AGENTS
+    return {"scopes": [{"scope": sc, "what": w, "sensitive": sc in SENSITIVE,
+                        "shared_with_agents": [a for a in AGENTS if gate.allowed(sc, a)]} for sc, w in SCOPES.items()],
+            "aggregate_min_k": AGGREGATE_MIN_K,
+            "grant_or_revoke": "POST/DELETE /api/v1/consent/grants (you only; agents can never grant themselves)",
+            "stored_personal_data": "none yet: personal records arrive in a later increment, under these scopes",
+            "export": "GET /api/v1/samarthya/export", "delete": "POST /api/v1/samarthya/delete"}
+
+
+def _consent_store(request: Request):
+    return getattr(request.app.state.container, "consent", None)
+
+
+@router.get("/export")
+def export(request: Request) -> dict[str, Any]:
+    c = _consent_store(request)
+    if c is None or DOMAIN not in c.domains():
+        return {"domain": DOMAIN, "data": {}, "note": "Shared consent layer not available."}
+    return c.export_domain(DOMAIN)
+
+
+class DeleteIn(BaseModel):
+    confirm: str
+
+
+@router.post("/delete")
+def delete(body: DeleteIn, request: Request) -> dict[str, Any]:
+    if body.confirm != "DELETE SAMARTHYA":
+        raise HTTPException(422, "Type DELETE SAMARTHYA to confirm")
+    c = _consent_store(request)
+    if c is None or DOMAIN not in c.domains():
+        return {"deleted": 0}
+    n = c.delete_domain(DOMAIN)
+    return {"deleted": n, "note": "All Samarthya content, sources and grants in this AURA profile were removed. "
+                                  "Backups taken earlier still hold them until they rotate out (7 daily)."}
+
+
+# ---- editorial workspace on the shared Evidence layer --------------------------------------------
+
+def _shared(request: Request):
+    from backend.samarthya.shared import SharedEvidence
+    ev = _evidence(request)
+    if not isinstance(ev, SharedEvidence):
+        raise HTTPException(503, "The shared Evidence layer is not available")
+    return ev
+
+
+def _wf(fn, *a, **kw):
+    from backend.evidence.store import ReviewError
+    from backend.samarthya.workflow import WorkflowError
+    try:
+        return fn(*a, **kw)
+    except WorkflowError as e:
+        raise HTTPException(e.code, e.message) from e
+    except ReviewError as e:
+        raise HTTPException(403, str(e)) from e
+
+
+class PersonIn(BaseModel):
+    name: str = Field(min_length=2, max_length=80, description="Your name, or the named reviewer's")
+    role: str = Field("editor", pattern="^(editor|reviewer)$")
+
+
+class ImportIn(BaseModel):
+    editor: PersonIn
+
+
+@router.post("/content/import")
+def import_drafts(body: ImportIn, request: Request) -> dict[str, Any]:
+    """Copy Samarthya's draft catalogue into the shared Evidence layer, as drafts only. Safe to repeat."""
+    ev = _shared(request)
+    actor = f"person:{body.editor.name}"
+    out = _wf(ev.import_drafts, actor)
+    request.app.state.container.db.log_activity("samarthya.import", f"Imported {out['added']} Samarthya drafts",
+                                                detail=out)
+    return {**out, "status_of_imported": "draft", "note": "Nothing was published. Each item needs a source check, "
+            "submission and approval by a different named reviewer."}
+
+
+@router.get("/content")
+def content(request: Request, status: str | None = Query(None, pattern="^(draft|in_review|published|unpublished)$"),
+            kind: str | None = None, q: str = Query("", max_length=100), limit: int = Query(50, ge=1, le=200),
+            offset: int = Query(0, ge=0)) -> dict[str, Any]:
+    ev = _shared(request)
+    rows = [r for r in ev.rows(status) if kind is None or r["kind"] == kind]
+    if q.strip():
+        words = q.lower().split()
+        rows = [r for r in rows if all(w in r["title"].lower() for w in words)]
+    return {"total": len(rows), "items": [ev.view(r) for r in rows[offset: offset + limit]]}
+
+
+def _actor(p: PersonIn):
+    from backend.evidence.store import _is_agent
+    from backend.samarthya.workflow import Actor
+    name = p.name.strip()
+    # "Claude", "AURA", "agent:career"... are agents: they may draft, never submit or review.
+    return Actor(id=f"person:{name}", name=f"person:{name}", role=p.role, is_ai=_is_agent(name))  # type: ignore[arg-type]
+
+
+class SubmitIn(BaseModel):
+    editor: PersonIn
+    last_verified: str | None = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class ReviewIn(BaseModel):
+    reviewer: PersonIn
+    reason: str = Field("", max_length=500)
+
+
+@router.post("/content/{item_id}/submit")
+def submit(item_id: str, body: SubmitIn, request: Request) -> dict[str, Any]:
+    from datetime import date
+    ev = _shared(request)
+    lv = date.fromisoformat(body.last_verified) if body.last_verified else None
+    return ev.view(_wf(ev.submit, item_id, _actor(body.editor), lv))
+
+
+@router.post("/content/{item_id}/{action}")
+def review(item_id: str, action: str, body: ReviewIn, request: Request) -> dict[str, Any]:
+    ev = _shared(request)
+    if body.reviewer.role != "reviewer":
+        raise HTTPException(403, "Only a reviewer can do this")
+    who = _actor(body.reviewer)
+    if action == "approve":
+        row = _wf(ev.approve, item_id, who)
+    elif action == "reject":
+        row = _wf(ev.reject, item_id, who, body.reason or "sent back")
+    elif action == "unpublish":
+        row = _wf(ev.unpublish, item_id, who, body.reason or "unpublished")
+    elif action == "verify":
+        row = _wf(ev.verify, item_id, who)
+    else:
+        raise HTTPException(404, "Unknown action")
+    return ev.view(row)
+
+
+@router.get("/content/{item_id}/audit")
+def audit(item_id: str, request: Request) -> dict[str, Any]:
+    ev = _shared(request)
+    return {"audit": _wf(ev.audit, item_id)}
+
+
+@router.get("/stale")
+def stale(request: Request) -> dict[str, Any]:
+    return {"stale_days": 180, "items": _shared(request).stale()}

@@ -44,6 +44,12 @@ def create_app(container: Container | None = None) -> FastAPI:
     for r in (core.router, tasks.router, approvals.router, voice.router, system.router, profile.router, missions.router, tools.router, m5.router, connectors.router, backups.router, backups.encryption_router, backups.updates_router, desktop.router, attachments.router, foundations.router):
         app.include_router(r, prefix=API_PREFIX)
 
+    # Samarthya domain (education, careers, growth). Own module, own prefix: /api/v1/samarthya.
+    from backend.samarthya.api import router as samarthya_router
+    from backend.samarthya.shared import attach as samarthya_attach
+    app.include_router(samarthya_router, prefix=API_PREFIX)
+    samarthya_attach(app, container)  # content on the shared Evidence layer, export/delete via consent
+
     install_error_handlers(app)
 
     @app.middleware("http")
