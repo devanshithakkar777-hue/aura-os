@@ -61,13 +61,35 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** Files picked, dropped or from a folder (path = folder-relative path when a folder was chosen). */
+export interface PickedFile { file: File; path: string }
+
+export interface Attachment {
+  id: string; conversation_id: string | null; upload_id: string; name: string; rel_path: string; mime: string;
+  kind: string; size: number; status: "ready" | "unsupported" | "error" | "skipped"; detail: string; chars: number;
+}
+export interface UploadResult { upload_id: string; attachments: Attachment[]; summary: Record<string, number> }
+
+async function upload(files: PickedFile[], conversationId?: string | null): Promise<UploadResult> {
+  const form = new FormData();
+  for (const f of files) form.append("files", f.file, f.path || f.file.name);
+  const q = conversationId ? `?conversation_id=${encodeURIComponent(conversationId)}` : "";
+  // no Content-Type header: the browser sets the multipart boundary itself
+  const res = await fetch(`${API_ROOT}/attachments${q}`, { method: "POST", body: form, headers: await authHeaders() });
+  if (!res.ok) throw await toError(res);
+  return res.json() as Promise<UploadResult>;
+}
+
 export const api = {
+  uploadFiles: upload,
+  deleteAttachment: (id: string) => req<{ ok: boolean }>(`/attachments/${id}`, { method: "DELETE" }),
+  conversationAttachments: (id: string) => req<Attachment[]>(`/conversations/${id}/attachments`),
   health: () => req<Health>("/health"),
   components: () => req<ComponentsHealth>("/health/components"),
   agents: () => req<Agent[]>("/agents"),
   models: () => req<ModelStatus>("/models/status"),
-  chat: (message: string, conversation_id?: string | null, agent_id?: string | null) =>
-    req<TurnResult>("/chat", { method: "POST", body: JSON.stringify({ message, conversation_id, agent_id }) }),
+  chat: (message: string, conversation_id?: string | null, agent_id?: string | null, attachment_ids: string[] = []) =>
+    req<TurnResult>("/chat", { method: "POST", body: JSON.stringify({ message, conversation_id, agent_id, attachment_ids }) }),
   conversations: () => req<Conversation[]>("/conversations"),
   messages: (id: string) => req<Message[]>(`/conversations/${id}/messages`),
   deleteConversation: (id: string) => req<{ ok: boolean }>(`/conversations/${id}`, { method: "DELETE" }),
