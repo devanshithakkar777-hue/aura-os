@@ -247,7 +247,7 @@ export interface WatchStatus {
 }
 
 export interface ModelRouting {
-  routing: { local_model: string; cloud: string; cloud_for: "hard" | "all" | "fallback"; share_context: boolean; models: Record<string, string>; num_ctx: number };
+  routing: { local_model: string; cloud: string; cloud_for: "hard" | "all" | "fallback"; share_context: boolean; models: Record<string, string>; num_ctx: number; gateway_url?: string };
   default_local_model: string; free_tier_notice: string;
-  providers: { id: string; label: string; model: string; default_model: string; key_set: boolean; cooling_down: boolean; free: boolean; key_url: string; note: string; secret: string }[];
+  providers: { id: string; label: string; model: string; default_model: string; key_set: boolean; cooling_down: boolean; free: boolean; key_url: string; note: string; secret: string; base_url?: string }[];
 }

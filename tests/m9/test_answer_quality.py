@@ -120,7 +120,7 @@ def test_routing_persists_and_api(settings):
     from backend.api.main import create_app
     client = TestClient(create_app(build_container(settings, secrets=SecretStore("t", use_keyring=False))))
     st = client.get("/api/v1/models/routing").json()
-    assert {p["id"] for p in st["providers"]} == {"claude", "gemini", "groq", "openrouter", "openai"}
+    assert {p["id"] for p in st["providers"]} == {"claude", "gemini", "groq", "openrouter", "gateway", "openai"}
     assert "Free tiers" in st["free_tier_notice"]
     assert client.put("/api/v1/models/routing", json={"cloud": "nope"}).status_code == 400
     out = client.put("/api/v1/models/routing", json={"cloud": "groq", "models": {"groq": "llama-3.3-70b-versatile"}}).json()

@@ -5,6 +5,7 @@
   chose in Settings, if you added a key: Claude, or a free one (Gemini, Groq, OpenRouter).
 - Sensitive requests (passwords, bank, health, ID numbers...) never leave the PC.
 - Cloud models get no profile, memory or World Model facts unless you turn that on.
+- A local gateway (FreeLLMAPI, OmniRoute) counts as a cloud model: it forwards to third parties.
 - Any failure or rate limit falls through to the next option, ending with local, then offline,
   so AURA always answers and says which model it used.
 """
@@ -16,12 +17,12 @@ import time
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from backend.config.settings import Settings
 from backend.models.base import ChatMessages, ModelResponse, ProviderError
 from backend.models.ollama import OllamaProvider
-from backend.models.providers import CLOUD_ORDER, PRESETS, CloudProvider, OfflineProvider
+from backend.models.providers import CLOUD_ORDER, PRESETS, CloudProvider, OfflineProvider, is_loopback_url
 from backend.models import quality
 
 log = logging.getLogger("aura.models")
@@ -29,11 +30,20 @@ log = logging.getLogger("aura.models")
 
 class Routing(BaseModel):
     local_model: str = ""                       # "" = settings.ollama_model
-    cloud: str = Field("auto", pattern=r"^(auto|off|claude|gemini|groq|openrouter|openai)$")
+    cloud: str = Field("auto", pattern=r"^(auto|off|claude|gemini|groq|openrouter|gateway|openai)$")
     cloud_for: str = Field("hard", pattern=r"^(hard|all|fallback)$")  # which requests may use the cloud
     share_context: bool = False                 # send profile/memory facts to cloud models
     models: dict[str, str] = Field(default_factory=dict)  # preset id -> model override
     num_ctx: int = Field(8192, ge=2048, le=32768)
+    gateway_url: str = PRESETS["gateway"].base_url  # local OpenAI-compatible gateway; must be on this PC
+
+    @field_validator("gateway_url")
+    @classmethod
+    def _gateway_local(cls, v: str) -> str:
+        v = (v or "").strip() or PRESETS["gateway"].base_url
+        if not is_loopback_url(v):
+            raise ValueError("the gateway address must be on this PC, for example http://127.0.0.1:3001/v1")
+        return v
 
 
 class ModelRouter:
@@ -49,6 +59,7 @@ class ModelRouter:
                                api_key={"claude": settings.anthropic_api_key,
                                         "openai": settings.openai_api_key}.get(pid, "") if secrets is None else "")
             for pid, p in PRESETS.items()}
+        self.cloud["gateway"].base_url = self.routing.gateway_url
         self.offline = OfflineProvider()
         self._ollama_cache: tuple[float, bool] = (0.0, False)
 
@@ -84,6 +95,8 @@ class ModelRouter:
         self._ollama_cache = (0.0, False)
         for pid, p in self.cloud.items():
             p.model = r.models.get(pid) or self._legacy_model(pid) or PRESETS[pid].model
+        self.cloud["gateway"].base_url = r.gateway_url
+        self.cloud["gateway"].cooldown.until = 0.0
         return self.routing_status()
 
     # ---- provider choice ---------------------------------------------------------------------------
@@ -147,9 +160,10 @@ class ModelRouter:
         return {"routing": self.routing.model_dump(), "default_local_model": self.settings.ollama_model,
                 "providers": [{"id": p.id, "label": p.label, "model": self.cloud[p.id].model, "default_model": p.model,
                                "key_set": bool(self.cloud[p.id].api_key), "cooling_down": self.cloud[p.id].cooldown.cooling(),
-                               "free": p.free, "key_url": p.key_url, "note": p.note, "secret": p.secret}
+                               "free": p.free, "key_url": p.key_url, "note": p.note, "secret": p.secret,
+                               **({"base_url": self.cloud[p.id].base_url} if p.local_gateway else {})}
                               for p in PRESETS.values()],
-                "free_tier_notice": "Free tiers (Gemini, Groq, OpenRouter) may use what you send to improve their "
+                "free_tier_notice": "Free tiers (Gemini, Groq, OpenRouter, and whatever a local gateway forwards to) may use what you send to improve their "
                                     "models. AURA keeps sensitive requests on this PC and, unless you allow it, "
                                     "sends cloud models no profile or memory facts."}
 
