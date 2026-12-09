@@ -25,6 +25,7 @@ from backend.models.router import ModelRouter
 from backend.orchestrator import workflow
 from backend.orchestrator.planner import plan_route
 from backend.orchestrator.state import RouteDecision, TurnInput, TurnResult
+from backend.skills import builtin as builtin_skills
 
 # Which agent owns each sensitive tool. The orchestrator delegates; agents never call each other's tools.
 TOOL_OWNERS = {
@@ -110,7 +111,15 @@ class Supervisor:
         if decision and pending:
             return self._approval_turn(cid, user_msg, decision, pending, turn, language)
 
-        route = plan_route(self.registry, turn.message, turn.agent_id)
+        called = builtin_skills.detect(turn.message)
+        skill = called[0] if called else None
+        if skill:
+            route = RouteDecision(primary=turn.agent_id if turn.agent_id and self.registry.maybe_get(turn.agent_id)
+                                  else skill.agent_id, reason=f"skill /{skill.id}")
+            self.db.log_activity("skill.used", f"Built-in skill: {skill.name}", agent_id=route.primary,
+                                 detail={"skill": skill.id, "conversation_id": cid})
+        else:
+            route = plan_route(self.registry, turn.message, turn.agent_id)
         if not self.entitlements.allows_agent(route.primary):  # plan seam: fall back to an included agent
             route = RouteDecision(primary="personal", reason=f"{route.primary} is not in your plan")
         route.supporting = [a for a in route.supporting if self.entitlements.allows_agent(a)]
@@ -121,13 +130,14 @@ class Supervisor:
                              agent_id=agent.id, detail=route.model_dump())
 
         tasks, approvals, blocked, notes = [], [], [], []
-        detected_tasks = workflow.detect_tasks(turn.message)
-        detected_sensitive = workflow.detect_sensitive(turn.message)
+        # A skill call is text about a task (e.g. a prompt to build a website), not a request to act on it.
+        detected_tasks = [] if skill else workflow.detect_tasks(turn.message)
+        detected_sensitive = [] if skill else workflow.detect_sensitive(turn.message)
         if self.halted and (detected_tasks or detected_sensitive):
             blocked.append("emergency stop is active: no actions taken")
             notes.append("Emergency stop is active, so AURA took no actions. Resume from the status bar.")
             detected_tasks, detected_sensitive = [], []
-        desk = workflow.detect_desktop(turn.message) if self.desktop is not None else None
+        desk = workflow.detect_desktop(turn.message) if (self.desktop is not None and not skill) else None
         if desk:
             if self.halted:
                 blocked.append("emergency stop is active: nothing opened")
@@ -143,7 +153,7 @@ class Supervisor:
                                                        "provider": "aura", "model": "desktop"}})
                     return TurnResult(conversation_id=cid, user_message=user_msg, assistant_message=assistant,
                                       route=route, blocked=blocked, speak_text=_speakable(note), language=language)
-        mission_req = workflow.detect_mission(turn.message)
+        mission_req = None if skill else workflow.detect_mission(turn.message)
         if mission_req and self.mission_starter is not None:
             if self.halted:
                 blocked.append("emergency stop is active: mission not started")
@@ -190,6 +200,10 @@ class Supervisor:
 
         system, cloud_system, why = self._system_prompt(agent.id, route, language, turn.source, notes,
                                                         turn.message, cid)
+        if skill:
+            system += "\n\n" + skill.instructions
+            cloud_system += "\n\n" + skill.instructions
+            why["skill"] = skill.id
         files_block, files_used = self.attachments.context(cid, turn.attachment_ids) if self.attachments else ("", [])
         kwargs: dict = {"cloud_system": cloud_system}
         if files_block:

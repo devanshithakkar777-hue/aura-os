@@ -6669,6 +6669,23 @@
         "summary": "Skill Create"
       }
     },
+    "/api/v1/skills/builtin": {
+      "get": {
+        "description": "Skills built into AURA that you call from chat, e.g. \"/prompt-master <your idea>\".",
+        "operationId": "builtin_skills_api_v1_skills_builtin_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Builtin Skills"
+      }
+    },
     "/api/v1/skills/{skill_id}": {
       "delete": {
         "operationId": "skill_delete_api_v1_skills__skill_id__delete",

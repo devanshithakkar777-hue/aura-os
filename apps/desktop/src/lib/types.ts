@@ -90,3 +90,12 @@ export interface VoiceStatus {
 export interface Connector { id: "github" | "email" | "calendar"; label: string; connected: boolean; secret_stored: boolean;
   settings: { repos?: string[]; login?: string; address?: string; smtp_host?: string; smtp_port?: number; imap_host?: string;
     imap_port?: number; display_name?: string }; tools: string[]; note: string }
+
+/** A skill built into AURA that you call from chat, e.g. "/prompt-master <your idea>". */
+export interface BuiltinSkill {
+  id: string;
+  name: string;
+  description: string;
+  agent_id: string;
+  usage: string;
+}
