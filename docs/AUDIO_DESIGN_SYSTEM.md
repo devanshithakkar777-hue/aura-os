@@ -27,7 +27,7 @@ Tiers: **essential** plays in every profile, **standard** in Cinematic and Immer
 | `nav.transition` | Screen transition | navigation | ui | standard |  | 150 ms | Screen changes (signals diff); pitch shifted per environment |
 | `panel.open` | Panel opens | navigation | ui | standard |  | 120 ms | Conversation or Settings panel opens |
 | `panel.close` | Panel closes | navigation | ui | standard |  | 120 ms | Conversation or Settings panel closes |
-| `workspace.enter` | Entering a workspace | navigation | ui | standard |  | 300 ms | You open Workspaces |
+| `workspace.enter` | Entering a workspace | navigation | ui | standard |  | 300 ms | You open Workspaces, or switch the active workspace |
 | `ui.confirm` | Confirm | interaction | ui | essential |  | 80 ms | Send button, saving a sound profile |
 | `ui.select` | Select | interaction | ui | standard |  | 60 ms | Mission cards, mission-kind buttons, reject buttons |
 | `ui.toggle_on` | Toggle on | interaction | ui | essential |  | 60 ms | Any checkbox switched on |
@@ -85,6 +85,9 @@ Synthesised live, never from files:
   the hum of work in progress. Entering it pitches the navigation whoosh up 200 cents.
 - **Intelligence Lab** (Agents): a drone on E2 (82.4 Hz), brighter filter, E-Lydian bells: thought, not machinery.
   Navigation +400 cents.
+- **Knowledge Universe** (World Model): B1 drone, dark filter, wide B-major bells: space and distance. Navigation -300 cents.
+- **Digital Environment** (Workspaces): G2 drone, brighter filter, open fifths: rooms and surfaces. Navigation -100 cents.
+  Switching the active workspace plays `workspace.enter`.
 - **Other screens** (until their environments are built): the same bed, quieter and darker. Each registry entry has its
   own root, filter and level, so later environments only change data.
 - Ducks to 30% while you speak or AURA speaks. Fades out when AURA is not focused, unless "Keep ambient audio playing in

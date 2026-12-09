@@ -68,7 +68,8 @@ function useExperienceState() {
     approvals: a.approvals.map((x) => x.id),
     routeKey,
     routePrimary: a.route?.primary ?? null, routeSupporting: a.route?.supporting.length ?? 0, online: a.online,
-  }), [a.online, a.agents.length, a.screen, a.chatOpen, a.settingsOpen, a.coreState, visual, a.missions, a.approvals, routeKey, a.route]);
+    workspace: a.activeWorkspace?.id ?? null,
+  }), [a.online, a.agents.length, a.screen, a.chatOpen, a.settingsOpen, a.coreState, visual, a.missions, a.approvals, routeKey, a.route, a.activeWorkspace?.id]);
   const prev = useRef<Snapshot | null>(null);
   useEffect(() => {
     const signals = diffSignals(prev.current, snap);

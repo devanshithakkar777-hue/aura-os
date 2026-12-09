@@ -17,6 +17,8 @@ export interface Snapshot {
   routePrimary: string | null;
   routeSupporting: number;
   online: boolean;
+  /** active workspace id (null = Everything) */
+  workspace?: string | null;
 }
 
 export type Signal = { id: AuraEventId; detail?: AuraEventDetail };
@@ -33,6 +35,10 @@ export function diffSignals(prev: Snapshot | null, next: Snapshot): Signal[] {
 
   if (prev.screen !== next.screen) {
     out.push({ id: next.screen === "workspaces" ? "workspace.enter" : "nav.transition", detail: { env: next.screen } });
+  }
+  // switching the active workspace is entering another context
+  if (prev.workspace !== undefined && next.workspace !== undefined && prev.workspace !== next.workspace) {
+    out.push({ id: "workspace.enter", detail: { note: next.workspace ?? "everything" } });
   }
   if (prev.chatOpen !== next.chatOpen) out.push({ id: next.chatOpen ? "panel.open" : "panel.close" });
   if (prev.settingsOpen !== next.settingsOpen) out.push({ id: next.settingsOpen ? "panel.open" : "panel.close" });

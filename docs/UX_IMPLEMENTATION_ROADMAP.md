@@ -11,7 +11,7 @@ endpoints in Phase 2, and each later phase lists the backend data it waits for.
 | 1. Design system | Audit, visual identity, tokens, scene and sound architecture, interaction standards | **Done** (these four docs) |
 | 2. AURA Core | Core environment, real states, audio manager, sounds, audio settings, motion and performance modes | **Built and tested in Linux; Windows verification pending** |
 | 3. Mission Control + Agent Studio | Operations Universe, Intelligence Lab | **Built and tested in Linux; Windows verification pending** |
-| 4. World Model + Workspaces | Knowledge Universe, Digital Environment | Not started |
+| 4. World Model + Workspaces | Knowledge Universe, Digital Environment | **Built and tested in Linux; Windows verification pending** |
 | 5. Research, Skill Forge, Simulation Lab | Discovery Universe, Creation Chamber, Simulation Chamber | Not started |
 | 6. Remaining screens | Voice (Resonance Chamber), Memory, Integrations, Security, System Monitor, Settings, Dream Engine, Tasks, Profile | Not started |
 | 7. Transitions and polish | Per-environment entries, motion and audio refinement, performance, accessibility audit | Not started |
@@ -88,12 +88,36 @@ endpoints in Phase 2, and each later phase lists the backend data it waits for.
   "Recorded actions" is the backend's `activity_count`, which counts chat and tool activity, not mission steps.
 - Name labels in 3D appear on Balanced and Immersive only (Performance hides them; the panels carry the same text).
 
+## Phase 4: what was built
+
+- **Knowledge Universe** (World Model, `experience/scenes/knowledge/`): you at the centre, each entity type its own
+  constellation (people, projects, goals, organisations, places, skills, topics) with type colours. Confirmed items are
+  solid stars sized by real mentions; items AURA only extracted from chats are faint, softly wavering wireframes until
+  you confirm them. Your relations are the links (dashed while unconfirmed). Selecting an item lights it and its direct
+  links (with the relation names) and dims the rest. The page and the scene share the selection and the loaded graph.
+- **Digital Environment** (Workspaces, `experience/scenes/digital/`): one hexagonal platform per workspace in its own
+  colour around the "Everything" hub. Three pillars per platform are its real counts of missions, tasks and chats (log
+  scale, flat at zero); a wireframe folder block marks a linked folder; the active workspace is raised, gently floating,
+  with a light beam and a link to the hub. Click a platform to open it in the panel; switching stays an explicit button.
+- **Layouts**: World Model has the entity list on the left and review, detail and Add on the right; Workspaces has the
+  workspace list on the left and the selected workspace plus the create/edit form on the right. Both have 3D | List.
+- **Sound**: Knowledge ambient on B1 with a dark filter and wide B-major bells (space, distance); Digital ambient on G2,
+  brighter (rooms, surfaces). Switching the active workspace plays the workspace cue; confirming an item plays the
+  confirm sound.
+- **Tests**: 48 unit tests (7 new); `scripts/capture_experience.py` 22 checks (4 new: adds real entities and a relation,
+  creates and switches workspaces); `scripts/e2e_ui.py` 21/21.
+
+### Known limits of Phase 4
+
+- Relations have no provenance or timestamps yet, so the map cannot show when or why a link appeared.
+- Workspace platforms show counts only; a read-only file listing per workspace folder needs a backend endpoint.
+
 ## Windows verification (laptop thread)
 
 Run on the Legion 5 after pulling this branch. Report each step as pass or fail with a note; do not skip.
 
 Setup: `cd C:\Users\devan\Developer\Projects\aura-os`, `git fetch`, `git checkout <this branch>`, then in
-`apps\desktop` run `npm install` and `npm test` (expect 41 passed). Start with `scripts\start_aura.ps1` (dev mode).
+`apps\desktop` run `npm install` and `npm test` (expect 48 passed). Start with `scripts\start_aura.ps1` (dev mode).
 
 | # | Step | Expected |
 |---|---|---|
@@ -135,6 +159,19 @@ Phase 3 steps (Missions and Agents):
 | UX31 | Send a chat that gets routed to a specialist, then open Agents | A bright beam runs from the orchestrator to the routed agent(s) |
 | UX32 | FPS badge on, on Missions and Agents, idle and while the local model answers | Near refresh rate idle on Balanced; about 30 fps while generating; no stutter when switching screens |
 
+Phase 4 steps (World Model and Workspaces):
+
+| # | Step | Expected |
+|---|---|---|
+| UX33 | Open World Model | Knowledge Universe: "You" in the centre, your items in coloured constellations by type; list on the left |
+| UX34 | Add a person and a project, then link them | Both appear as solid stars in their constellations; a line joins them |
+| UX35 | Click an item in the scene, then in the list | Same selection in both; its links light up with their names, everything else dims |
+| UX36 | Press "Update from profile & chats" with some chat history | New extracted items appear as faint wireframes; Confirm turns one solid (confirm sound if sound is on) |
+| UX37 | Open Workspaces with two or more workspaces | One platform per workspace in its colour; pillar heights match the counts in the panel; folder block where a folder is linked |
+| UX38 | Click a platform, then "Switch here" | Panel shows that workspace; after switching, its platform rises with a beam and a link to the hub; workspace cue plays |
+| UX39 | 3D | List on both screens, then restart | List is the previous 2D screen; choice survives restart |
+| UX40 | FPS badge on both screens, idle and during local inference | Same targets as UX32 |
+
 Not verifiable from Linux: real GPU frame rates, WebView2 audio behaviour, the Windows mixer, Narrator, context loss on
 a real driver reset (optional check: change display resolution while AURA runs; it should recover or show the 2D core).
 
@@ -144,8 +181,8 @@ a real driver reset (optional check: change display resolution while AURA runs; 
 |---|---|---|
 | Operations Universe (built) | missions, steps, events, receipts, evidence | step dependency edges in `StepOut` to draw the path as a graph |
 | Intelligence Lab (built) | agents, routes, custom agents, mission steps (stats derived) | per-agent stats endpoint covering all history, not only loaded missions |
-| Knowledge Universe | entities with `confirmed`, relations | relation provenance (stated vs inferred) and timestamps |
-| Digital Environment | workspaces with folder | file listing per workspace (read-only) |
+| Knowledge Universe (built) | entities with `confirmed`, mentions, relations | relation provenance (stated vs inferred) and timestamps |
+| Digital Environment (built) | workspaces with folder and counts | file listing per workspace (read-only) |
 | Discovery Universe | research pipeline in PR #1 | research records API (papers, DOI, verification status, citations) |
 | Creation Chamber | skills | skill versions and test results |
 | Simulation Chamber | `/simulate` | stored experiment history |

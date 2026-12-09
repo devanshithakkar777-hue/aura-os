@@ -23,3 +23,14 @@ export const stageInsets = {
   get: () => insets,
   subscribe(f: () => void) { stageSubs.add(f); return () => { stageSubs.delete(f); }; },
 };
+
+/** A tiny shared value with subscribe, for state both a 2D page and its 3D scene use. */
+export function sharedValue<T>(initial: T) {
+  let v = initial;
+  const s = new Set<() => void>();
+  return {
+    set(next: T) { if (next !== v) { v = next; s.forEach((f) => f()); } },
+    get: () => v,
+    subscribe(f: () => void) { s.add(f); return () => { s.delete(f); }; },
+  };
+}

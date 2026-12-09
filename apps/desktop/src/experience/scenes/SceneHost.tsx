@@ -12,6 +12,8 @@ import { FallbackCore, SceneBoundary, webglAvailable } from "./SceneBoundary";
 // Environments load lazily: a screen's scene code is fetched the first time it is needed.
 const CoreEnvironment = lazy(() => import("./core/CoreEnvironment").then((m) => ({ default: m.CoreEnvironment })));
 const OperationsEnvironment = lazy(() => import("./operations/OperationsEnvironment").then((m) => ({ default: m.OperationsEnvironment })));
+const KnowledgeEnvironment = lazy(() => import("./knowledge/KnowledgeEnvironment").then((m) => ({ default: m.KnowledgeEnvironment })));
+const DigitalEnvironment = lazy(() => import("./digital/DigitalEnvironment").then((m) => ({ default: m.DigitalEnvironment })));
 const IntelligenceEnvironment = lazy(() => import("./intelligence/IntelligenceEnvironment").then((m) => ({ default: m.IntelligenceEnvironment })));
 
 const MAX_CONTEXT_RECOVERIES = 3;
@@ -112,10 +114,12 @@ function Scene3D({ onLost, onRestored }: { onLost: () => void; onRestored: () =>
         {(shown === "core" || shown === "backdrop") && <CoreEnvironment q={q} home={shown === "core"} />}
         {shown === "operations" && <OperationsEnvironment q={q} />}
         {shown === "intelligence" && <IntelligenceEnvironment q={q} />}
+        {shown === "knowledge" && <KnowledgeEnvironment q={q} />}
+        {shown === "digital-env" && <DigitalEnvironment q={q} />}
       </Suspense>
       <OrbitControls makeDefault enablePan={false} minDistance={4} maxDistance={shown === "operations" ? 28 : 20} maxPolarAngle={Math.PI * 0.56}
         target={preset.target.toArray()} enabled={interactive} enableDamping />
-      <StageFrame enabled={shown === "operations" || shown === "intelligence"} />
+      <StageFrame enabled={shown !== "core" && shown !== "backdrop"} />
       <CameraRig view={shown} leaving={phase === "leaving"} enabled={transitions} />
       {q.bloom && (
         <EffectComposer>

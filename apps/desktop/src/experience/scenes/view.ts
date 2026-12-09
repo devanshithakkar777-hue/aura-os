@@ -2,8 +2,8 @@ import type { Screen } from "../../lib/types";
 import { environmentFor } from "./registry";
 
 /** Which environment the canvas shows. "backdrop" is the Core, frozen and receded, behind 2D screens. */
-export type ViewId = "core" | "backdrop" | "operations" | "intelligence";
-const VIEW_IDS = new Set<string>(["core", "backdrop", "operations", "intelligence"]);
+export type ViewId = "core" | "backdrop" | "operations" | "intelligence" | "knowledge" | "digital-env";
+const VIEW_IDS = new Set<string>(["core", "backdrop", "operations", "intelligence", "knowledge", "digital-env"]);
 const isView = (id: string): id is ViewId => VIEW_IDS.has(id);
 
 /**

@@ -170,6 +170,41 @@ def main() -> int:
             done_n = page.locator("text=steps done").locator("xpath=..").inner_text().split()[0]
             check("agent detail shows real mission work", int(done_n) > 0, f"research steps done: {done_n}")
             shot("11-intelligence-lab")
+
+            # Phase 4: the Knowledge Universe with real entities you add, and the Digital Environment
+            page.locator("nav button", has_text="World Model").click()
+            page.wait_for_timeout(2200)
+            check("world model shows the Knowledge Universe", view() == "knowledge", view() or "")
+            name = page.get_by_placeholder("Name", exact=True)
+            for etype, ename in (("person", "Asha Kulkarni"), ("project", "BizIQ"), ("place", "Kothrud, Pune")):
+                name.locator("xpath=preceding-sibling::select").select_option(etype)
+                name.fill(ename)
+                page.get_by_role("button", name="Add", exact=True).click()
+                page.wait_for_timeout(400)
+            page.locator("button", has_text="Asha Kulkarni").first.click()
+            page.wait_for_timeout(300)
+            link = page.locator("select", has=page.locator("option", has_text="link to…"))
+            link.select_option(label="BizIQ")
+            page.get_by_role("button", name="Link", exact=True).click()
+            page.wait_for_timeout(600)
+            check("relation shows in the detail", page.get_by_text("knows", exact=False).count() + page.get_by_text("related to", exact=False).count() > 0)
+            page.wait_for_timeout(800)
+            shot("12-knowledge-universe")
+            page.locator("nav button", has_text="Workspaces").click()
+            page.wait_for_timeout(2200)
+            check("workspaces shows the Digital Environment", view() == "digital-env", view() or "")
+            for wname in ("BizIQ", "MIT-WPU"):
+                page.get_by_placeholder("Name, e.g. BizIQ").fill(wname)
+                page.get_by_role("button", name="Create", exact=True).click()
+                page.wait_for_timeout(700)
+            page.get_by_test_id("ws-row-BizIQ").click()
+            page.get_by_role("button", name="Switch here").click()
+            page.wait_for_timeout(1200)
+            check("switching makes the workspace active", page.get_by_test_id("ws-row-BizIQ").inner_text().lower().find("active") >= 0)
+            shot("13-digital-environment")
+            page.get_by_test_id("ws-row-BizIQ").click()
+            page.locator("button", has_text="Everything").first.click()
+            page.wait_for_timeout(300)
             page.locator("nav button", has_text="Command Centre").click()
             page.wait_for_timeout(1600)
 
@@ -199,7 +234,7 @@ def main() -> int:
             page.locator("button", has_text="Performance").first.click()
             page.locator("div.holo button", has_text="✕").first.click()
             page.wait_for_timeout(1200)
-            shot("12-core-performance-reduced-motion")
+            shot("14-core-performance-reduced-motion")
             check("no console errors", not problems, "; ".join(problems[:3]))
 
             # export every sound as WAV (rendered by the same synthesiser the app uses) for listening

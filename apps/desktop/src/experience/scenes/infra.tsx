@@ -64,6 +64,8 @@ export const VIEWS: Record<ViewId, CameraPreset> = {
   backdrop:     { pos: V(0, 3.4, 15.5),   target: V(0, 0.2, 0),  fog: [10, 24] },
   operations:   { pos: V(0, 6.4, 13.6),   target: V(0, 0.4, 0),  fog: [15, 38] },
   intelligence: { pos: V(0, 1.4, 12.4),   target: V(0, 0.2, 0),  fog: [12, 30] },
+  knowledge:    { pos: V(0, 3.2, 11.4),   target: V(0, 0.1, 0),  fog: [12, 32] },
+  "digital-env": { pos: V(0, 4.6, 10.4),  target: V(0, 0.3, 0),  fog: [11, 28] },
 };
 
 /**
