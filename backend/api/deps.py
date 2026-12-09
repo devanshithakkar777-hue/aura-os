@@ -59,6 +59,7 @@ class Container:
     evidence: "EvidenceStore | None" = None   # shared Evidence & Source layer (research, market, samarthya)
     consent: "ConsentStore | None" = None     # shared consent model
     evals: "EvalStore | None" = None          # eval history for the dashboard
+    catalogue: "ApiCatalogue | None" = None   # Integration Marketplace discovery catalogue (public-apis)
 
 
 def build_container(settings: Settings | None = None, router: ModelRouter | None = None,
@@ -106,9 +107,11 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
     evidence, consent, evals = EvidenceStore(db), ConsentStore(db), EvalStore(db)
     consent.register_domain("research", export=lambda: evidence.export_scope("research"),
                             delete=lambda: evidence.delete_scope("research"))
+    from backend.gateway import ApiCatalogue
+    catalogue = ApiCatalogue(db)
     simulation = SimulationLab(db, registry, router, broker)
     return Container(settings, db, registry, router, broker, supervisor, VoiceService(settings), secrets,
                      entitlements, missions, tools, world, skills, studio, workspaces, dream, simulation, connectors,
                      BackupService(db, settings, missions), EncryptionService(db, secrets, missions),
                      UpdateService(db, connectors), SkillRecorder(db, skills, tools, registry, broker),
-                     Watcher(db, tools, connectors, dream), desktop, attachments, evidence, consent, evals)
+                     Watcher(db, tools, connectors, dream), desktop, attachments, evidence, consent, evals, catalogue)
