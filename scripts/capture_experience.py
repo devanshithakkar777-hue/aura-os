@@ -122,8 +122,22 @@ def main() -> int:
                 page.wait_for_timeout(150)
             check("mission shows planning or executing", bool(seen.get("planning") or seen.get("executing")), ",".join(seen))
             check("checkpoint shows awaiting approval", bool(seen.get("awaiting_approval")), ",".join(seen))
-            # approve from Mission Control, then come back to the Core
+            # Phase 3: the Operations Universe with a real mission waiting at its checkpoint
+            view = lambda: page.locator("[data-aura-view]").first.get_attribute("data-aura-view")  # noqa: E731
             page.locator("nav button", has_text="Missions").click()
+            page.wait_for_timeout(2200)  # dive out of the Core, arrive in the Operations Universe
+            check("missions screen shows the Operations Universe", view() == "operations", view() or "")
+            shot("08-operations-awaiting-approval")
+            page.get_by_test_id("step-2").click()
+            check("picking a step highlights it", "step-hl" in (page.get_by_test_id("step-2").get_attribute("class") or ""))
+            page.locator("button", has_text="List").first.click()
+            page.wait_for_timeout(900)
+            check("list view suspends the 3D scene", view() == "backdrop", view() or "")
+            shot("09-missions-list-view")
+            page.locator("button", has_text="3D").first.click()
+            page.wait_for_timeout(1600)
+            check("3D view comes back", view() == "operations", view() or "")
+            # approve from Mission Control, then come back to the Core
             page.locator("button", has_text="Approve checkpoint").first.click()
             page.locator("nav button", has_text="Command Centre").click()
             t0 = time.time()
@@ -143,6 +157,21 @@ def main() -> int:
             check("mission completion shows completed", done, state() or "")
             page.wait_for_timeout(3500)
             check("completed returns to idle", state() == "idle", state() or "")
+
+            # Phase 3: the finished mission in the Operations Universe, and the Intelligence Lab
+            page.locator("nav button", has_text="Missions").click()
+            page.wait_for_timeout(2200)
+            shot("10-operations-completed")
+            page.locator("nav button", has_text="Agents").click()
+            page.wait_for_timeout(2200)
+            check("agents screen shows the Intelligence Lab", view() == "intelligence", view() or "")
+            page.get_by_test_id("agent-row-research").click()
+            page.wait_for_timeout(600)
+            done_n = page.locator("text=steps done").locator("xpath=..").inner_text().split()[0]
+            check("agent detail shows real mission work", int(done_n) > 0, f"research steps done: {done_n}")
+            shot("11-intelligence-lab")
+            page.locator("nav button", has_text="Command Centre").click()
+            page.wait_for_timeout(1600)
 
             # sound: enable from settings (that click is the gesture), audio starts, activation plays
             page.locator("button[title=Settings]").click()
@@ -170,7 +199,7 @@ def main() -> int:
             page.locator("button", has_text="Performance").first.click()
             page.locator("div.holo button", has_text="✕").first.click()
             page.wait_for_timeout(1200)
-            shot("07-core-performance-reduced-motion")
+            shot("12-core-performance-reduced-motion")
             check("no console errors", not problems, "; ".join(problems[:3]))
 
             # export every sound as WAV (rendered by the same synthesiser the app uses) for listening

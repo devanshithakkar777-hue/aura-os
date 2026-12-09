@@ -62,7 +62,9 @@ function useExperienceState() {
   const snap: Snapshot = useMemo(() => ({
     ready: a.online && a.agents.length > 0,
     screen: a.screen, chatOpen: a.chatOpen, settingsOpen: a.settingsOpen, raw: a.coreState, visual,
-    missions: Object.fromEntries(a.missions.map((m) => [m.id, { status: m.status, done: m.steps.filter((s) => s.status === "done").length }])),
+    missions: Object.fromEntries(a.missions.map((m) => [m.id, {
+      status: m.status, done: m.steps.filter((s) => s.status === "done").length,
+      agent: m.steps.find((s) => s.status === "running")?.agent_id ?? null }])),
     approvals: a.approvals.map((x) => x.id),
     routeKey,
     routePrimary: a.route?.primary ?? null, routeSupporting: a.route?.supporting.length ?? 0, online: a.online,

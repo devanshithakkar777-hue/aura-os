@@ -39,7 +39,7 @@ Tiers: **essential** plays in every profile, **standard** in Cinematic and Immer
 | `intel.thinking` | Thinking | intelligence | ui | standard |  | 4000 ms | A chat request starts |
 | `intel.planning` | Planning | intelligence | ui | standard |  | 3000 ms | A mission enters planning |
 | `intel.agent_activate` | Agent activation | intelligence | ui | standard |  | 400 ms | A chat turn is routed to a specialist |
-| `intel.agent_handoff` | Agent handoff | intelligence | ui | standard |  | 400 ms | The routed turn has supporting agents |
+| `intel.agent_handoff` | Agent handoff | intelligence | ui | standard |  | 400 ms | The routed turn has supporting agents, or a running mission passes from one agent's step to another's |
 | `intel.task_complete` | Task complete | intelligence | ui | standard |  | 300 ms | Reserved for task completion (not yet wired) |
 | `mission.created` | Mission created | mission | notification | standard |  | 500 ms | A new mission appears |
 | `mission.started` | Mission started | mission | notification | standard |  | 500 ms | Mission planning -> running |
@@ -81,6 +81,10 @@ Synthesised live, never from files:
 
 - **The Core**: a warm drone on D (D2, A2, D3 and a sub), through a low-pass filter that drifts slowly; Rich adds soft
   "air" (band-limited noise) and a sparse shimmer of motif bells every 6 to 14 seconds.
+- **Operations Universe** (Missions): a lower drone on A1 (55 Hz) behind a darker filter, with sparse A-major bells:
+  the hum of work in progress. Entering it pitches the navigation whoosh up 200 cents.
+- **Intelligence Lab** (Agents): a drone on E2 (82.4 Hz), brighter filter, E-Lydian bells: thought, not machinery.
+  Navigation +400 cents.
 - **Other screens** (until their environments are built): the same bed, quieter and darker. Each registry entry has its
   own root, filter and level, so later environments only change data.
 - Ducks to 30% while you speak or AURA speaks. Fades out when AURA is not focused, unless "Keep ambient audio playing in

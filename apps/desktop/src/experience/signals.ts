@@ -10,7 +10,8 @@ export interface Snapshot {
   settingsOpen: boolean;
   raw: CoreState;
   visual: VisualState;
-  missions: Record<string, { status: string; done: number }>;
+  /** agent = the agent on the mission's running step, if any */
+  missions: Record<string, { status: string; done: number; agent?: string | null }>;
   approvals: string[];
   routeKey: string | null;                         // changes on every routed chat turn
   routePrimary: string | null;
@@ -56,6 +57,8 @@ export function diffSignals(prev: Snapshot | null, next: Snapshot): Signal[] {
     if (!before) { out.push({ id: "mission.created" }); continue; }
     if (before.status === m.status) {
       if (m.done > before.done && m.status === "running") out.push({ id: "mission.checkpoint" });
+      // the work passed from one specialist to another inside a running mission
+      if (m.status === "running" && before.agent && m.agent && before.agent !== m.agent) out.push({ id: "intel.agent_handoff", detail: { note: m.agent } });
       continue;
     }
     if (m.status === "running" && before.status === "planning") out.push({ id: "mission.started" });

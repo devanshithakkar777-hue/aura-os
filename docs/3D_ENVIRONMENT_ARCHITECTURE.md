@@ -16,7 +16,12 @@ experience/
   scenes/
     SceneHost.tsx          Scene Manager: the one Canvas, frame policy, lazy env, context recovery
     registry.ts            Environment Registry: one entry per screen
-    infra.tsx              FrameCap, FpsProbe, ContextGuard, CameraRig (transitions)
+    infra.tsx              FrameCap, FpsProbe, ContextGuard, VIEWS (camera presets), CameraRig, StageFrame
+    view.ts                3D or list per screen (universeFor, viewFor)                [pure]
+    selection.ts           shared scene selection (picked step) and stage insets
+    operations/            Operations Universe (Missions): layout.ts [pure], OperationsEnvironment.tsx
+    intelligence/          Intelligence Lab (Agents): layout.ts (layout, handoff edges, agent stats) [pure],
+                           IntelligenceEnvironment.tsx
     SceneBoundary.tsx      WebGL probe (once), error boundary, 2D FallbackCore
     core/                  The Core environment (AURA Home)
       CoreEnvironment.tsx  composition
@@ -92,25 +97,32 @@ not mistaken for a slow GPU. The old "Reduced effects" setting migrates to Perfo
 
 ## 6. Transitions
 
-Fast by default: switching screens never waits. With transitions on and full motion:
-leaving the Core flies the camera into the orb (0.55 s) while the next screen fades in, then parks the camera at a
-backdrop position; returning pulls the camera out of the orb (0.85 s). First open plays a 1.6 s arrival once per
-session. Future environments add their own entry moves through the registry (for example mission nodes expanding into
-Agent Studio). Application state lives in the store, so transitions never lose state.
+Fast by default: switching screens never waits; the 2D panels change at once. The canvas shows one view at a time
+(`core`, `operations`, `intelligence`, or `backdrop` = the frozen Core behind 2D screens). With transitions on and full
+motion, a view change dives the camera toward the current centre (0.55 s), swaps the environment, and pulls back from
+close in to the new view's preset (0.85 s). First open of the Core plays a 1.6 s arrival once per session. Without
+transitions the swap is instant. Application state lives in the store, so transitions never lose state.
+
+Screens that lay panels over an environment publish the open area (`stageInsets`); `StageFrame` sets the camera's view
+offset so the scene is framed in that area as if it were the whole viewport, while still extending behind the glass.
 
 ## 7. Adding an environment
 
 1. Create `scenes/<env>/<Env>Environment.tsx`, reading only from `useAura()` / `useExperience()`.
-2. Set its registry entry to `status: "built"` and give it an ambient definition and camera preset.
-3. Mount it lazily in `SceneHost` for its screen; keep the 2D screen as the side panel or fallback.
+2. Set its registry entry to `status: "built"`, give it an ambient definition, add its id to `ViewId` (`view.ts`)
+   and a camera preset with fog range to `VIEWS` (`infra.tsx`).
+3. Mount it lazily in `SceneHost`; render the 2D screen through `UniverseLayout` with a `ViewToggle`, and keep the
+   plain `Workspace` layout as the List view and the no-WebGL path.
 4. Respect `q` (quality) and `reducedMotion`; hide meshes whose opacity reaches zero.
 5. Add its real-data events to `signals.ts` with unit tests, and its sounds to the registry.
 6. Measure fps with "Show the measured frame rate" during local inference on the laptop.
 
 ## 8. Testing
 
-- `npm test` (vitest): state derivation, signals, gating, settings migration, registry, quality.
+- `npm test` (vitest): state derivation, signals, gating, settings migration, registry, quality, environment layouts,
+  agent statistics, handoff edges, 3D/list choice.
 - `python scripts/capture_experience.py`: real backend with a slowed stand-in model; photographs idle, thinking,
-  executing, awaiting approval and completed as they really happen, checks audio stays off until enabled, exports
+  executing, awaiting approval and completed as they really happen, the Operations Universe at a real checkpoint and
+  after completion, the List view, and the Intelligence Lab with real agent stats; checks audio stays off until enabled, exports
   every sound as WAV.
 - `python scripts/e2e_ui.py`: the existing 21-step UI regression suite.

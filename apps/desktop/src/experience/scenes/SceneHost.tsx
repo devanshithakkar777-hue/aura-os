@@ -5,14 +5,18 @@ import { Bloom, EffectComposer, Vignette } from "@react-three/postprocessing";
 import { useAura } from "../../lib/store";
 import { useExperience } from "../ExperienceProvider";
 import { BACKGROUND_FPS, INFERENCE_FPS, QUALITY, stepQuality } from "../quality";
-import { CameraRig, ContextGuard, FpsProbe, FrameCap, HOME_CAMERA } from "./infra";
+import { CameraRig, ContextGuard, FpsProbe, FrameCap, HOME_CAMERA, StageFrame, VIEWS, type ViewId } from "./infra";
+import { viewFor } from "./view";
 import { FallbackCore, SceneBoundary, webglAvailable } from "./SceneBoundary";
 
 // Environments load lazily: a screen's scene code is fetched the first time it is needed.
 const CoreEnvironment = lazy(() => import("./core/CoreEnvironment").then((m) => ({ default: m.CoreEnvironment })));
+const OperationsEnvironment = lazy(() => import("./operations/OperationsEnvironment").then((m) => ({ default: m.OperationsEnvironment })));
+const IntelligenceEnvironment = lazy(() => import("./intelligence/IntelligenceEnvironment").then((m) => ({ default: m.IntelligenceEnvironment })));
 
 const MAX_CONTEXT_RECOVERIES = 3;
-const LEAVE_MS = 700;
+const LEAVE_MS = 550;
+const SETTLE_MS = 200;
 
 function useWindowActivity() {
   const [s, set] = useState({ hidden: document.hidden, focused: document.hasFocus() });
@@ -62,33 +66,37 @@ function Scene3D({ onLost, onRestored }: { onLost: () => void; onRestored: () =>
   const aura = useAura();
   const xp = useExperience();
   const win = useWindowActivity();
-  const home = aura.screen === "command";
   const [step, setStep] = useState(0);
   const quality = xp.experience.autoAdapt ? stepQuality(xp.experience.quality, step) : xp.experience.quality;
   const q = QUALITY[quality];
   const transitions = xp.experience.transitions && !xp.reducedMotion;
 
-  // keep rendering briefly after leaving the Core so the exit transition plays, then suspend
-  const [leaving, setLeaving] = useState(false);
-  const prevHome = useRef(home);
+  // environment switching: dive out of the current place, swap, pull back into the next one
+  const want = viewFor(aura.screen, xp.experience.listView, true);
+  const [shown, setShown] = useState<ViewId>(want);
+  const [phase, setPhase] = useState<"idle" | "leaving" | "settling">("idle");
   useEffect(() => {
-    if (prevHome.current && !home) {
-      setLeaving(true);
-      const id = window.setTimeout(() => setLeaving(false), transitions ? LEAVE_MS : 50);
-      prevHome.current = home;
-      return () => window.clearTimeout(id);
-    }
-    prevHome.current = home;
-  }, [home, transitions]);
+    if (want === shown) { setPhase("idle"); return; }
+    const timers: number[] = [];
+    const swap = () => {
+      setShown(want); setPhase("settling");
+      timers.push(window.setTimeout(() => setPhase("idle"), SETTLE_MS));
+    };
+    if (transitions) { setPhase("leaving"); timers.push(window.setTimeout(swap, LEAVE_MS)); } else swap();
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, [want]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // frame policy: full rate on the Core; capped while local inference runs or the window is in the
-  // background; suspended when hidden or on another screen
-  const active = (home || leaving) && !win.hidden;
+  // frame policy: full rate in a 3D environment; capped while local inference runs or the window is
+  // in the background; suspended behind 2D screens and when hidden
+  const active = (shown !== "backdrop" || phase !== "idle") && !win.hidden;
   const cap = !active ? 0 : xp.inferenceBusy && xp.experience.yieldToInference ? INFERENCE_FPS : !win.focused ? BACKGROUND_FPS : null;
   const frameloop = cap === null ? "always" : "demand";
+  const preset = VIEWS[shown];
+  const interactive = shown !== "backdrop" && phase === "idle";
 
   return (
-    <Canvas className="!absolute inset-0" frameloop={frameloop} dpr={q.dpr} camera={{ position: HOME_CAMERA.toArray(), fov: 48 }}
+    <div className="absolute inset-0" data-aura-view={shown}>
+    <Canvas className="!absolute inset-0" frameloop={frameloop} dpr={q.dpr} camera={{ position: (shown === "core" ? HOME_CAMERA : preset.pos).toArray(), fov: 48 }}
       gl={{ antialias: q.antialias, powerPreference: quality === "performance" ? "low-power" : "high-performance" }}
       aria-hidden>
       <ContextGuard onLost={onLost} onRestored={onRestored} />
@@ -98,14 +106,17 @@ function Scene3D({ onLost, onRestored }: { onLost: () => void; onRestored: () =>
         <PerformanceMonitor flipflops={3} onDecline={() => setStep((s) => Math.max(-2, s - 1))}
           onIncline={() => setStep((s) => Math.min(0, s + 1))} onFallback={() => setStep(-2)} />
       )}
-      <fog attach="fog" args={["#070726", 10, 24]} />
+      <fog attach="fog" args={["#070726", preset.fog[0], preset.fog[1]]} />
       <ambientLight intensity={0.25} />
       <Suspense fallback={null}>
-        <CoreEnvironment q={q} home={home} />
+        {(shown === "core" || shown === "backdrop") && <CoreEnvironment q={q} home={shown === "core"} />}
+        {shown === "operations" && <OperationsEnvironment q={q} />}
+        {shown === "intelligence" && <IntelligenceEnvironment q={q} />}
       </Suspense>
-      <OrbitControls makeDefault enablePan={false} minDistance={4} maxDistance={18} maxPolarAngle={Math.PI * 0.56}
-        target={[0, 0.2, 0]} enabled={home} enableDamping />
-      <CameraRig home={home} enabled={transitions} />
+      <OrbitControls makeDefault enablePan={false} minDistance={4} maxDistance={shown === "operations" ? 28 : 20} maxPolarAngle={Math.PI * 0.56}
+        target={preset.target.toArray()} enabled={interactive} enableDamping />
+      <StageFrame enabled={shown === "operations" || shown === "intelligence"} />
+      <CameraRig view={shown} leaving={phase === "leaving"} enabled={transitions} />
       {q.bloom && (
         <EffectComposer>
           <Bloom intensity={1.15} luminanceThreshold={0.15} luminanceSmoothing={0.8} mipmapBlur />
@@ -114,5 +125,6 @@ function Scene3D({ onLost, onRestored }: { onLost: () => void; onRestored: () =>
       )}
       <pointLight position={[0, 4, 4]} intensity={2} color={xp.look.color} />
     </Canvas>
+    </div>
   );
 }

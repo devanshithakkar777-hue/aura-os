@@ -202,7 +202,7 @@ describe("environments and quality", () => {
   it("every screen has an environment; only the Core is built in this slice", () => {
     const envs = Object.values(ENVIRONMENTS);
     expect(envs).toHaveLength(14);
-    expect(envs.filter((e) => e.status === "built").map((e) => e.id)).toEqual(["core"]);
+    expect(envs.filter((e) => e.status === "built").map((e) => e.id)).toEqual(["core", "operations", "intelligence"]);
     expect(new Set(envs.map((e) => e.navDetune)).size).toBe(envs.length);
   });
   it("auto-adapt steps quality down and never below Performance", () => {

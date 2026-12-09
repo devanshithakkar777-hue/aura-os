@@ -16,6 +16,8 @@ export interface ExperienceSettings {
   showFps: boolean;
   /** Short camera move when entering or leaving the Core. Fast navigation is still the default. */
   transitions: boolean;
+  /** Screens shown as a plain 2D list instead of their 3D environment. */
+  listView: string[];
 }
 
 export const SOUND_CATEGORIES = ["navigation", "interaction", "intelligence", "mission", "voice", "notification", "environment"] as const;
@@ -74,7 +76,7 @@ export const PROFILES: Record<BuiltInProfile, ProfileDef> = {
 };
 
 export const DEFAULT_EXPERIENCE: ExperienceSettings = {
-  quality: "balanced", motion: "system", yieldToInference: true, autoAdapt: true, showFps: false, transitions: true,
+  quality: "balanced", motion: "system", yieldToInference: true, autoAdapt: true, showFps: false, transitions: true, listView: [],
 };
 
 export const DEFAULT_AUDIO: AudioSettings = {
@@ -105,6 +107,7 @@ export function parseExperience(raw: Record<string, unknown>, legacyReduced?: bo
     autoAdapt: bool(raw.autoAdapt, d.autoAdapt),
     showFps: bool(raw.showFps, d.showFps),
     transitions: bool(raw.transitions, d.transitions),
+    listView: Array.isArray(raw.listView) ? raw.listView.filter((x): x is string => typeof x === "string").slice(0, 32) : d.listView,
   };
 }
 

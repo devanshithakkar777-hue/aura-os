@@ -2,11 +2,14 @@
  * Shared scene infrastructure, used by every environment:
  * frame governor (suspension and frame caps), context-loss guard, camera transitions, FPS probe.
  */
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { stageInsets } from "./selection";
 import { useFrame, useThree } from "@react-three/fiber";
 import gsap from "gsap";
 import * as THREE from "three";
 import { perfStore } from "../quality";
+import type { ViewId } from "./view";
+export type { ViewId };
 
 /**
  * Invalidates the canvas at a fixed rate when the canvas runs in "demand" mode with a cap
@@ -52,43 +55,93 @@ export function ContextGuard({ onLost, onRestored }: { onLost: () => void; onRes
 }
 
 export const HOME_CAMERA = new THREE.Vector3(0, 2.3, 10.4);
-const CORE_CLOSE = new THREE.Vector3(0, 0.7, 4.4);
 const ARRIVAL = new THREE.Vector3(0, 5.5, 17);
-/** Where the camera rests behind other screens: the Core recedes into a quiet backdrop. */
-const BACKDROP = new THREE.Vector3(0, 3.4, 15.5);
+
+export interface CameraPreset { pos: THREE.Vector3; target: THREE.Vector3; fog: [number, number] }
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+export const VIEWS: Record<ViewId, CameraPreset> = {
+  core:         { pos: HOME_CAMERA,       target: V(0, 0.2, 0),  fog: [10, 24] },
+  backdrop:     { pos: V(0, 3.4, 15.5),   target: V(0, 0.2, 0),  fog: [10, 24] },
+  operations:   { pos: V(0, 6.4, 13.6),   target: V(0, 0.4, 0),  fog: [15, 38] },
+  intelligence: { pos: V(0, 1.4, 12.4),   target: V(0, 0.2, 0),  fog: [12, 30] },
+};
 
 /**
- * Camera transitions. Leaving the Core: the camera flies into the orb ("the Core expands") while the
- * next screen fades in. Returning: it pulls back out of the orb. First open: a short arrival.
- * All moves are under a second and are skipped in reduced motion or when transitions are off.
+ * Camera transitions between environments. Leaving: the camera dives toward the centre of the
+ * current place ("the space expands"). Arriving: it pulls back out to the new place's resting
+ * view. First open of the Core: a short arrival. Moves are under a second and are skipped when
+ * transitions are off or motion is reduced.
  */
-export function CameraRig({ home, enabled }: { home: boolean; enabled: boolean }) {
+export function CameraRig({ view, leaving, enabled }: { view: ViewId; leaving: boolean; enabled: boolean }) {
   const camera = useThree((s) => s.camera);
   const get = useThree((s) => s.get);
   const first = useRef(true);
-  const prevHome = useRef(home);
+  const prevView = useRef(view);
   const tween = useRef<gsap.core.Tween | null>(null);
+  // controls register after this component mounts, so read them lazily
+  const controls = useCallback(() => get().controls as unknown as { update?: () => void; target?: THREE.Vector3 } | null, [get]);
+  const update = useCallback(() => controls()?.update?.(), [controls]);
+  const fly = useCallback((to: THREE.Vector3, duration: number, ease: string) => {
+    tween.current?.kill();
+    tween.current = gsap.to(camera.position, { x: to.x, y: to.y, z: to.z, duration, ease, onUpdate: update });
+  }, [camera, update]);
+
   useEffect(() => {
-    // read controls lazily: OrbitControls registers itself after this component mounts
-    const update = () => (get().controls as unknown as { update?: () => void } | null)?.update?.();
-    const fly = (to: THREE.Vector3, duration: number, ease: string, onComplete?: () => void) => {
-      tween.current?.kill();
-      tween.current = gsap.to(camera.position, { x: to.x, y: to.y, z: to.z, duration, ease, onUpdate: update, onComplete });
-    };
+    const p = VIEWS[view];
+    const snap = () => { tween.current?.kill(); camera.position.copy(p.pos); controls()?.target?.copy(p.target); camera.lookAt(p.target); update(); };
     if (first.current) {
       first.current = false;
-      if (enabled && home && !sessionStorage.getItem("aura.arrived")) {
+      if (enabled && view === "core" && !sessionStorage.getItem("aura.arrived")) {
         sessionStorage.setItem("aura.arrived", "1");
         camera.position.copy(ARRIVAL);
-        fly(HOME_CAMERA, 1.6, "power3.out");
+        fly(p.pos, 1.6, "power3.out");
+      } else if (view !== "core") snap();
+      sessionStorage.setItem("aura.arrived", "1");
+    } else if (prevView.current !== view) {
+      if (!enabled || view === "backdrop") snap();
+      else {
+        controls()?.target?.copy(p.target);
+        camera.position.copy(p.target.clone().lerp(p.pos, 0.4));
+        fly(p.pos, 0.85, "power3.out");
       }
-    } else if (prevHome.current !== home) {
-      if (!enabled) { tween.current?.kill(); camera.position.copy(home ? HOME_CAMERA : BACKDROP); update(); }
-      else if (!home) fly(CORE_CLOSE, 0.55, "power2.in", () => { camera.position.copy(BACKDROP); update(); });
-      else { camera.position.copy(CORE_CLOSE); fly(HOME_CAMERA, 0.85, "power3.out"); }
     }
-    prevHome.current = home;
-  }, [home, enabled, camera, get]);
+    prevView.current = view;
+  }, [view, enabled, camera, controls, update, fly]);
+
+  useEffect(() => {
+    if (!leaving || !enabled) return;
+    const t = controls()?.target ?? VIEWS[view].target;
+    fly(camera.position.clone().lerp(t, 0.62), 0.55, "power2.in");
+  }, [leaving]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => () => { tween.current?.kill(); }, []);
+  return null;
+}
+
+/**
+ * Frames the scene in the open part of the window when glass panels cover the sides: the camera
+ * renders as if the open area were the whole viewport, and the scene still extends behind the panels.
+ */
+export function StageFrame({ enabled }: { enabled: boolean }) {
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+  const size = useThree((s) => s.size);
+  const invalidate = useThree((s) => s.invalidate);
+  const ins = useSyncExternalStore(stageInsets.subscribe, stageInsets.get);
+  useEffect(() => {
+    const W = size.width, H = size.height;
+    const sw = ins ? W - ins.left - ins.right : 0, sh = ins ? H - ins.top - ins.bottom : 0;
+    if (enabled && ins && sw > 160 && sh > 160) {
+      (camera as unknown as { manual: boolean }).manual = true;
+      camera.aspect = sw / sh;
+      camera.setViewOffset(sw, sh, -ins.left, -ins.top, W, H);
+    } else {
+      (camera as unknown as { manual: boolean }).manual = false;
+      camera.clearViewOffset();
+      camera.aspect = W / H;
+    }
+    camera.updateProjectionMatrix();
+    invalidate();
+  }, [enabled, ins, size.width, size.height, camera, invalidate]);
+  useEffect(() => () => { camera.clearViewOffset(); (camera as unknown as { manual: boolean }).manual = false; }, [camera]);
   return null;
 }
