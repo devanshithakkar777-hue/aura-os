@@ -17,10 +17,13 @@ migration `0009_shared_foundations.sql` in the main AURA database.
 | Reviewer rules | The reviewer must be a named person, different from the editor, and never AURA or an agent (`agent:*`, `aura*`, `claude*`, `model:*`, `ai:*`). Only reviewers unpublish or re-verify. |
 | Retrieval | `published(scope)` returns published, non-stale items only. Staleness is per scope (`samarthya` 180 days, `market` 7, `research` 365), configurable via `EvidenceStore(db, stale_days={...})` |
 | Audit | Every change is in `ev_audit`: `audit_log(target_id)` (actor, action, detail, at) |
-| Export, delete | `export_scope(scope)`, `delete_scope(scope)` |
+| Unanswered questions (identity-free) | `record_unanswered(scope, question)` redacts emails, links, long numbers and "my name is ..." and counts by normalized text; `unanswered(scope, status="open")` sorted by times asked; `resolve_question(id, reviewer, item_id=None, dismiss=False)` (named person only). Rows hold normalized text, one redacted example, times_asked, first_asked, last_asked; no user, conversation or profile id. |
+| Export, delete | `export_scope(scope)`, `delete_scope(scope)` (both include unanswered questions) |
 
 HTTP: `GET /api/v1/evidence/sources?scope=`, `/evidence/claims/{id}`, `/evidence/items?scope=&status=`,
-`/evidence/items/{id}/audit`, `POST /evidence/items/{id}/publish|reject|unpublish {reviewer, reason}`.
+`/evidence/items/{id}/audit`, `POST /evidence/items/{id}/publish|reject|unpublish {reviewer, reason}`,
+`GET /evidence/questions?scope=&status=`, `POST /evidence/questions {scope, question}`,
+`POST /evidence/questions/{id}/resolve {reviewer, item_id, dismiss}`.
 
 The research pipeline already writes here: every verified source of a research mission (scope `research`,
 kind `academic`) and every audited claim, with its support score and access level. This is the start of the

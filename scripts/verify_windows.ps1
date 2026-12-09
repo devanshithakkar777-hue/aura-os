@@ -7,7 +7,7 @@
 #   4. Installs AURA-Setup.exe silently (per-user) unless -SkipInstall.
 #   5. Checks the program went to %LOCALAPPDATA%\Programs\AURA and your data fingerprint is unchanged.
 #   6. Runs the backend self-check (aura-backend.exe --verify --restart [--deep]).
-#   7. Starts AURA.exe, waits for the backend, stops it, starts it again (app restart check).
+#   7. Starts the AURA app (aura-desktop.exe; AURA.exe in older builds), waits for the backend, stops it, starts it again (app restart check).
 #   8. Optional -TestUninstall: uninstalls and confirms your data folder is still there.
 # Writes everything to verify-results\<timestamp>\summary.json in the repo.
 param(
@@ -74,11 +74,14 @@ if (-not $SkipInstall) {
 }
 
 # 5. Location and data safety
-$exe = Join-Path $Prog "AURA.exe"
+# The Tauri binary is named after the Cargo package (aura-desktop.exe); very old builds used AURA.exe.
+$exe = @("aura-desktop.exe", "AURA.exe") | ForEach-Object { Join-Path $Prog $_ } | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $exe) { $exe = Join-Path $Prog "aura-desktop.exe" }
+$exeName = [System.IO.Path]::GetFileNameWithoutExtension($exe)
 $backend = Join-Path $Prog "backend\aura-backend.exe"
 if ((Test-Path $exe) -and (Test-Path $backend)) { Step "install_location" "pass" "$exe and backend present" }
 else { Step "install_location" "fail" "expected $exe and $backend" }
-$stray = @("AURA.exe", "uninstall.exe", "backend") | Where-Object { Test-Path (Join-Path $Data $_) }
+$stray = @("AURA.exe", "aura-desktop.exe", "uninstall.exe", "backend") | Where-Object { Test-Path (Join-Path $Data $_) }
 if ($stray) { Step "old_files_cleaned" "fail" ("still in the data folder: " + ($stray -join ", ")) }
 else { Step "old_files_cleaned" "pass" "no program files left in the data folder" }
 $after = Fingerprint $Data
@@ -116,12 +119,15 @@ if (Test-Path $exe) {
       if ($_.Exception.Response.StatusCode.value__ -eq 401) { Step "token_required_$round" "pass" "API refuses calls without the launch token" }
       else { Step "token_required_$round" "fail" $_.Exception.Message }
     }
-    Get-Process -Name "AURA" -ErrorAction SilentlyContinue | Stop-Process -Force
+    Get-Process -Name $exeName -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Sleep 3
     $left = Get-Process -Name "aura-backend" -ErrorAction SilentlyContinue
     if ($left) { Step "backend_stops_$round" "fail" "aura-backend still running after AURA was force-closed (orphaned backend)"; $left | Stop-Process -Force }
     else { Step "backend_stops_$round" "pass" "backend stopped after AURA was force-closed" }
   }
+} else {
+  # Never skip silently: a missing app means the start/token/watchdog checks did not run.
+  Step "app_start" "fail" "app not found in $Prog (looked for aura-desktop.exe and AURA.exe)"
 }
 
 # 8. Optional uninstall: data must stay
