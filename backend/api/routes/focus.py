@@ -40,6 +40,23 @@ def now(request: Request, energy: str = "normal", skip: list[str] = Query(defaul
     return _f(request).next_action(energy if energy in ("normal", "low") else "normal", skip)
 
 
+@router.get("/brief/today")
+def brief(request: Request):
+    return _f(request).brief()
+
+
+class SnoozeIn(BaseModel):
+    hours: float = Field(3, ge=0.25, le=72)
+
+
+@router.post("/tasks/{task_id}/snooze")
+def snooze(task_id: str, body: SnoozeIn, request: Request):
+    try:
+        return _f(request).snooze(task_id, body.hours)
+    except KeyError as exc:
+        raise HTTPException(404, "task not found") from exc
+
+
 @router.get("/tasks/{task_id}/steps")
 def steps(task_id: str, request: Request):
     return _f(request).steps(task_id)

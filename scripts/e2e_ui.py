@@ -264,6 +264,12 @@ def main() -> int:
                 page.get_by_test_id("right-now-card").locator("button[aria-label=Close]").click()
             step("right now card, tiny steps and focus timer", right_now)
 
+            def top_three():
+                nav("Tasks")
+                nav("Command Centre")
+                page.get_by_test_id("top-three").get_by_text("E2E: submit thesis draft", exact=False).wait_for(timeout=10000)
+            step("daily brief: top three on the Command Centre", top_three)
+
             def memory():
                 nav("Memory")
                 page.wait_for_timeout(500)

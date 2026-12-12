@@ -102,7 +102,7 @@ function useAuraState() {
       seenApprovals.current = new Set(a.map((x) => x.id));
       if (seenSuggestions.current) {
         const alert = sg.find((x) => !seenSuggestions.current!.has(x.id) && (x.action as { notify?: boolean }).notify);
-        if (alert) void notify("AURA noticed something", alert.title.slice(0, 140));
+        if (alert) void notify(alert.kind === "reminder" ? "A gentle nudge from AURA" : "AURA noticed something", alert.title.slice(0, 140));
       }
       seenSuggestions.current = new Set(sg.map((x) => x.id));
       setOnline(true);

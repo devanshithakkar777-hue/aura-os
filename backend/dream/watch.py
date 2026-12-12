@@ -56,6 +56,7 @@ class Watcher:
         self._stop = threading.Event()
         self.now = datetime.now  # tests replace this
         self.focus_active = lambda: False  # set by the container: notifications wait while you focus
+        self.reminders = lambda: []        # set by the container: gentle task reminders (focus kit)
 
     # ---- settings and state -------------------------------------------------------------------
     def _get(self, key: str, default: Any) -> Any:
@@ -95,7 +96,7 @@ class Watcher:
 
     def _notified_today(self) -> int:
         today = self.now().date().isoformat()
-        return sum(1 for s in self.db._all("SELECT action, created_at FROM suggestions WHERE kind = 'watch'")
+        return sum(1 for s in self.db._all("SELECT action, created_at FROM suggestions WHERE kind IN ('watch', 'reminder')")
                    if s["action"].get("notify") and s["action"].get("day") == today)
 
     # ---- one check ----------------------------------------------------------------------------
@@ -140,7 +141,31 @@ class Watcher:
                 findings += self._diff(state, "email:INBOX", items)
         state["_last_check"] = now_iso()
         self._put(SEEN_KEY, state)
-        return {**self._report(c, findings), "errors": errors}
+        report = self._report(c, findings)
+        report["reminders"] = self._remind(c)
+        return {**report, "errors": errors}
+
+    def _remind(self, c: WatchConfig) -> int:
+        """Gentle task reminders: one per task per day, never in quiet hours or during focus (then saved quietly),
+        and they share the daily notification limit."""
+        try:
+            items = self.reminders() or []
+        except Exception:  # noqa: BLE001
+            log.exception("reminders failed")
+            return 0
+        quiet = self._quiet(c) or bool(self.focus_active())
+        budget = max(0, c.daily_limit - self._notified_today())
+        sent = 0
+        for r in items:
+            notify = not quiet and budget > 0
+            ok = self.dream._add("reminder", r["title"], r["detail"], "Gentle reminder from your task list." + (
+                "" if notify else " Saved quietly (quiet hours, focus time or daily limit)."),
+                {"type": "open", "screen": "tasks", "task_id": r["task_id"], "notify": notify, "day": r["day"],
+                 "snooze": True}, _fp("reminder", r["task_id"], r["day"]))
+            if ok and notify:
+                budget -= 1
+                sent += 1
+        return sent
 
     def _diff(self, state: dict, source: str, items: list[dict]) -> list[dict]:
         seen = set(state.get(source, []))

@@ -60,7 +60,7 @@ def test_watch_github_meaningful_changes_without_spam(client, container, repo):
     repo.issues += [{"number": 2, "title": "App crashes on start", "labels": ["bug"]},
                     {"number": 3, "title": "Add dark mode", "labels": ["enhancement"]}]
     r = w.check()
-    assert r == {"new": 2, "notified": 1, "held": 0, "digest": 1, "quiet": False, "errors": []}
+    assert r == {"new": 2, "notified": 1, "held": 0, "digest": 1, "quiet": False, "errors": [], "reminders": 0}
     sug = [s for s in container.dream.list() if s["kind"] == "watch"]
     alert = next(s for s in sug if "#2" in s["title"])
     assert alert["action"]["notify"] and alert["action"]["url"] == "https://github.com/me/app/issues/2"  # evidence
