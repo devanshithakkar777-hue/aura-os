@@ -248,6 +248,22 @@ def main() -> int:
                 page.get_by_text("▲ better").first.wait_for(timeout=5000)
             step("eval dashboard shows recorded results and trend", evals)
 
+            def right_now():
+                nav("Command Centre")
+                page.get_by_test_id("right-now").click()
+                card = page.get_by_test_id("right-now-card")
+                card.get_by_text("Because", exact=False).wait_for(timeout=5000)
+                card.locator("button", has_text="Break it down").click()
+                card.locator("li").first.wait_for(timeout=60000)
+                card.locator("li input[type=checkbox]").first.click()
+                card.get_by_text("Done. Next", exact=False).wait_for(timeout=5000)
+                card.locator("button", has_text="Start focus").click()
+                page.get_by_test_id("focus-timer").get_by_text("notifications held", exact=False).wait_for(timeout=5000)
+                page.get_by_test_id("focus-timer").locator("button", has_text="Stop early").click()
+                page.get_by_test_id("focus-timer").wait_for(state="hidden", timeout=5000)
+                page.get_by_test_id("right-now-card").locator("button[aria-label=Close]").click()
+            step("right now card, tiny steps and focus timer", right_now)
+
             def memory():
                 nav("Memory")
                 page.wait_for_timeout(500)

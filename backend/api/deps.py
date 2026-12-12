@@ -60,6 +60,7 @@ class Container:
     consent: "ConsentStore | None" = None     # shared consent model
     evals: "EvalStore | None" = None          # eval history for the dashboard
     catalogue: "ApiCatalogue | None" = None   # Integration Marketplace discovery catalogue (public-apis)
+    focus: "FocusService | None" = None       # ADHD-friendly focus kit
 
 
 def build_container(settings: Settings | None = None, router: ModelRouter | None = None,
@@ -110,9 +111,14 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
                             delete=lambda: evidence.delete_scope("research"))
     from backend.gateway import ApiCatalogue
     catalogue = ApiCatalogue(db)
+    from backend.focus import FocusService
+    focus = FocusService(db, router)
+    supervisor.register_intent("focus", focus.classify, focus.answer)
+    watcher = Watcher(db, tools, connectors, dream)
+    watcher.focus_active = focus.active
     simulation = SimulationLab(db, registry, router, broker)
     return Container(settings, db, registry, router, broker, supervisor, VoiceService(settings), secrets,
                      entitlements, missions, tools, world, skills, studio, workspaces, dream, simulation, connectors,
                      BackupService(db, settings, missions), EncryptionService(db, secrets, missions),
                      UpdateService(db, connectors), SkillRecorder(db, skills, tools, registry, broker),
-                     Watcher(db, tools, connectors, dream), desktop, attachments, evidence, consent, evals, catalogue)
+                     watcher, desktop, attachments, evidence, consent, evals, catalogue, focus)
