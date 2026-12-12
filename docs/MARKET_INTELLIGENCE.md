@@ -45,6 +45,20 @@ Price CSV / providers   ─► History (versioned datasets) ─► stats, analog
 Yahoo Finance is deliberately left out because its terms don't allow this use. There is no licensed free automated source
 for NSE or BSE prices, so choosing one is a decision for Devanshi (see the open questions at the end).
 
+## Importing prices (Devanshi's choice: CSV)
+
+1. Download historical prices from nseindia.com (Get Quote, Historical data) or bseindia.com (Archives), or download an index from NSE Indices.
+2. Put the CSV files in the import folder. `GET /market/import-folder` shows where it is: `<AURA data>\profiles\default\market_imports`.
+3. Run `POST /market/import-folder`.
+
+AURA recognises:
+- NSE quote files: `Quote-Equity-TCS-EQ-...csv`
+- NSE index files: `NIFTY 50_Historical_PR_...csv`
+- BSE scrip-code files for the seeded companies: `500325.csv`
+- Files named `SYMBOL.csv`
+
+A file that has already been imported is skipped. If a newer file changes past prices, the old values are kept as revisions.
+
 ## Verification rules
 
 A story's status is one of:
@@ -106,5 +120,5 @@ News text is always treated as data. Agents see it marked as untrusted, and noth
 
 ## Open questions for Devanshi
 
-1. Automated prices for NSE and BSE: keep CSV import, or pick a paid licensed provider?
+1. ~~Automated prices for NSE and BSE~~ Decided 2026-12-12: CSV import from NSE and BSE downloads.
 2. Stooq or Twelve Data keys for US prices (free sign-up): only if wanted.

@@ -83,6 +83,36 @@ class History:
         return {"dataset_id": did, "symbol": symbol, "provider": provider, "rows": len(bars), "from": bars[0].d,
                 "to": bars[-1].d, "sha256": h, "note": note, "revised_past_bars": len(revisions)}
 
+    def import_folder(self, folder) -> dict:
+        """Import every CSV in `folder`. Files already imported unchanged are skipped (same SHA-256)."""
+        from pathlib import Path
+        folder = Path(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        known = {r["symbol"] for r in self.s.all("SELECT symbol FROM instruments")}
+        done = {r["v"] for r in self.s.all("SELECT v FROM meta WHERE k LIKE 'imported:%'")}
+        results = []
+        for f in sorted(folder.glob("*.csv")):
+            raw = f.read_bytes()
+            digest = hashlib.sha256(raw).hexdigest()
+            if digest in done:
+                results.append({"file": f.name, "status": "already imported"})
+                continue
+            sym = infer_symbol(f.name, known)
+            if not sym:
+                results.append({"file": f.name, "status": "skipped", "reason": "could not tell which instrument this is: "
+                                "rename it to SYMBOL.csv (e.g. TCS.csv) or add the instrument first"})
+                continue
+            try:
+                r = self.import_csv(sym, raw.decode("utf-8-sig", "replace"), source=f"csv:{f.name}")
+            except (ProviderError, ValueError) as exc:
+                results.append({"file": f.name, "symbol": sym, "status": "failed", "reason": str(exc)})
+                continue
+            self.s.meta(f"imported:{f.name}:{digest[:12]}", digest)
+            results.append({"file": f.name, "symbol": sym, "status": "imported", "rows": r["rows"], "from": r["from"],
+                            "to": r["to"], "revised_past_bars": r["revised_past_bars"]})
+        return {"folder": str(folder), "files": results,
+                "imported": sum(1 for r in results if r["status"] == "imported")}
+
     def import_csv(self, symbol: str, text: str, source: str = "csv") -> dict:
         bars, note = parse_csv(text)
         return self.store_bars(symbol, bars, source, note)
@@ -256,6 +286,34 @@ class History:
                                         "improving": len(margins) >= 5 and margins[-1][1] > margins[-5][1]}
         return {"symbol": symbol, "available": bool(rows), "as_of": as_of, "metrics": trends,
                 "sources": sorted({r["source"] for r in rows})}
+
+
+# BSE scrip codes for the seeded companies (BSE downloads are named by code)
+BSE_CODES = {"500325": "RELIANCE", "532540": "TCS", "500209": "INFY", "500180": "HDFCBANK", "532174": "ICICIBANK",
+             "500112": "SBIN"}
+INDEX_NAMES = {"NIFTY 50": "NIFTY50", "NIFTY50": "NIFTY50", "SENSEX": "SENSEX", "S&P BSE SENSEX": "SENSEX"}
+
+
+def infer_symbol(filename: str, known: set[str]) -> str | None:
+    """Symbol from a download's file name: NSE quote files ("Quote-Equity-TCS-EQ-01-12-2021-to-...csv"),
+    NSE index files ("NIFTY 50_Historical_PR_...csv"), BSE files named by scrip code ("532540.csv"),
+    or simply SYMBOL.csv / SYMBOL_anything.csv."""
+    import re as _re
+    stem = filename.rsplit("/", 1)[-1].rsplit("\\", 1)[-1].rsplit(".", 1)[0]
+    m = _re.match(r"(?i)quote-equity-(.+?)-(eq|be|bz|sm)-", stem)
+    if m and m.group(1).upper() in known:
+        return m.group(1).upper()
+    up = stem.upper().replace("_", " ")
+    for name, sym in INDEX_NAMES.items():
+        if up.startswith(name + " ") or up == name:
+            return sym
+    code = _re.match(r"(\d{6})", stem)
+    if code and code.group(1) in BSE_CODES:
+        return BSE_CODES[code.group(1)]
+    first = _re.split(r"[ _\-.]", stem)[0].upper()
+    if first in known:
+        return first
+    return stem.upper() if stem.upper() in known else None
 
 
 def _path(closes: list[float]) -> list[float]:

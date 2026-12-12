@@ -61,7 +61,7 @@ def _f(v: str | None) -> float | None:
 def _date(v: str) -> str | None:
     from datetime import datetime
     v = v.strip()
-    for fmt in ("%Y-%m-%d", "%d-%b-%Y", "%d-%m-%Y", "%d/%m/%Y", "%Y/%m/%d", "%d %b %Y", "%b %d, %Y", "%m/%d/%Y", "%Y-%m-%d %H:%M:%S"):
+    for fmt in ("%Y-%m-%d", "%d-%b-%Y", "%d-%m-%Y", "%d/%m/%Y", "%Y/%m/%d", "%d %b %Y", "%b %d, %Y", "%m/%d/%Y", "%Y-%m-%d %H:%M:%S", "%d-%B-%Y", "%d %B %Y", "%d-%b-%y"):
         try:
             return datetime.strptime(v, fmt).strftime("%Y-%m-%d")
         except ValueError:

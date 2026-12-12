@@ -287,3 +287,33 @@ def test_screens_and_briefing(svc):
     assert br["sections"]["headline_developments"] and br["sections"]["your_follows"]
     assert br["sections"]["unconfirmed_watch"] and "investment advice" in br["disclaimer"]
     assert svc.sector_outlook()["limits"].startswith("This ranks current evidence")
+
+
+def test_import_folder_nse_bse_and_index_files(svc, tmp_path):
+    from backend.market.history import infer_symbol
+    known = {r["symbol"] for r in svc.history.instruments()}
+    assert infer_symbol("Quote-Equity-TCS-EQ-01-12-2021-to-01-12-2026.csv", known) == "TCS"
+    assert infer_symbol("NIFTY 50_Historical_PR_01122021to01122026.csv", known) == "NIFTY50"
+    assert infer_symbol("532540.csv", known) == "TCS"
+    assert infer_symbol("infy_5y.csv", known) == "INFY"
+    assert infer_symbol("random.csv", known) is None
+    d = tmp_path / "imports"
+    d.mkdir()
+    bars = X.random_walk(60)
+    nse = "Date ,series ,OPEN ,HIGH ,LOW ,PREV. CLOSE ,ltp ,close ,vwap ,52W H ,52W L ,VOLUME ,VALUE ,No of trades \n" + "\n".join(
+        f"{__import__('datetime').date.fromisoformat(b['d']).strftime('%d-%b-%Y')},EQ,{b['open']:.2f},{b['high']:.2f},{b['low']:.2f},1,1,"
+        f"{b['close']:.2f},1,1,1,\"{b['volume']:,}\",1,1" for b in reversed(bars))
+    (d / "Quote-Equity-TCS-EQ-01-12-2021-to-01-12-2026.csv").write_text(nse, encoding="utf-8")
+    bse = "Date,Open Price,High Price,Low Price,Close Price,WAP,No.of Shares\n" + "\n".join(
+        f"{__import__('datetime').date.fromisoformat(b['d']).strftime('%d-%B-%Y')},{b['open']:.2f},{b['high']:.2f},{b['low']:.2f},{b['close']:.2f},1,{b['volume']}" for b in bars)
+    (d / "500325.csv").write_text(bse, encoding="utf-8")
+    (d / "mystery.csv").write_text("Date,Close\n2026-01-01,1\n", encoding="utf-8")
+    svc.imports_dir = d
+    r = svc.import_folder()
+    st = {f["file"]: f for f in r["files"]}
+    assert st["500325.csv"]["symbol"] == "RELIANCE" and st["500325.csv"]["rows"] == 60
+    assert st["Quote-Equity-TCS-EQ-01-12-2021-to-01-12-2026.csv"]["rows"] == 60
+    assert st["mystery.csv"]["status"] == "skipped"
+    assert svc.history.bars("TCS")[0]["d"] < svc.history.bars("TCS")[-1]["d"] and svc.history.bars("TCS")[-1]["volume"] == bars[-1]["volume"]
+    again = svc.import_folder()
+    assert again["imported"] == 0 and {f["status"] for f in again["files"]} == {"already imported", "skipped"}

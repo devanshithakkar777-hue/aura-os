@@ -26,8 +26,10 @@ KEY_NAMES = {"stooq": "MARKET_STOOQ_KEY", "twelvedata": "MARKET_TWELVEDATA_KEY"}
 
 
 class MarketService:
-    def __init__(self, path: Path | str, secrets=None, fetch: Fetch | None = None, evidence=None) -> None:
+    def __init__(self, path: Path | str, secrets=None, fetch: Fetch | None = None, evidence=None,
+                 imports_dir: Path | str | None = None) -> None:
         self.store = MarketStore(path)
+        self.imports_dir = Path(imports_dir) if imports_dir else Path(path).parent.parent / "market_imports"
         self.fetch = fetch or http_get
         self.secrets = secrets
         self.news = NewsEngine(self.store, self.fetch, evidence)
@@ -60,6 +62,9 @@ class MarketService:
             raise ValueError("unknown provider")
         bars, note = p.daily(symbol, inst["exchange"], self._key(provider))
         return self.history.store_bars(symbol, bars, provider, note)
+
+    def import_folder(self) -> dict:
+        return self.history.import_folder(self.imports_dir)
 
     def macro(self, country: str, indicator: str) -> dict:
         return world_bank(self.fetch, country, indicator)

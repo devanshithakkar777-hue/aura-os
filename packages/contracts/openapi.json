@@ -7359,6 +7359,42 @@
         ]
       }
     },
+    "/api/v1/market/import-folder": {
+      "get": {
+        "operationId": "import_folder_info_api_v1_market_import_folder_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Import Folder Info",
+        "tags": [
+          "market"
+        ]
+      },
+      "post": {
+        "operationId": "import_folder_api_v1_market_import_folder_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Import Folder",
+        "tags": [
+          "market"
+        ]
+      }
+    },
     "/api/v1/market/instruments": {
       "get": {
         "operationId": "instruments_api_v1_market_instruments_get",

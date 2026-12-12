@@ -177,6 +177,19 @@ def fetch_prices(symbol: str, body: FetchIn, request: Request):
     return guard(lambda: m(request).fetch_prices(symbol, body.provider))
 
 
+@router.get("/import-folder")
+def import_folder_info(request: Request):
+    svc = m(request)
+    svc.imports_dir.mkdir(parents=True, exist_ok=True)
+    return {"folder": str(svc.imports_dir), "csv_files": sorted(p.name for p in svc.imports_dir.glob("*.csv")),
+            "how": "Download historical prices from nseindia.com or bseindia.com, put the CSV files here, then import."}
+
+
+@router.post("/import-folder")
+def import_folder(request: Request):
+    return m(request).import_folder()
+
+
 @router.post("/fundamentals/import")
 def import_fund(body: CsvIn, request: Request):
     return guard(lambda: m(request).history.import_fundamentals_csv(body.csv, body.source))
