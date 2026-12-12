@@ -95,9 +95,14 @@ export interface NextAction {
 export interface FocusSession { id: string; task_id: string | null; step_id: string | null; title: string; minutes: number;
   started_at: string; ends_at: string; remaining_seconds: number; over: boolean }
 
+export interface DailyBrief { date: string; greeting: string; top_three: NextAction[]; due_this_week: { title: string; due_date: string }[];
+  overdue: number; approvals_waiting: number; missions_running: string[]; missions_finished: { title: string; status: string }[]; note: string }
+
 export const api = {
+  brief: () => req<DailyBrief>("/brief/today"),
   focusNow: (skip: string[] = [], energy = "normal") =>
     req<NextAction>(`/focus/now?energy=${energy}${skip.map((s) => `&skip=${encodeURIComponent(s)}`).join("")}`),
+  snoozeTask: (id: string, hours = 3) => req<{ until: string; message: string }>(`/tasks/${id}/snooze`, { method: "POST", body: JSON.stringify({ hours }) }),
   taskSteps: (id: string) => req<FocusStep[]>(`/tasks/${id}/steps`),
   breakdown: (id: string, replace = false) => req<FocusStep[]>(`/tasks/${id}/breakdown`, { method: "POST", body: JSON.stringify({ replace }) }),
   stepDone: (id: string) => req<{ next: FocusStep | null; all_done: boolean; message: string; done: number; total: number }>(`/focus/steps/${id}/done`, { method: "POST" }),

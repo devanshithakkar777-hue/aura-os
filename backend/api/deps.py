@@ -116,6 +116,7 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
     supervisor.register_intent("focus", focus.classify, focus.answer)
     watcher = Watcher(db, tools, connectors, dream)
     watcher.focus_active = focus.active
+    watcher.reminders = focus.reminder_candidates
     simulation = SimulationLab(db, registry, router, broker)
     return Container(settings, db, registry, router, broker, supervisor, VoiceService(settings), secrets,
                      entitlements, missions, tools, world, skills, studio, workspaces, dream, simulation, connectors,
