@@ -75,40 +75,96 @@ class FocusService:
             why.append("you marked it high priority")
         return s, (" and ".join(why) or "it's the oldest open task") 
 
-    def next_action(self, energy: str = "normal", skip: list[str] | None = None) -> dict[str, Any]:
+    def ranked(self, energy: str = "normal", skip: list[str] | None = None, limit: int = 3) -> list[dict[str, Any]]:
+        """Her open work in the order AURA would suggest it, each with a reason and a first step."""
         skip = set(skip or [])
         today = _today(self.now())
+        out: list[dict[str, Any]] = []
         waiting = [m for m in self.db._all("SELECT id, title FROM missions WHERE status = 'awaiting_approval' "
                                            "ORDER BY updated_at DESC") if m["id"] not in skip]
         if waiting:
             m = waiting[0]
-            return {"kind": "mission_approval", "id": m["id"], "title": f"Check mission \"{m['title']}\"",
-                    "reason": "a mission is paused until you approve or reject its checkpoint",
-                    "first_step": {"title": "Open it in Missions and read the checkpoint (about 2 minutes)",
-                                   "minutes": 2}, "steps_left": 1}
+            out.append({"kind": "mission_approval", "id": m["id"], "title": f"Check mission \"{m['title']}\"",
+                        "reason": "a mission is paused until you approve or reject its checkpoint"
+                                  + (f" ({len(waiting) - 1} more waiting)" if len(waiting) > 1 else ""),
+                        "first_step": {"title": "Open it in Missions and read the checkpoint (about 2 minutes)",
+                                       "minutes": 2}, "steps_left": 1})
         tasks = [t for t in self.db._all("SELECT * FROM tasks WHERE status NOT IN ('done', 'cancelled')")
                  if t["id"] not in skip]
-        if not tasks:
-            return {"kind": "none", "title": "Nothing on your list right now",
-                    "reason": "you have no open tasks or missions waiting on you",
-                    "first_step": {"title": "Take a short break, or add the next thing on your mind as a task",
-                                   "minutes": 2}, "steps_left": 0}
         scored = []
         for t in tasks:
             sc, why = self._score(t, today)
             steps = self.steps(t["id"])
-            nxt = next((s for s in steps if not s["done"]), None)
+            nxt = next((x for x in steps if not x["done"]), None)
             if energy == "low":  # low energy: favour tasks whose next step is already small
                 sc += 15 if (nxt and nxt["minutes"] <= 5) else 0
                 sc -= 10 if t["priority"] == "high" and not t.get("due_date") else 0
             scored.append((sc, t["created_at"], t, why, steps, nxt))
         scored.sort(key=lambda x: (-x[0], x[1]))
-        _, _, t, why, steps, nxt = scored[0]
-        first = ({"id": nxt["id"], "title": nxt["title"], "minutes": nxt["minutes"]} if nxt else
-                 {"title": f"Spend 2 minutes on \"{t['title']}\": open it and do the very first bit", "minutes": 2})
-        return {"kind": "task", "id": t["id"], "title": t["title"], "reason": f"Because {why}.",
-                "first_step": first, "steps_left": sum(not s["done"] for s in steps) if steps else None,
-                "due_date": t.get("due_date"), "priority": t["priority"]}
+        for _, _, t, why, steps, nxt in scored:
+            first = ({"id": nxt["id"], "title": nxt["title"], "minutes": nxt["minutes"]} if nxt else
+                     {"title": f"Spend 2 minutes on \"{t['title']}\": open it and do the very first bit", "minutes": 2})
+            out.append({"kind": "task", "id": t["id"], "title": t["title"], "reason": f"Because {why}.",
+                        "first_step": first, "steps_left": sum(not x["done"] for x in steps) if steps else None,
+                        "due_date": t.get("due_date"), "priority": t["priority"]})
+        return out[:limit]
+
+    def next_action(self, energy: str = "normal", skip: list[str] | None = None) -> dict[str, Any]:
+        top = self.ranked(energy, skip, 1)
+        if top:
+            return top[0]
+        return {"kind": "none", "title": "Nothing on your list right now",
+                "reason": "you have no open tasks or missions waiting on you",
+                "first_step": {"title": "Take a short break, or add the next thing on your mind as a task",
+                               "minutes": 2}, "steps_left": 0}
+
+    # ---- daily brief --------------------------------------------------------------------------------
+    def brief(self) -> dict[str, Any]:
+        """Morning brief: her top three first, then the rest. Only facts from her own data."""
+        today = _today(self.now())
+        top = self.ranked(limit=3)
+        open_tasks = self.db._all("SELECT title, due_date FROM tasks WHERE status NOT IN ('done', 'cancelled')")
+        week = sorted([t for t in open_tasks if (d := _due(t["due_date"])) and 0 <= (d - today).days <= 7],
+                      key=lambda t: t["due_date"])
+        overdue = [t for t in open_tasks if (d := _due(t["due_date"])) and d < today]
+        approvals = self.db._one("SELECT COUNT(*) AS n FROM approvals WHERE status = 'pending'")["n"]
+        running = self.db._all("SELECT title, status FROM missions WHERE status IN ('running', 'planning', "
+                               "'awaiting_approval', 'paused')")
+        since = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+        finished = self.db._all("SELECT title, status FROM missions WHERE finished_at >= ? AND status IN "
+                                "('completed', 'partial', 'failed', 'blocked')", (since,))
+        hour = self.now().hour
+        greeting = "Good morning" if hour < 12 else "Good afternoon" if hour < 17 else "Good evening"
+        return {"date": today.isoformat(), "greeting": greeting, "top_three": top,
+                "due_this_week": [{"title": t["title"], "due_date": t["due_date"]} for t in week[:8]],
+                "overdue": len(overdue), "approvals_waiting": approvals,
+                "missions_running": [m["title"] for m in running][:5],
+                "missions_finished": [{"title": m["title"], "status": m["status"]} for m in finished][:5],
+                "note": "Only one thing at a time. The top three are a menu, not a to-do list."}
+
+    def brief_text(self) -> str:
+        b = self.brief()
+        lines = [f"{b['greeting']}! Your top three for today:"]
+        if not b["top_three"]:
+            lines = [f"{b['greeting']}! Nothing is on your list today. Add the next thing on your mind as a task."]
+        for i, a in enumerate(b["top_three"], 1):
+            lines.append(f"{i}. **{a['title']}**: {a['reason']} First step ({a['first_step']['minutes']} min): "
+                         f"{a['first_step']['title']}")
+        extra = []
+        if b["overdue"]:
+            extra.append(f"{b['overdue']} task{'s' * (b['overdue'] > 1)} past due, no stress, they're in the list")
+        if b["approvals_waiting"]:
+            extra.append(f"{b['approvals_waiting']} approval{'s' * (b['approvals_waiting'] > 1)} waiting")
+        if b["missions_running"]:
+            extra.append(f"{len(b['missions_running'])} mission{'s' * (len(b['missions_running']) > 1)} running")
+        if b["missions_finished"]:
+            extra.append(f"{len(b['missions_finished'])} mission{'s' * (len(b['missions_finished']) > 1)} finished "
+                         "since yesterday")
+        if extra:
+            lines += ["", "Also: " + "; ".join(extra) + "."]
+        if b["due_this_week"]:
+            lines.append("Due this week: " + ", ".join(f"{t['title']} ({t['due_date']})" for t in b["due_this_week"][:5]) + ".")
+        return "\n".join(lines)
 
     # ---- tiny steps ---------------------------------------------------------------------------------
     def steps(self, task_id: str) -> list[dict]:
@@ -261,14 +317,57 @@ class FocusService:
                                                             f"Finish: {nxt['title']}", min(10, nxt["minutes"]), now_iso()))
         return self.steps(task_id)
 
+    # ---- gentle reminders ---------------------------------------------------------------------------
+    def reminder_candidates(self) -> list[dict[str, Any]]:
+        """Tasks worth a kind nudge today: overdue, due today or due tomorrow, not snoozed. At most one per task
+        per day (the caller dedupes by task and day). Wording never shames."""
+        now = self.now()
+        today = now.date()
+        snoozed = {r["task_id"]: r["until"] for r in self.db._all("SELECT * FROM reminder_snooze")}
+        out = []
+        for t in self.db._all("SELECT * FROM tasks WHERE status NOT IN ('done', 'cancelled') AND due_date IS NOT NULL"):
+            d = _due(t["due_date"])
+            if d is None or (d - today).days > 1:
+                continue
+            until = snoozed.get(t["id"])
+            if until and until > now.isoformat(timespec="seconds"):
+                continue
+            days = (d - today).days
+            when = "is due today" if days == 0 else "is due tomorrow" if days == 1 else "is still open"
+            nxt = next((x for x in self.steps(t["id"]) if not x["done"]), None)
+            first = nxt["title"] if nxt else "just open it and do the very first bit"
+            out.append({"task_id": t["id"], "day": today.isoformat(), "urgent": days <= 0,
+                        "title": f"Gentle reminder: \"{t['title'][:80]}\" {when}",
+                        "detail": f"Want to give it 2 minutes? First step: {first}. Snoozing is fine too."})
+        out.sort(key=lambda r: not r["urgent"])
+        return out
+
+    def snooze(self, task_id: str, hours: float = 3) -> dict:
+        if not self.db._one("SELECT id FROM tasks WHERE id = ?", (task_id,)):
+            raise KeyError(task_id)
+        until = (self.now() + timedelta(hours=max(0.25, min(hours, 72)))).isoformat(timespec="seconds")
+        with self.db.connect() as conn:
+            conn.execute("INSERT INTO reminder_snooze (task_id, until) VALUES (?, ?) ON CONFLICT (task_id) DO UPDATE "
+                         "SET until = excluded.until", (task_id, until))
+        return {"task_id": task_id, "until": until, "message": "Snoozed. I'll check back later, no pressure."}
+
     # ---- chat ---------------------------------------------------------------------------------------
     NOW_RE = re.compile(r"\b(what (should|do|can) i (do|work on|start)( right)? now|what now\b|what('?s| is) next for me|"
                         r"where (do|should) i start|i don'?t know what to do|i'?m stuck)", re.I)
 
+    BRIEF_RE = re.compile(r"^\s*(good morning( aura)?|(give me |show me |what'?s )?(my |the )?(daily |morning )?brief(ing)?|"
+                          r"what'?s (on )?(my|the) (day|plan)( today)?|what do i have (planned )?today)\b", re.I)
+
     def classify(self, text: str) -> str | None:
-        return "next_action" if self.NOW_RE.search(text) and len(text) < 160 else None
+        if len(text) >= 160:
+            return None
+        if self.BRIEF_RE.search(text):
+            return "brief"
+        return "next_action" if self.NOW_RE.search(text) else None
 
     def answer(self, text: str, intent: str, cid: str) -> str:
+        if intent == "brief":
+            return self.brief_text()
         low = bool(re.search(r"\b(tired|exhausted|low energy|no energy|drained)\b", text, re.I))
         a = self.next_action("low" if low else "normal")
         if a["kind"] == "none":

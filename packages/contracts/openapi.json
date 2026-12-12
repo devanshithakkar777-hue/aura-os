@@ -2580,6 +2580,19 @@
         "title": "SkillRun",
         "type": "object"
       },
+      "SnoozeIn": {
+        "properties": {
+          "hours": {
+            "default": 3,
+            "maximum": 72.0,
+            "minimum": 0.25,
+            "title": "Hours",
+            "type": "number"
+          }
+        },
+        "title": "SnoozeIn",
+        "type": "object"
+      },
       "SpeakIn": {
         "properties": {
           "language": {
@@ -4503,6 +4516,25 @@
           }
         },
         "summary": "Verify Backup"
+      }
+    },
+    "/api/v1/brief/today": {
+      "get": {
+        "operationId": "brief_api_v1_brief_today_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Brief",
+        "tags": [
+          "focus"
+        ]
       }
     },
     "/api/v1/catalogue": {
@@ -9623,6 +9655,56 @@
           }
         },
         "summary": "Breakdown",
+        "tags": [
+          "focus"
+        ]
+      }
+    },
+    "/api/v1/tasks/{task_id}/snooze": {
+      "post": {
+        "operationId": "snooze_api_v1_tasks__task_id__snooze_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnoozeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Snooze",
         "tags": [
           "focus"
         ]

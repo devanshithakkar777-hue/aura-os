@@ -1,4 +1,6 @@
 import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
+import { api, type DailyBrief } from "../lib/api";
 import { ACTIONS, ACTIVE, greeting } from "./actions";
 import { WorldGraph } from "./WorldGraph";
 import { AGENT_COLORS, AGENT_GLYPH } from "../lib/agentMeta";
@@ -25,6 +27,8 @@ export function CommandHome() {
   const lead = a.route?.primary;
   const assist = new Set(a.route?.supporting ?? []);
   const gpu = a.metrics?.gpus[0];
+  const [brief, setBrief] = useState<DailyBrief | null>(null);
+  useEffect(() => { api.brief().then(setBrief).catch(() => undefined); }, [a.tasks, a.missions]);
   return (
     <>
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
@@ -49,6 +53,20 @@ export function CommandHome() {
 
       <aside className="absolute right-4 top-16 bottom-[212px] z-10 flex w-[312px] flex-col gap-3">
         <section className="glass panel p-3">
+          {brief && brief.top_three.length > 0 && (
+            <div className="mb-2" data-testid="top-three">
+              <div className="panel-title">Your top three <span className="text-aura-soft/50">one at a time</span></div>
+              <ol className="space-y-1">
+                {brief.top_three.map((t, i) => (
+                  <li key={t.id ?? i} className="rounded-lg border border-aura-cyan/20 bg-aura-cyan/[0.04] px-2.5 py-1.5"
+                    title={`${t.reason} First step (${t.first_step.minutes} min): ${t.first_step.title}`}>
+                    <div className="truncate text-[12.5px] text-aura-ink">{i + 1}. {t.title}</div>
+                    <div className="truncate text-[10.5px] text-slate-400">{t.first_step.minutes} min: {t.first_step.title}</div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
           <div className="panel-title">Today's insights <span className="text-aura-soft/50">{new Date().toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}</span></div>
           <div className="space-y-1.5">
             {(a.overview?.insights ?? []).slice(0, a.suggestions.length ? 3 : 4).map((i) => (
@@ -62,7 +80,12 @@ export function CommandHome() {
                 <div className="flex items-center gap-1.5 text-[12.5px]"><span className="text-aura-pink">☾</span><span className="truncate" title={sg.reason}>{sg.title}</span></div>
                 <div className="mt-1 flex gap-2 text-[10.5px]">
                   <button className="text-aura-soft hover:text-white" onClick={() => void a.decideSuggestion(sg.id, true)}>Do it</button>
-                  <button className="text-slate-500 hover:text-white" onClick={() => void a.decideSuggestion(sg.id, false)}>Dismiss</button>
+                  {(sg.action as { snooze?: boolean; task_id?: string }).snooze ? (
+                    <button className="text-slate-500 hover:text-white" title="No pressure: AURA checks back in 3 hours"
+                      onClick={() => { const tid = (sg.action as { task_id?: string }).task_id; if (tid) void api.snoozeTask(tid, 3); void a.decideSuggestion(sg.id, false); }}>Snooze 3h</button>
+                  ) : (
+                    <button className="text-slate-500 hover:text-white" onClick={() => void a.decideSuggestion(sg.id, false)}>Dismiss</button>
+                  )}
                   <button className="ml-auto text-slate-500 hover:text-white" onClick={() => open("evolution")}>All</button>
                 </div>
               </div>

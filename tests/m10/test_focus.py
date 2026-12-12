@@ -89,3 +89,48 @@ def test_api_and_chat(container, client):
     r = client.post("/api/v1/chat", json={"message": "what should I do right now?"}).json()
     msg = r["assistant_message"]
     assert msg["model"] == "domain:focus" and "Email professor" in msg["content"] and "Write 3 lines" in msg["content"]
+
+
+def test_daily_brief_top_three_first(container, client):
+    db = container.db
+    today = date.today()
+    for i, (title, pr, due) in enumerate([("A low", "low", None), ("B due today", "medium", today.isoformat()),
+                                         ("C high", "high", None), ("D in 3 days", "medium",
+                                                                     (today + timedelta(days=3)).isoformat())]):
+        db.create_task(title, priority=pr, due_date=due)
+    b = client.get("/api/v1/brief/today").json()
+    assert [x["title"] for x in b["top_three"]] == ["B due today", "D in 3 days", "C high"]
+    assert [t["title"] for t in b["due_this_week"]] == ["B due today", "D in 3 days"]
+    r = client.post("/api/v1/chat", json={"message": "Good morning AURA"}).json()["assistant_message"]
+    assert r["model"] == "domain:focus" and "top three" in r["content"] and r["content"].index("B due today") < r["content"].index("C high")
+    assert "First step" in r["content"]
+    f = FocusService(db)
+    assert f.classify("what's my day today") == "brief" and f.classify("I'm stuck") == "next_action"
+    assert f.classify("tell me about the morning brief format used by newspapers in detail") is None
+
+
+def test_gentle_reminders_respect_snooze_quiet_and_focus(container, client):
+    db, f, w = container.db, container.focus, container.watch
+    today = date.today()
+    t1 = db.create_task("Pay hostel fee", due_date=today.isoformat())
+    db.create_task("Later thing", due_date=(today + timedelta(days=5)).isoformat())
+    t3 = db.create_task("Call bank", due_date=(today + timedelta(days=1)).isoformat())
+    cands = f.reminder_candidates()
+    assert [c["task_id"] for c in cands] == [t1["id"], t3["id"]]
+    assert "Gentle reminder" in cands[0]["title"] and "Snoozing is fine" in cands[0]["detail"]
+    assert not any(w_ in cands[0]["detail"].lower() for w_ in ("failed", "streak", "late again"))
+    assert client.post(f"/api/v1/tasks/{t3['id']}/snooze", json={"hours": 2}).json()["message"].startswith("Snoozed")
+    assert [c["task_id"] for c in f.reminder_candidates()] == [t1["id"]]
+    w.now = lambda: datetime.now().replace(hour=12)
+    w._quiet = lambda c: False
+    assert w._remind(w.config()) == 1           # one notification
+    assert w._remind(w.config()) == 0           # never twice for the same task on the same day
+    rows = db._all("SELECT * FROM suggestions WHERE kind = 'reminder'")
+    assert len(rows) == 1 and rows[0]["action"]["notify"] and rows[0]["action"]["task_id"] == t1["id"]
+    with db.connect() as conn:
+        conn.execute("DELETE FROM suggestions WHERE kind = 'reminder'")
+    s = f.start(25, t1["id"])                   # during focus: saved quietly, no notification
+    assert w._remind(w.config()) == 0
+    held = db._all("SELECT * FROM suggestions WHERE kind = 'reminder'")
+    assert len(held) == 1 and not held[0]["action"]["notify"] and "quietly" in held[0]["reason"]
+    f.end(s["id"], "stopped")
