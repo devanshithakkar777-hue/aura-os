@@ -20,3 +20,4 @@ apps/desktop/tsconfig.tsbuildinfo
 backend/_build.py
 release/
 verify-results/
+e2e-output/

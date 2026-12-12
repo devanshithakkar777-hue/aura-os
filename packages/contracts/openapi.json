@@ -391,6 +391,31 @@
         "title": "Body_upload_api_v1_attachments_post",
         "type": "object"
       },
+      "BreakdownIn": {
+        "properties": {
+          "replace": {
+            "default": false,
+            "title": "Replace",
+            "type": "boolean"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/StepIn"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps"
+          }
+        },
+        "title": "BreakdownIn",
+        "type": "object"
+      },
       "CheckIn": {
         "properties": {
           "category": {
@@ -826,6 +851,19 @@
           "confirm"
         ],
         "title": "EncryptIn",
+        "type": "object"
+      },
+      "EndIn": {
+        "properties": {
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "EndIn",
         "type": "object"
       },
       "EntityIn": {
@@ -2577,6 +2615,41 @@
         "title": "SpeakIn",
         "type": "object"
       },
+      "StartIn": {
+        "properties": {
+          "minutes": {
+            "default": 25,
+            "maximum": 120.0,
+            "minimum": 5.0,
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "step_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Id"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          }
+        },
+        "title": "StartIn",
+        "type": "object"
+      },
       "StartPlanIn": {
         "properties": {
           "kind": {
@@ -2645,6 +2718,28 @@
           "pending_approvals"
         ],
         "title": "Stats",
+        "type": "object"
+      },
+      "StepIn": {
+        "properties": {
+          "minutes": {
+            "default": 10,
+            "maximum": 15.0,
+            "minimum": 2.0,
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "StepIn",
         "type": "object"
       },
       "StepOut": {
@@ -6274,6 +6369,208 @@
           }
         },
         "summary": "Personal Evolution"
+      }
+    },
+    "/api/v1/focus/current": {
+      "get": {
+        "operationId": "current_api_v1_focus_current_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Current",
+        "tags": [
+          "focus"
+        ]
+      }
+    },
+    "/api/v1/focus/now": {
+      "get": {
+        "operationId": "now_api_v1_focus_now_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "energy",
+            "required": false,
+            "schema": {
+              "default": "normal",
+              "title": "Energy",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "skip",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Skip",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Now",
+        "tags": [
+          "focus"
+        ]
+      }
+    },
+    "/api/v1/focus/start": {
+      "post": {
+        "operationId": "start_api_v1_focus_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start",
+        "tags": [
+          "focus"
+        ]
+      }
+    },
+    "/api/v1/focus/steps/{step_id}/done": {
+      "post": {
+        "operationId": "step_done_api_v1_focus_steps__step_id__done_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "step_id",
+            "required": true,
+            "schema": {
+              "title": "Step Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Step Done",
+        "tags": [
+          "focus"
+        ]
+      }
+    },
+    "/api/v1/focus/{session_id}/end": {
+      "post": {
+        "operationId": "end_api_v1_focus__session_id__end_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End",
+        "tags": [
+          "focus"
+        ]
       }
     },
     "/api/v1/health": {
@@ -10164,6 +10461,96 @@
           }
         },
         "summary": "Update Task"
+      }
+    },
+    "/api/v1/tasks/{task_id}/breakdown": {
+      "post": {
+        "operationId": "breakdown_api_v1_tasks__task_id__breakdown_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BreakdownIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Breakdown",
+        "tags": [
+          "focus"
+        ]
+      }
+    },
+    "/api/v1/tasks/{task_id}/steps": {
+      "get": {
+        "operationId": "steps_api_v1_tasks__task_id__steps_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Steps",
+        "tags": [
+          "focus"
+        ]
       }
     },
     "/api/v1/tools": {

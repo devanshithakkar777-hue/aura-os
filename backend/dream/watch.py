@@ -55,6 +55,7 @@ class Watcher:
         self.db, self.tools, self.connectors, self.dream = db, tools, connectors, dream
         self._stop = threading.Event()
         self.now = datetime.now  # tests replace this
+        self.focus_active = lambda: False  # set by the container: notifications wait while you focus
 
     # ---- settings and state -------------------------------------------------------------------
     def _get(self, key: str, default: Any) -> Any:
@@ -149,7 +150,7 @@ class Watcher:
 
     def _report(self, c: WatchConfig, findings: list[dict]) -> dict:
         day = self.now().date().isoformat()
-        quiet = self._quiet(c)
+        quiet = self._quiet(c) or bool(self.focus_active())  # focus mode holds notifications (still saved)
         budget = max(0, c.daily_limit - self._notified_today())
         notified = held = digest = 0
         minor: list[dict] = []

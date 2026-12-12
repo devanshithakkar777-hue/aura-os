@@ -37,7 +37,7 @@ Phase numbers follow `MASTER_ROADMAP.md`: 1 is Windows reliability, 2 is Mission
 | 6c | Mission templates from her life | Not started | `missions/planner.py` | 2/5 |
 | 6d | Daily morning brief | Not started | `dream/` | 7 |
 | 6e | Phone companion for approvals | Not started | new relay/PWA | 7 |
-| 6f | ADHD focus kit: "What do I do right now?", tiny steps, focus mode, gentle reminders, top three in the daily brief | Not started | tasks, planner, UI | 2 |
+| 6f | ADHD focus kit: "What do I do right now?" (button and chat), tiny steps, focus mode holding notifications | Built, tested, UI e2e; gentle reminders and top-three brief not started | `backend/focus/`, `RightNow.tsx` | 2 |
 | 6g | Optional local LLM gateway provider (FreeLLMAPI/OmniRoute), loopback only, never sensitive | Built, fixture-tested; not run against a real gateway | `models/providers.py` | 1 |
 | 6h | Free API discovery catalogue (public-apis, about 2,700 listings in 52 categories) with docs health check, terms/pricing link scan and person-only terms review | Backend built, fixture-tested; UI not started; live import not run | `gateway/catalogue.py`, `/catalogue/*` | 3 |
 | 7 | Projects (Workspaces) | Tested in CI | `workspaces/`, `pages/WorkspacesPage.tsx` | 2 (extend) |

@@ -87,7 +87,25 @@ export interface EvalMetric {
 }
 export type EvalDashboard = Record<string, Record<string, EvalMetric>>;
 
+export interface FocusStep { id: string; task_id: string; idx: number; title: string; minutes: number; done: boolean; source: string }
+export interface NextAction {
+  kind: "task" | "mission_approval" | "none"; id?: string; title: string; reason: string;
+  first_step: { id?: string; title: string; minutes: number }; steps_left: number | null; due_date?: string | null;
+}
+export interface FocusSession { id: string; task_id: string | null; step_id: string | null; title: string; minutes: number;
+  started_at: string; ends_at: string; remaining_seconds: number; over: boolean }
+
 export const api = {
+  focusNow: (skip: string[] = [], energy = "normal") =>
+    req<NextAction>(`/focus/now?energy=${energy}${skip.map((s) => `&skip=${encodeURIComponent(s)}`).join("")}`),
+  taskSteps: (id: string) => req<FocusStep[]>(`/tasks/${id}/steps`),
+  breakdown: (id: string, replace = false) => req<FocusStep[]>(`/tasks/${id}/breakdown`, { method: "POST", body: JSON.stringify({ replace }) }),
+  stepDone: (id: string) => req<{ next: FocusStep | null; all_done: boolean; message: string; done: number; total: number }>(`/focus/steps/${id}/done`, { method: "POST" }),
+  focusCurrent: () => req<FocusSession | null>("/focus/current"),
+  focusStart: (minutes: number, task_id?: string, step_id?: string) =>
+    req<FocusSession>("/focus/start", { method: "POST", body: JSON.stringify({ minutes, task_id, step_id }) }),
+  focusEnd: (id: string, outcome: "done" | "more_time" | "smaller" | "stopped") =>
+    req<{ message: string; steps?: FocusStep[] }>(`/focus/${id}/end`, { method: "POST", body: JSON.stringify({ outcome }) }),
   evalDashboard: () => req<EvalDashboard>("/evals/dashboard"),
   uploadFiles: upload,
   deleteAttachment: (id: string) => req<{ ok: boolean }>(`/attachments/${id}`, { method: "DELETE" }),

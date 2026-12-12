@@ -61,6 +61,7 @@ class Container:
     consent: "ConsentStore | None" = None     # shared consent model
     evals: "EvalStore | None" = None          # eval history for the dashboard
     catalogue: "ApiCatalogue | None" = None   # Integration Marketplace discovery catalogue (public-apis)
+    focus: "FocusService | None" = None       # ADHD-friendly focus kit
     market: "Any" = None                      # Market & World Intelligence (backend/market, own market.db)
     market_scheduler: "Any" = None
 
@@ -113,6 +114,11 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
                             delete=lambda: evidence.delete_scope("research"))
     from backend.gateway import ApiCatalogue
     catalogue = ApiCatalogue(db)
+    from backend.focus import FocusService
+    focus = FocusService(db, router)
+    supervisor.register_intent("focus", focus.classify, focus.answer)
+    watcher = Watcher(db, tools, connectors, dream)
+    watcher.focus_active = focus.active
     simulation = SimulationLab(db, registry, router, broker)
     from backend.market.service import MarketScheduler, MarketService
     market = MarketService(settings.profile_dir / "database" / "market.db", secrets=secrets, evidence=evidence)
@@ -125,8 +131,7 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
                      entitlements, missions, tools, world, skills, studio, workspaces, dream, simulation, connectors,
                      BackupService(db, settings, missions), EncryptionService(db, secrets, missions),
                      UpdateService(db, connectors), SkillRecorder(db, skills, tools, registry, broker),
-                     Watcher(db, tools, connectors, dream), desktop, attachments, evidence, consent, evals, catalogue)
+                     watcher, desktop, attachments, evidence, consent, evals, catalogue, focus)
     container.market, container.market_scheduler = market, MarketScheduler(market)
-    if hasattr(supervisor, "register_intent"):
-        supervisor.register_intent("market", market_mission.classify, market_mission.chat_answer)
+    supervisor.register_intent("market", market_mission.classify, market_mission.chat_answer)
     return container
