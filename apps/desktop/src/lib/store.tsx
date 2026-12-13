@@ -240,8 +240,8 @@ function useAuraState() {
     return () => window.clearInterval(id);
   }, [missionRunning]);
 
-  const startMission = async (objective: string, kind: MissionKind, checkpoint: boolean) => {
-    const m = await api.createMission(objective, kind, checkpoint);
+  const startMission = async (objective: string, kind: MissionKind, checkpoint: boolean, contract: string[] = []) => {
+    const m = await api.createMission(objective, kind, checkpoint, contract);
     setComposer(null);
     setFocusMission(m.id);
     flash("executing", 1500);

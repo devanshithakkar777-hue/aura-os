@@ -168,8 +168,9 @@ export const api = {
   missions: (status?: string) => req<Mission[]>(`/missions${status ? `?status=${status}` : ""}`),
   mission: (id: string) => req<Mission>(`/missions/${id}`),
   missionEvents: (id: string) => req<MissionEvent[]>(`/missions/${id}/events`),
-  createMission: (objective: string, kind: MissionKind, require_checkpoint_approval: boolean) =>
-    req<Mission>("/missions", { method: "POST", body: JSON.stringify({ objective, kind, require_checkpoint_approval }) }),
+  createMission: (objective: string, kind: MissionKind, require_checkpoint_approval: boolean, contract: string[] = []) =>
+    req<Mission>("/missions", { method: "POST", body: JSON.stringify({ objective, kind, require_checkpoint_approval, contract }) }),
+  contractTemplates: () => req<Record<string, string[]>>("/missions/contract-templates"),
   cancelMission: (id: string) => req<Mission>(`/missions/${id}/cancel`, { method: "POST" }),
   retryMission: (id: string) => req<Mission>(`/missions/${id}/retry`, { method: "POST" }),
   steerMission: (id: string, instruction: string, attachment_ids: string[] = []) =>

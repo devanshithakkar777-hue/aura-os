@@ -14,7 +14,8 @@ StepKind = Literal["analyse", "draft", "tool", "approval", "verify"]
 StepStatus = Literal["pending", "running", "waiting", "done", "failed", "blocked", "skipped"]
 CheckType = Literal["steps_completed", "artifact_exists", "artifact_contains", "approval_obtained", "min_length",
                     "max_length", "step_done", "research_min_sources",
-                    "research_audit_passed", "research_quality_passed"]
+                    "research_audit_passed", "research_quality_passed", "no_placeholders", "list_items",
+                    "tool_passed"]
 
 TERMINAL = {"completed", "partial", "blocked", "failed", "cancelled"}
 
@@ -67,6 +68,14 @@ class MissionIn(BaseModel):
     kind: MissionKind = "general"
     conversation_id: str | None = None
     require_checkpoint_approval: bool = True
+    # Your own Outcome Contract additions: phrases the final deliverable must contain.
+    contract: list[str] = Field(default_factory=list, max_length=8)
+
+    @field_validator("contract")
+    @classmethod
+    def _contract(cls, v: list[str]) -> list[str]:
+        out = [x.strip()[:120] for x in v if x and x.strip()]
+        return out
 
 
 class StepOut(Out):
