@@ -96,7 +96,7 @@ P0 means it blocks the current phase, P1 is the next phase, P2 is later. Complex
 | P3-PHONE | P3 (Phase 7) | **Phone companion**: approve or reject pending actions from her phone while away. Needs a relay or her home node to be reachable; no data beyond the approval card leaves the PC | L | new relay/PWA, `approvals/` | Approve from phone; laptop executes; audit shows "approved via phone" |
 | P1-1 | P1 | Intent router, plus missions from chat that report back (report-back, checkpoint prompts and stop/retry from chat done 9 Dec; router next, with Market's classify/quick_answer) | L | `orchestrator/intent.py`, `supervisor.py` | Routing eval at least 28/30 |
 | P1-2 | P1 | Streaming replies (SSE) with Stop | M | `api/routes/core.py`, `ConversationPanel.tsx` | First token under 1 s locally |
-| P1-3 | P1 | Act-observe-repair loop with budgets | XL | `missions/engine.py` | Fake-model repair test |
+| P1-3 | P1 | Act-observe-repair loop with budgets (**built 13 Dec**: tool steps with `repair_from` send failures back as feedback; per-step and per-mission budgets; website plan repairs on site.check) | XL | `missions/engine.py` | Fake-model repair test |
 | P1-4 | P1 | Outcome Contract templates and evidence checks | L | `missions/models.py`, `engine.py` | No false `completed` |
 | P1-5 | P1 | Live steering: add instruction or file, replan | M | `missions/engine.py`, UI | "make it darker" test |
 | P1-6 | P1 | Uploads and processors (PDF, DOCX, XLSX, code, image, audio, video, ZIP) | XL | new `attachments/`, migration 0008 | Test case C steps 3 to 5 |
