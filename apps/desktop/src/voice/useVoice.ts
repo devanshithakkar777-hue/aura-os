@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
+import { auraEvents } from "../experience/events";
+import { audioManager } from "../experience/audio/AudioManager";
 import { api, apiToken, WS_ROOT } from "../lib/api";
 import type { ConverseResult } from "../lib/types";
 import { encodeWav } from "./wav";
@@ -122,6 +124,7 @@ export function useVoice({ levelRef, getConversationId, onStage, onResult, wakeA
     vadRef.current = { speech: 0, silence: 0, frames: 0, started: false };
     recRef.current = mode;
     setRecording(mode);
+    if (mode !== "wake") auraEvents.emit("voice.rec_start");  // the wake cue already announced it
     onStage("listening");
   }, [onStage, openMic, stopSpeaking]);
 
@@ -142,11 +145,13 @@ export function useVoice({ levelRef, getConversationId, onStage, onResult, wakeA
     chunksRef.current = [];
     if (!wakeOnRef.current) closeMic();
     const samples = chunks.reduce((n, c) => n + c.length, 0);
+    auraEvents.emit("voice.rec_stop");
     if (samples < 16000 * 0.4) { onStage("idle"); return; }
     onStage("thinking");
     try {
       const res = await api.converse(encodeWav(chunks), getConversationId());
       if (!res.result) { onStage("idle", "I didn't catch that."); return; }
+      auraEvents.emit("voice.stt_done");
       onResult(res);
       await speak(res.result.speak_text, res.result.language, mode !== "ptt");
     } catch (err) {
@@ -182,7 +187,9 @@ export function useVoice({ levelRef, getConversationId, onStage, onResult, wakeA
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 256;
       src.buffer = buf;
-      src.connect(analyser).connect(ctx.destination);
+      const vol = ctx.createGain();
+      vol.gain.value = audioManager.ttsGain();  // Settings > Sound: master x voice volume, mute all
+      src.connect(analyser).connect(vol).connect(ctx.destination);
       const data = new Uint8Array(analyser.frequencyBinCount);
       const tick = () => {
         analyser.getByteTimeDomainData(data);
@@ -194,10 +201,12 @@ export function useVoice({ levelRef, getConversationId, onStage, onResult, wakeA
       tick();
       src.onended = done;
       outSrcRef.current = src;
+      auraEvents.emit("voice.speak_start");
       src.start();
     } else if ("speechSynthesis" in window) {
       // Fallback: a Windows system voice (e.g. for Gujarati until a Piper voice is verified).
       const u = new SpeechSynthesisUtterance(text);
+      u.volume = audioManager.ttsGain();
       const tags = LANG_TAGS[language] ?? LANG_TAGS.en;
       const voices = window.speechSynthesis.getVoices();
       const voice = tags.map((t) => voices.find((v) => v.lang === t && /Microsoft|Natural/i.test(v.name))
@@ -234,6 +243,7 @@ export function useVoice({ levelRef, getConversationId, onStage, onResult, wakeA
       } else if (msg.event === "listening") {
         setWakeNote(null);
       } else if (msg.event === "wake") {
+        auraEvents.emit("voice.wake");
         void beginRecording("wake");
       }
     };

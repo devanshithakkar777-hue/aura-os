@@ -22,15 +22,6 @@ export const DASHBOARDS: Record<Dashboard, { label: string; agents: string[] | n
   personal: { label: "Personal", agents: ["personal", "executive", "productivity", "finance", "communication", "networking", "career"], hue: "#ff9bb5" },
 };
 
-export const STATE_COLORS = {
-  idle: "#4cc9ff",
-  listening: "#3dffd0",
-  thinking: "#a77bff",
-  executing: "#ffc857",
-  speaking: "#6aa8ff",
-  error: "#ff7a45",
-} as const;
-
 /** Custom agents (Agent Studio) get the pink accent and initials from their id. */
 export const AGENT_COLORS: Record<string, string> = new Proxy(BUILTIN_COLORS, {
   get: (t, k: string) => t[k] ?? (typeof k === "string" && k.startsWith("custom_") ? "#e25cff" : undefined),

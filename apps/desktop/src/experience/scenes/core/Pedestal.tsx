@@ -1,21 +1,18 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { STATE_COLORS } from "../lib/agentMeta";
-import type { CoreState } from "../lib/types";
-
-const SPIN: Record<CoreState, number> = { idle: 0.15, listening: 0.5, thinking: 1.2, executing: 0.8, speaking: 0.4, error: 0.05 };
+import { STATE_LOOK, type VisualState } from "../../coreState";
 
 /** The orb's pedestal. Ring colour and speed follow AURA's state; the amber arc is real mission progress. */
-export function Pedestal({ state, progress, reduced }: { state: CoreState; progress: number | null; reduced: boolean }) {
+export function Pedestal({ state, progress, reduced, lowDetail }: { state: VisualState; progress: number | null; reduced: boolean; lowDetail: boolean }) {
   const rings = useRef<THREE.Group>(null);
   const arc = useRef<THREE.Mesh>(null);
-  const color = useMemo(() => new THREE.Color(STATE_COLORS[state]), [state]);
+  const color = useMemo(() => new THREE.Color(STATE_LOOK[state].color), [state]);
   const glowMat = useRef<THREE.MeshBasicMaterial>(null);
   const beamMat = useRef<THREE.MeshBasicMaterial>(null);
   useFrame((s, dt) => {
-    if (rings.current) rings.current.rotation.y += dt * SPIN[state];
-    if (arc.current) arc.current.rotation.z -= dt * 0.4;
+    if (rings.current) rings.current.rotation.y += dt * STATE_LOOK[state].ringSpeed * (reduced ? 0.3 : 1);
+    if (arc.current) arc.current.rotation.z -= dt * (reduced ? 0.1 : 0.4);
     glowMat.current?.color.lerp(color, 0.08);
     if (beamMat.current) {
       beamMat.current.color.lerp(color, 0.08);
@@ -26,22 +23,22 @@ export function Pedestal({ state, progress, reduced }: { state: CoreState; progr
     <group position={[0, -1.25, 0]}>
       {/* stepped base */}
       <mesh position={[0, -0.32, 0]}>
-        <cylinderGeometry args={[2.0, 2.25, 0.28, reduced ? 48 : 96]} />
+        <cylinderGeometry args={[2.0, 2.25, 0.28, lowDetail ? 48 : 96]} />
         <meshStandardMaterial color="#0d0b2e" metalness={0.85} roughness={0.35} />
       </mesh>
       <mesh position={[0, -0.08, 0]}>
-        <cylinderGeometry args={[1.55, 1.85, 0.22, reduced ? 48 : 96]} />
+        <cylinderGeometry args={[1.55, 1.85, 0.22, lowDetail ? 48 : 96]} />
         <meshStandardMaterial color="#130f3d" metalness={0.9} roughness={0.25} />
       </mesh>
       <mesh position={[0, 0.06, 0]}>
-        <cylinderGeometry args={[1.25, 1.4, 0.08, reduced ? 48 : 96]} />
+        <cylinderGeometry args={[1.25, 1.4, 0.08, lowDetail ? 48 : 96]} />
         <meshStandardMaterial color="#1a1450" metalness={0.9} roughness={0.2} emissive="#3b1d8f" emissiveIntensity={0.6} />
       </mesh>
       {/* glowing rims that spin with state */}
       <group ref={rings} position={[0, 0.11, 0]}>
         <mesh rotation={[Math.PI / 2, 0, 0]}>
           <torusGeometry args={[1.32, 0.022, 12, 128]} />
-          <meshBasicMaterial ref={glowMat} color={STATE_COLORS[state]} toneMapped={false} />
+          <meshBasicMaterial ref={glowMat} color={STATE_LOOK[state].color} toneMapped={false} />
         </mesh>
         <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -0.19, 0]}>
           <torusGeometry args={[1.86, 0.012, 8, 128]} />
@@ -57,13 +54,13 @@ export function Pedestal({ state, progress, reduced }: { state: CoreState; progr
       {progress !== null && (
         <mesh ref={arc} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.12, 0]}>
           <ringGeometry args={[1.42, 1.5, 96, 1, 0, Math.max(0.02, progress) * Math.PI * 2]} />
-          <meshBasicMaterial color={STATE_COLORS.executing} toneMapped={false} side={THREE.DoubleSide} transparent opacity={0.9} />
+          <meshBasicMaterial color={STATE_LOOK.executing.color} toneMapped={false} side={THREE.DoubleSide} transparent opacity={0.9} />
         </mesh>
       )}
       {/* light column between pedestal and orb */}
       <mesh position={[0, 0.75, 0]}>
         <cylinderGeometry args={[0.95, 1.25, 1.3, 64, 1, true]} />
-        <meshBasicMaterial ref={beamMat} color={STATE_COLORS[state]} transparent opacity={0.08} side={THREE.DoubleSide}
+        <meshBasicMaterial ref={beamMat} color={STATE_LOOK[state].color} transparent opacity={0.08} side={THREE.DoubleSide}
           blending={THREE.AdditiveBlending} depthWrite={false} />
       </mesh>
     </group>

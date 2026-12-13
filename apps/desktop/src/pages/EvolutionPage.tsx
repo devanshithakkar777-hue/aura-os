@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Card, Workspace } from "../components/Workspace";
+import { evolutionData, usePublish } from "../experience/scenes/realms/data";
 import { api } from "../lib/api";
 import { useAura } from "../lib/store";
 import type { Evolution, EvolutionWeek, Suggestion } from "../lib/types";
@@ -25,6 +26,8 @@ export function EvolutionPage() {
   const a = useAura();
   const [ev, setEv] = useState<Evolution | null>(null);
   const [history, setHistory] = useState<Suggestion[]>([]);
+  const published = useMemo(() => ({ ev, history }), [ev, history]);
+  usePublish(evolutionData, published);
   const [msg, setMsg] = useState("");
   const load = () => {
     api.evolution(8).then(setEv).catch(() => undefined);
@@ -35,7 +38,7 @@ export function EvolutionPage() {
   const rate = weeks.filter((w) => w.success_rate !== null);
 
   return (
-    <Workspace title="Dream Engine & Evolution" subtitle="A daily review of your data that suggests next steps (never acts), and how your weeks are trending."
+    <Workspace screen="evolution" title="Dream Engine & Evolution" subtitle="A daily review of your data that suggests next steps (never acts), and how your weeks are trending."
       actions={<button className="btn" onClick={async () => { const r = await api.runDream(); setMsg(`${r.added} new suggestions`); void a.refresh(); load(); }}>Review now</button>}>
       <div className="grid grid-cols-[1fr_380px] gap-5">
         <div className="space-y-4">

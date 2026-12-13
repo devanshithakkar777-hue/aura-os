@@ -2,8 +2,8 @@ import { useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Html, Line } from "@react-three/drei";
 import * as THREE from "three";
-import { AGENT_COLORS, AGENT_GLYPH } from "../../lib/agentMeta";
-import type { Agent, Route } from "../../lib/types";
+import { AGENT_COLORS, AGENT_GLYPH } from "../../../lib/agentMeta";
+import type { Agent, Route } from "../../../lib/types";
 
 interface Props {
   agents: Agent[];

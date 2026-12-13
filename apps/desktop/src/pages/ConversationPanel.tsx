@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { AGENT_COLORS } from "../lib/agentMeta";
 import { api } from "../lib/api";
 import { useAura } from "../lib/store";
+import { useExperience } from "../experience/ExperienceProvider";
 import type { Conversation, Message, Why } from "../lib/types";
 
 /** Transparency: what went into a reply (agent and why, model, memory, World Model, workspace). */
@@ -28,12 +29,16 @@ function WhyView({ m }: { m: Message }) {
   );
 }
 
+/** Live status from the real pipeline while AURA works on your message. */
+const WORKING = new Set(["thinking", "listening", "speaking", "planning", "executing"]);
+
 export function ConversationPanel() {
   const a = useAura();
+  const xp = useExperience();
   const [history, setHistory] = useState<Conversation[]>([]);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { if (a.chatOpen) api.conversations().then(setHistory).catch(() => undefined); }, [a.chatOpen, a.conversationId]);
-  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [a.messages.length, a.chatOpen]);
+  useEffect(() => { end.current?.scrollIntoView({ behavior: xp.reducedMotion ? "auto" : "smooth" }); }, [a.messages.length, a.chatOpen, a.pendingText, xp.reducedMotion]);
   const agentName = (id: string | null) => a.agents.find((x) => x.id === id)?.name ?? (id === "security" ? "Security Agent" : "AURA");
 
   return (
@@ -56,7 +61,7 @@ export function ConversationPanel() {
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex items-center justify-between border-b border-aura-line/10 px-4 py-2">
               <div className="text-xs uppercase tracking-[0.2em] text-aura-soft/80">Conversation</div>
-              <button onClick={() => a.setChatOpen(false)} className="text-slate-400 hover:text-white">✕</button>
+              <button onClick={() => a.setChatOpen(false)} aria-label="Close conversation" className="text-slate-400 hover:text-white">✕</button>
             </div>
             <div className="flex-1 space-y-3 overflow-y-auto p-4">
               {!a.messages.length && (
@@ -80,6 +85,16 @@ export function ConversationPanel() {
                   </div>
                 </div>
               ))}
+              {a.pendingText && (
+                <div className="flex justify-end"><div className="bubble bubble--user bubble--pending">
+                  <div className="whitespace-pre-wrap text-sm leading-relaxed">{a.pendingText}</div></div></div>
+              )}
+              {(a.pendingText || a.coreState === "listening") && WORKING.has(xp.visual) && (
+                <div className="bubble inline-flex items-center gap-2 text-[12px]" style={{ color: xp.look.color }} data-testid="chat-status">
+                  <span className="typing-dots" aria-hidden><span /><span /><span /></span>
+                  {xp.visual === "listening" ? "Listening…" : xp.visual === "speaking" ? "Speaking…" : a.coreState === "thinking" ? "Thinking…" : `${xp.look.label}…`}
+                </div>
+              )}
               <div ref={end} />
             </div>
           </div>

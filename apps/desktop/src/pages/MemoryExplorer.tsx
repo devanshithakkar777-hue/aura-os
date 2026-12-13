@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { Card, Workspace } from "../components/Workspace";
+import { memoryData, usePublish } from "../experience/scenes/realms/data";
 import { api } from "../lib/api";
 import type { Memory, Message } from "../lib/types";
 
 /** Inspect, correct, expire and delete what AURA remembers; search past conversations. */
 export function MemoryExplorer() {
   const [items, setItems] = useState<Memory[]>([]);
+  usePublish(memoryData, items);
   const [q, setQ] = useState("");
   const [showExpired, setShowExpired] = useState(false);
   const [draft, setDraft] = useState("");
@@ -16,7 +18,7 @@ export function MemoryExplorer() {
   useEffect(() => { void load(); }, [q, showExpired]);
 
   return (
-    <Workspace title="Memory Explorer" subtitle="Everything AURA remembers about you. Correct it, set it to expire, or delete it.">
+    <Workspace screen="memory" title="Memory Explorer" subtitle="Everything AURA remembers about you. Correct it, set it to expire, or delete it.">
       <div className="grid grid-cols-5 gap-5">
         <Card title="Saved memories" className="col-span-3">
           <form className="mb-3 flex gap-2" onSubmit={async (e) => {

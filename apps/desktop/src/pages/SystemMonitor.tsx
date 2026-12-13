@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Card, Meter, Workspace } from "../components/Workspace";
+import { systemData, usePublish } from "../experience/scenes/realms/data";
 import { api } from "../lib/api";
 import type { ComponentsHealth, Metrics } from "../lib/types";
 
@@ -7,6 +8,8 @@ import type { ComponentsHealth, Metrics } from "../lib/types";
 export function SystemMonitor() {
   const [m, setM] = useState<Metrics | null>(null);
   const [h, setH] = useState<ComponentsHealth | null>(null);
+  const published = useMemo(() => ({ metrics: m, health: h }), [m, h]);
+  usePublish(systemData, published);
   useEffect(() => {
     const tick = () => { api.metrics().then(setM).catch(() => undefined); api.components().then(setH).catch(() => undefined); };
     tick();
@@ -14,7 +17,7 @@ export function SystemMonitor() {
     return () => window.clearInterval(id);
   }, []);
   return (
-    <Workspace title="System Monitor" subtitle={m ? `${m.hardware.os} · ${m.hardware.cpu_cores} cores / ${m.hardware.cpu_threads} threads · ${m.hardware.ram_total_gb} GB RAM` : "Measuring…"}>
+    <Workspace screen="system" title="System Monitor" subtitle={m ? `${m.hardware.os} · ${m.hardware.cpu_cores} cores / ${m.hardware.cpu_threads} threads · ${m.hardware.ram_total_gb} GB RAM` : "Measuring…"}>
       {m && (
         <div className="grid grid-cols-3 gap-5">
           <Card title="Compute">

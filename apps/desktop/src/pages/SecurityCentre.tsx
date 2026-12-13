@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Card, Workspace } from "../components/Workspace";
+import { policyData, usePublish } from "../experience/scenes/realms/data";
 import { AGENT_COLORS } from "../lib/agentMeta";
 import { api } from "../lib/api";
 import { useAura } from "../lib/store";
@@ -13,6 +14,7 @@ const PERM_STYLE: Record<string, string> = {
 export function SecurityCentre() {
   const a = useAura();
   const [policies, setPolicies] = useState<Policy[]>([]);
+  usePublish(policyData, policies);
   const [history, setHistory] = useState<Approval[]>([]);
   const [audit, setAudit] = useState<Activity[]>([]);
   const [filter, setFilter] = useState("");
@@ -23,7 +25,7 @@ export function SecurityCentre() {
   useEffect(() => { api.audit(filter, 300).then(setAudit).catch(() => undefined); }, [filter, a.activity.length]);
 
   return (
-    <Workspace title="Security Centre" subtitle="AURA never grants itself permissions. Every consequential action needs you."
+    <Workspace screen="security" title="Security Centre" subtitle="AURA never grants itself permissions. Every consequential action needs you."
       actions={a.halted
         ? <button className="btn" onClick={() => void a.resume()}>Resume actions</button>
         : <button className="btn btn--reject" onClick={() => void a.emergencyStop()}>Emergency stop</button>}>

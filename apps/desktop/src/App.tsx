@@ -1,7 +1,8 @@
 import { AgentInspector } from "./agents/AgentInspector";
 import { ApprovalCards } from "./approvals/ApprovalCards";
 import { CommandBar } from "./components/CommandBar";
-import { AuraScene } from "./components/core/AuraScene";
+import { AuraScene } from "./experience/scenes/SceneHost";
+import { AccessibilityLayer } from "./experience/AccessibilityLayer";
 import { TopBar } from "./components/TopBar";
 import { CommandHome } from "./command/CommandHome";
 import { MissionComposer } from "./command/MissionComposer";
@@ -57,6 +58,7 @@ export default function App() {
       <CommandBar />
       <SettingsPanel />
       <MissionComposer />
+      <AccessibilityLayer />
       {a.online && a.onboarded === false && <Onboarding />}
       {!a.online && (
         <div className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 translate-y-36 text-center text-sm text-slate-400">

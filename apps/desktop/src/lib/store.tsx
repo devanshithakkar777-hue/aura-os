@@ -49,6 +49,7 @@ function useAuraState() {
   const [conversationId, setConversationId] = useState<string | null>(localStorage.getItem("aura.conversation"));
   const [coreState, setCoreState] = useState<CoreState>("idle");
   const [notice, setNotice] = useState<string | null>(null);
+  const [pendingText, setPendingText] = useState<string | null>(null);  // your message while AURA replies
   const [route, setRoute] = useState<Route | null>(null);
   const [dashboard, setDashboard] = useState<Dashboard>("command");
   const [selectedAgent, setSelectedAgent] = useState<string | null>(null);
@@ -174,13 +175,16 @@ function useAuraState() {
     voice.stopSpeaking();
     setCoreState("thinking");
     setNotice(null);
+    setPendingText(msg);
     try {
       setChatOpen(true);  // show the conversation as soon as you send, so the reply is visible
       const r = await api.chat(msg, convRef.current, agentId ?? null);
+      setPendingText(null);
       applyTurn(r);
       if (settings.speakTypedReplies) await voice.speak(r.speak_text, r.language);
       else setCoreState((s) => (s === "thinking" ? "idle" : s));
     } catch (err) {
+      setPendingText(null);
       flash("error", 4000);
       setNotice((err as Error).message);
     }
@@ -262,7 +266,7 @@ function useAuraState() {
 
   return {
     online, health, models, voiceStatus, agents, tasks, approvals, activity, messages, conversationId, coreState,
-    notice, setNotice, route, dashboard, setDashboard, selectedAgent, setSelectedAgent, chatOpen, setChatOpen,
+    notice, setNotice, pendingText, route, dashboard, setDashboard, selectedAgent, setSelectedAgent, chatOpen, setChatOpen,
     settingsOpen, setSettingsOpen, settings, setSettings, levelRef, voice, sendText, newConversation,
     openConversation, decide, refresh, halted, emergencyStop, resume, screen, setScreen, onboarded, setOnboarded,
     missions, overview, metrics, composer, setComposer, startMission, focusMission, setFocusMission, missionRunning,
@@ -272,12 +276,6 @@ function useAuraState() {
 
 export type Aura = ReturnType<typeof useAuraState>;
 
-/** What the core shows: the emergency stop and running missions are real states too. */
-export function displayState(a: Aura): CoreState {
-  if (a.halted && a.coreState === "idle") return "error";
-  if (a.coreState === "idle" && a.missionRunning) return "executing";
-  return a.coreState;
-}
 const Ctx = createContext<Aura | null>(null);
 
 export function AuraProvider({ children }: { children: ReactNode }) {

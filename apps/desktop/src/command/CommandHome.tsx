@@ -4,7 +4,7 @@ import { WorldGraph } from "./WorldGraph";
 import { AGENT_COLORS, AGENT_GLYPH } from "../lib/agentMeta";
 import { useAura } from "../lib/store";
 import type { Mission, Screen } from "../lib/types";
-import { webglAvailable } from "../components/core/SceneBoundary";
+import { webglAvailable } from "../experience/scenes/SceneBoundary";
 
 const SEV: Record<string, string> = { action: "text-amber-200 border-amber-400/30", warn: "text-orange-200 border-orange-400/30", info: "text-aura-ink border-aura-line/15" };
 

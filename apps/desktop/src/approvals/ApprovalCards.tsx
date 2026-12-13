@@ -41,8 +41,8 @@ export function ApprovalCards() {
                 <button className="btn flex-1" onClick={async () => { await api.editApproval(ap.id, text); setEditing(null); void a.refresh(); }}>Save</button>
               ) : (
                 <>
-                  <button className="btn btn--approve flex-1" onClick={() => void a.decide(ap.id, "approve")}>Approve</button>
-                  <button className="btn btn--reject flex-1" onClick={() => void a.decide(ap.id, "reject")}>Reject</button>
+                  <button data-sound="mission.approval_granted" className="btn btn--approve flex-1" onClick={() => void a.decide(ap.id, "approve")}>Approve</button>
+                  <button data-sound="ui.select" className="btn btn--reject flex-1" onClick={() => void a.decide(ap.id, "reject")}>Reject</button>
                   <button className="btn" onClick={() => { setEditing(ap.id); setText(ap.summary); }}>Edit</button>
                 </>
               )}
