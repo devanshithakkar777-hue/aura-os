@@ -437,3 +437,11 @@ def run_tool(tool: str, arguments: dict[str, Any], ctx: ToolContext) -> ToolResu
 _register_browser()
 _register_site()
 _register_research()
+
+
+def _register_processes() -> None:
+    from backend.tools.processes import register
+    register()
+
+
+_register_processes()

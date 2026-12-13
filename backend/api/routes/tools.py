@@ -49,3 +49,22 @@ def put_folders(body: Folders, request: Request):
         return {"folders": ct.tools.set_folders(body.folders), "documents_dir": str(ct.settings.documents_dir)}
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+@router.get("/processes")
+def processes():
+    """Processes AURA started (dev servers, builds, tests), with their local URL and log."""
+    from backend.tools import processes as p
+    return p.MANAGER.list() if p.MANAGER else []
+
+
+@router.post("/processes/{pid}/stop")
+def stop_process(pid: str):
+    from backend.tools import processes as p
+    from backend.tools.runtime import ToolError
+    if not p.MANAGER:
+        raise HTTPException(404, "no processes")
+    try:
+        return p.MANAGER.stop(pid)
+    except ToolError as exc:
+        raise HTTPException(404, str(exc)) from exc

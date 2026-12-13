@@ -36,6 +36,11 @@ TOOLS: list[ToolSpec] = [
     ToolSpec("site.check", "Check a website offline: links, alt text, viewport, and phone/laptop layout with "
              "screenshots.", True),
     ToolSpec("site.package", "Zip a website after the owner-approval checkpoint, for you to publish.", True),
+    ToolSpec("project.detect", "See how a project in an allowed folder is installed, run, built and tested.", True),
+    ToolSpec("project.run", "Run a project profile (install, dev, build, test, preview) after approval; dev servers "
+             "keep running with their output logged.", True),
+    ToolSpec("project.logs", "Read the output of a process AURA started.", True),
+    ToolSpec("project.stop", "Stop a process AURA started.", True),
     ToolSpec("desktop.open", "Open a file or link with your default app (after approval).", True),
     ToolSpec("memory.search", "Search past conversations and saved memories.", True),
     ToolSpec("tasks.create_draft", "Create a task in AURA's local task list.", True),

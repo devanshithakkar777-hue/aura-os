@@ -7722,6 +7722,60 @@
         "summary": "Overview"
       }
     },
+    "/api/v1/processes": {
+      "get": {
+        "description": "Processes AURA started (dev servers, builds, tests), with their local URL and log.",
+        "operationId": "processes_api_v1_processes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Processes"
+      }
+    },
+    "/api/v1/processes/{pid}/stop": {
+      "post": {
+        "operationId": "stop_process_api_v1_processes__pid__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Process"
+      }
+    },
     "/api/v1/profile": {
       "get": {
         "operationId": "get_profile_api_v1_profile_get",
