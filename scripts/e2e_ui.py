@@ -157,7 +157,7 @@ def main() -> int:
 
             for label in ["Command Centre", "Missions", "Agents", "Tasks", "Workspaces", "Skill Forge", "World Model",
                           "Simulation Lab", "Dream Engine", "Memory", "Integrations", "Security", "System Monitor",
-                          "Profile"]:
+                          "Profile", "Market Intelligence"]:
                 step(f"screen {label}", lambda label=label: nav(label))
 
             def chat():
@@ -269,6 +269,43 @@ def main() -> int:
                 nav("Command Centre")
                 page.get_by_test_id("top-three").get_by_text("E2E: submit thesis draft", exact=False).wait_for(timeout=10000)
             step("daily brief: top three on the Command Centre", top_three)
+
+            def market_screens():
+                # synthetic NSE-style CSV downloads in the import folder; the sandbox has no market hosts
+                import math
+                import random
+                folder = Path(httpx.get(f"{API}/market/import-folder", timeout=10).json()["folder"])
+                folder.mkdir(parents=True, exist_ok=True)
+                rnd = random.Random(7)
+                for sym, drift in (("NIFTY50", 0.0004), ("TCS", 0.0003), ("INFY", 0.0002)):
+                    px, rows, day = 1000.0, [], 0
+                    import datetime as dt
+                    d = dt.date(2022, 1, 3)
+                    while day < 800:
+                        if d.weekday() < 5:
+                            px *= math.exp(drift + rnd.gauss(0, 0.012))
+                            rows.append(f"{d.strftime('%d-%b-%Y')},{px:.2f},{px*1.01:.2f},{px*0.99:.2f},{px:.2f},{rnd.randint(100000, 900000)}")
+                            day += 1
+                        d += dt.timedelta(days=1)
+                    (folder / f"{sym}.csv").write_text("Date,Open,High,Low,Close,Volume\n" + "\n".join(rows) + "\n")
+                nav("Market Intelligence")
+                page.locator("[role=tab]", has_text="Market Command Centre").click()
+                page.locator("button", has_text="Import").last.click()
+                page.get_by_text("file(s) imported", exact=False).wait_for(timeout=30000)
+                for tab in ["Global Intelligence", "News Observatory", "Research Workbench", "Risk Observatory"]:
+                    page.locator("[role=tab]", has_text=tab).click()
+                    page.wait_for_timeout(700)
+                page.locator("[role=tab]", has_text="Predictive Analytics Lab").click()
+                page.locator("select[aria-label=Instrument]").select_option("TCS")
+                page.locator("button", has_text="Backtest").click()
+                page.get_by_text("Validation (out of sample)").wait_for(timeout=5000)
+                page.get_by_text("model", exact=True).wait_for(timeout=120000)
+                page.locator("button", has_text="Forecast and record").click()
+                page.get_by_text("ledger id", exact=False).wait_for(timeout=120000)
+                page.locator("[role=tab]", has_text="Company Intelligence").click()
+                page.get_by_text("Analyst findings").wait_for(timeout=10000)
+                page.wait_for_timeout(1500)
+            step("market intelligence screens, CSV import, backtest and forecast", market_screens)
 
             def memory():
                 nav("Memory")

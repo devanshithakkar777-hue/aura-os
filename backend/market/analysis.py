@@ -61,7 +61,7 @@ def company_report(svc, symbol: str) -> dict:
                          + (f", CAGR {st['cagr']:+.1%}" if st.get("cagr") is not None else "")
                          + f", annual volatility {st['annual_volatility']:.0%}, max drawdown {st['max_drawdown']:.0%}.",
                          "positive" if st["total_return"] > 0 else "negative", "high",
-                         [f"calendar returns: {st['calendar_returns']}"] + ([f"beta {st['beta']}, excess vs benchmark {st['excess_return']:+.1%}"] if st.get("beta") is not None else []),
+                         ["calendar returns: " + ", ".join(f"{y} {r:+.1%}" for y, r in st['calendar_returns'].items())] + ([f"beta {st['beta']}, excess vs benchmark {st['excess_return']:+.1%}"] if st.get("beta") is not None else []),
                          [{"type": "dataset", "ids": st["dataset_ids"]}]))
     else:
         F.append(Finding("financial_data", "No price history stored for this company yet.", "unknown", "high"))

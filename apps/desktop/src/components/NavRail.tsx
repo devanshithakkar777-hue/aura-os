@@ -12,6 +12,7 @@ const ITEMS: Item[] = [
   { id: "workspaces", label: "Workspaces", icon: "▣" },
   { id: "skills", label: "Skill Forge", icon: "⚒" },
   { id: "world", label: "World Model", icon: "◍" },
+  { id: "market", label: "Market Intelligence", icon: "◭" },
   { id: "simulation", label: "Simulation Lab", icon: "⚗" },
   { id: "evolution", label: "Dream Engine", icon: "☾" },
   { id: "memory", label: "Memory", icon: "◈" },

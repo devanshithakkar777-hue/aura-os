@@ -25,7 +25,7 @@ export type Insight = S["Insight"];
 export type WorldNode = S["WorldNode"];
 export type MissionKind = Mission["kind"];
 export type Screen = "command" | "missions" | "agents" | "tasks" | "memory" | "security" | "system" | "integrations" | "profile"
-  | "workspaces" | "skills" | "world" | "simulation" | "evolution";
+  | "workspaces" | "skills" | "world" | "simulation" | "evolution" | "market";
 export type WorkspaceT = S["WorkspaceOut"];
 export type Skill = S["SkillOut"];
 export type Entity = S["EntityOut"];

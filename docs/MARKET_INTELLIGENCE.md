@@ -109,10 +109,11 @@ News text is always treated as data. Agents see it marked as untrusted, and noth
 | MI4 | Import a NIFTY 50 CSV and a stock CSV from the NSE website, then `GET /market/companies/{symbol}/why` | Market versus stock move is shown, with news only from the stored feeds |
 | MI5 | `POST /market/backtests {"symbol":..., "horizon":"1m"}` with 5+ years of data | Finishes in under a minute; the verdict is honest |
 | MI6 | Start a mission: "What happened in the world today that could affect the Indian stock market?" | The deliverable cites only [F#] findings, lists sources and passes the audit |
+| MI7 | Open Market Intelligence, press Refresh news, then open a story and press Verify sources and Market impact; import CSVs from Market Command Centre; run Backtest and Forecast for one stock | Each view shows real stored data; failing feeds are listed by name; no console errors |
 
 ## Known limits
 
-* No UI yet. Phase 8 (immersive screens) is planned with the immersive 3D thread.
+* The Market Intelligence screen (nav rail) has the seven views: Global Intelligence (globe of where today's stories are, briefing), News Observatory (stories, sources, verify, market impact, follows, source health), Market Command Centre (watchlist, sector moves, CSV import, opportunity leads), Predictive Analytics Lab (backtest, forecast with range cone, ledger, track record), Company Intelligence (analyst findings, five-year chart, why it moved), Research Workbench (audited market missions, sector evidence) and Risk Observatory. The globe is still in reduced-effects mode. A per-screen soundscape and deeper 3D worlds are left to the immersive 3D track.
 * No event calendar (results dates, policy meetings) and no institutional ownership data.
 * `market.db` is not yet covered by database encryption or backups. The ledger can be exported through consent export.
 * Chat doesn't route market questions automatically yet. `backend.market.mission.classify()` and `quick_answer()` are
