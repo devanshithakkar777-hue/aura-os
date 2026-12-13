@@ -64,7 +64,7 @@ def capabilities(destination: str | None = None, integration: str | None = None)
     rows = [f.as_dict() for f in parity.FEATURES
             if (destination is None or f.destination == destination) and (integration is None or f.integration == integration)]
     return {"summary": parity.summary(), "features": rows,
-            "legend": {"integration": "none / partial (logic ported + tested, no screen or store) / integrated (none yet)",
+            "legend": {"integration": "none / partial (part ported + tested; see each note) / integrated (none yet)",
                        "verified_windows": "false for all until the laptop checks run", "release_ready": "false for all"}}
 
 
@@ -130,7 +130,7 @@ def privacy(request: Request) -> dict[str, Any]:
                         "shared_with_agents": [a for a in AGENTS if gate.allowed(sc, a)]} for sc, w in SCOPES.items()],
             "aggregate_min_k": AGGREGATE_MIN_K,
             "grant_or_revoke": "POST/DELETE /api/v1/consent/grants (you only; agents can never grant themselves)",
-            "stored_personal_data": "none yet: personal records arrive in a later increment, under these scopes",
+            "stored_personal_data": "on this machine only, in Samarthya records under these scopes; the journal is encrypted",
             "export": "GET /api/v1/samarthya/export", "delete": "POST /api/v1/samarthya/delete"}
 
 
@@ -359,3 +359,141 @@ class AnswerIn(BaseModel):
 def defence_check(body: AnswerIn) -> dict[str, Any]:
     from backend.samarthya.resume import answer_dimensions, answer_feedback
     return {**answer_dimensions(body.answer, body.question), "feedback": answer_feedback(body.answer)}
+
+
+# ---- personal records (My Journey, Grow, Live, Practise history) --------------------------------------------
+# You always see your own records here. Agents read them only through /me/agent-read with a grant you made.
+
+def _records(request: Request):
+    r = getattr(request.app.state, "samarthya_records", None)
+    if r is None:
+        raise HTTPException(503, "Personal records are not available in this build")
+    return r
+
+
+def _rec(fn, *a, **kw):
+    from backend.samarthya.records import JournalLocked, RecordConsentError, RecordError
+    try:
+        return fn(*a, **kw)
+    except RecordError as e:
+        raise HTTPException(422, str(e)) from e
+    except RecordConsentError as e:
+        raise HTTPException(403, str(e)) from e
+    except JournalLocked as e:
+        raise HTTPException(409, str(e)) from e
+    except KeyError as e:
+        raise HTTPException(404, "Not found") from e
+
+
+class RecordIn(BaseModel):
+    data: dict[str, Any] = Field(default_factory=dict)
+
+
+class JournalIn(BaseModel):
+    text: str = Field("", max_length=10000)
+    mood: str | None = None
+    on: str | None = None
+
+
+@router.get("/me")
+def me_summary(request: Request) -> dict[str, Any]:
+    from backend.samarthya.records import KINDS
+    out = _records(request).summary()
+    out["kinds"] = {k: {"scope": s, "label": label} for k, (s, label) in KINDS.items()}
+    from backend.samarthya.vocab import MASTER_SECTIONS
+    out["sections"] = list(MASTER_SECTIONS)
+    out["notice"] = ("Private to this AURA profile. No account, no leaderboard, no streaks. "
+                     "Agents see a part only after you grant it in Settings > Privacy.")
+    return out
+
+
+@router.get("/me/journal")
+def journal_list(request: Request) -> dict[str, Any]:
+    r = _records(request)
+    from backend.samarthya.records import SUPPORT_NOTE
+    return {"entries": _rec(r.journal_list), "status": r.journal.status(), "support": SUPPORT_NOTE}
+
+
+@router.post("/me/journal")
+def journal_add(body: JournalIn, request: Request) -> dict[str, Any]:
+    return _rec(_records(request).journal_add, body.text, body.mood, body.on)
+
+
+@router.delete("/me/journal/{jid}")
+def journal_remove(jid: str, request: Request) -> dict[str, Any]:
+    _rec(_records(request).journal_remove, jid)
+    return {"ok": True}
+
+
+@router.get("/me/agent-read/{agent}/{scope}")
+def agent_read(agent: str, scope: str, request: Request) -> dict[str, Any]:
+    """What an agent would get for a scope: refused (403) without your grant. Every attempt is logged."""
+    return {"agent": agent, "scope": scope, "records": _rec(_records(request).for_agent, agent, scope)}
+
+
+@router.get("/me/access-log")
+def access_log(request: Request) -> dict[str, Any]:
+    return {"log": _records(request).access_log()}
+
+
+@router.get("/me/applications/{rid}/reminder.ics")
+def application_ics(rid: str, request: Request, remind_days: int = Query(3, ge=0, le=30)):
+    from fastapi.responses import Response
+    ics = _rec(_records(request).application_ics, rid, remind_days)
+    return Response(ics, media_type="text/calendar",
+                    headers={"Content-Disposition": f'attachment; filename="deadline-{rid}.ics"'})
+
+
+@router.post("/me/resume/gaps")
+def my_resume_gaps(request: Request, body: dict = Body(...)) -> dict[str, Any]:
+    """Gap analysis over your saved master entries (nothing leaves the machine)."""
+    from backend.samarthya.resume import gap_analysis
+    jd = str(body.get("job_description") or "")
+    if len(jd.strip()) < 20:
+        raise HTTPException(422, "Paste the job description (at least 20 characters)")
+    return gap_analysis(_records(request).entries(), jd, body.get("role_terms") or None)
+
+
+@router.post("/me/fit")
+def my_fit(request: Request, sort: str = Query("eligibility")) -> dict[str, Any]:
+    """Fit over published roles using your saved profile; still four separate answers, never one score."""
+    from backend.samarthya.fit import compute_fit
+    profile = (_records(request).list("profile") or [{"data": {}}])[0]["data"]
+    if not profile.get("qualification_slug"):
+        raise HTTPException(422, "Add your qualification to your profile first")
+    try:
+        results = compute_fit(_evidence(request).items(DOMAIN), profile["qualification_slug"],
+                              profile.get("interests") or [], profile.get("skills") or [],
+                              profile.get("completed") or [], sort)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    return {"results": results, "note": "Four separate answers per role, never one score. Only reviewed, published roles appear."}
+
+
+@router.get("/me/{kind}")
+def records_list(kind: str, request: Request) -> dict[str, Any]:
+    return {"kind": kind, "records": _rec(_records(request).list, kind)}
+
+
+@router.post("/me/{kind}")
+def records_create(kind: str, body: RecordIn, request: Request) -> dict[str, Any]:
+    return _rec(_records(request).create, kind, body.data)
+
+
+@router.patch("/me/{kind}/{rid}")
+def records_update(kind: str, rid: str, body: RecordIn, request: Request) -> dict[str, Any]:
+    r = _records(request)
+    cur = _rec(r.get, rid)
+    if cur["kind"] != kind:
+        raise HTTPException(404, "Not found")
+    return _rec(r.update, rid, body.data)
+
+
+@router.delete("/me/{kind}/{rid}")
+def records_delete(kind: str, rid: str, request: Request) -> dict[str, Any]:
+    r = _records(request)
+    cur = _rec(r.get, rid)
+    if cur["kind"] != kind:
+        raise HTTPException(404, "Not found")
+    r.remove(rid)
+    return {"ok": True}

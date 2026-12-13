@@ -189,15 +189,23 @@ def attach(app, container) -> None:
     shared = SharedEvidence(ev)
     app.state.samarthya_evidence = shared
     app.state.samarthya_consent = SharedConsent(consent)
+    from backend.samarthya.records import Records
+    records = Records(container.db, consent, getattr(container, "secrets", None))
+    app.state.samarthya_records = records
+
+    def _export() -> dict:
+        out = ev.export_scope(SCOPE)
+        return {**out, "records": records.export()} if isinstance(out, dict) else {"content": out,
+                                                                                   "records": records.export()}
 
     def _delete() -> int:
-        n = ev.delete_scope(SCOPE)
+        n = ev.delete_scope(SCOPE) + records.delete_all()
         consent_rows = [g for g in consent.grants() if g["scope"] == "wellness.samarthya_journal"]
         for g in consent_rows:  # the journal scope is outside "samarthya.", so revoke it explicitly
             consent.revoke(g["agent_id"], g["scope"])
         return n
 
-    consent.register_domain(SCOPE, export=lambda: ev.export_scope(SCOPE), delete=_delete)
+    consent.register_domain(SCOPE, export=_export, delete=_delete)
 
     sup = getattr(container, "supervisor", None)
     if sup is not None and hasattr(sup, "register_intent"):

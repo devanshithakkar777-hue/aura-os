@@ -1420,6 +1420,40 @@
         "title": "Insight",
         "type": "object"
       },
+      "JournalIn": {
+        "properties": {
+          "mood": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mood"
+          },
+          "on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 10000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "title": "JournalIn",
+        "type": "object"
+      },
       "MemoryIn": {
         "properties": {
           "content": {
@@ -2075,6 +2109,17 @@
           "question"
         ],
         "title": "QuestionIn",
+        "type": "object"
+      },
+      "RecordIn": {
+        "properties": {
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          }
+        },
+        "title": "RecordIn",
         "type": "object"
       },
       "RecordingIn": {
@@ -8161,6 +8206,568 @@
           }
         },
         "summary": "Fit",
+        "tags": [
+          "samarthya"
+        ]
+      }
+    },
+    "/api/v1/samarthya/me": {
+      "get": {
+        "operationId": "me_summary_api_v1_samarthya_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Me Summary Api V1 Samarthya Me Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Me Summary",
+        "tags": [
+          "samarthya"
+        ]
+      }
+    },
+    "/api/v1/samarthya/me/access-log": {
+      "get": {
+        "operationId": "access_log_api_v1_samarthya_me_access_log_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Access Log Api V1 Samarthya Me Access Log Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Access Log",
+        "tags": [
+          "samarthya"
+        ]
+      }
+    },
+    "/api/v1/samarthya/me/agent-read/{agent}/{scope}": {
+      "get": {
+        "description": "What an agent would get for a scope: refused (403) without your grant. Every attempt is logged.",
+        "operationId": "agent_read_api_v1_samarthya_me_agent_read__agent___scope__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent",
+            "required": true,
+            "schema": {
+              "title": "Agent",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "title": "Scope",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Agent Read Api V1 Samarthya Me Agent Read  Agent   Scope  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Agent Read",
+        "tags": [
+          "samarthya"
+        ]
+      }
+    },
+    "/api/v1/samarthya/me/applications/{rid}/reminder.ics": {
+      "get": {
+        "operationId": "application_ics_api_v1_samarthya_me_applications__rid__reminder_ics_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "title": "Rid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "remind_days",
+            "required": false,
+            "schema": {
+              "default": 3,
+              "maximum": 30,
+              "minimum": 0,
+              "title": "Remind Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Application Ics",
+        "tags": [
+          "samarthya"
+        ]
+      }
+    },
+    "/api/v1/samarthya/me/fit": {
+      "post": {
+        "description": "Fit over published roles using your saved profile; still four separate answers, never one score.",
+        "operationId": "my_fit_api_v1_samarthya_me_fit_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "eligibility",
+              "title": "Sort",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response My Fit Api V1 Samarthya Me Fit Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Fit",
+        "tags": [
+          "samarthya"
+        ]
+      }
+    },
+    "/api/v1/samarthya/me/journal": {
+      "get": {
+        "operationId": "journal_list_api_v1_samarthya_me_journal_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Journal List Api V1 Samarthya Me Journal Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Journal List",
+        "tags": [
+          "samarthya"
+        ]
+      },
+      "post": {
+        "operationId": "journal_add_api_v1_samarthya_me_journal_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Journal Add Api V1 Samarthya Me Journal Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Journal Add",
+        "tags": [
+          "samarthya"
+        ]
+      }
+    },
+    "/api/v1/samarthya/me/journal/{jid}": {
+      "delete": {
+        "operationId": "journal_remove_api_v1_samarthya_me_journal__jid__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "jid",
+            "required": true,
+            "schema": {
+              "title": "Jid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Journal Remove Api V1 Samarthya Me Journal  Jid  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Journal Remove",
+        "tags": [
+          "samarthya"
+        ]
+      }
+    },
+    "/api/v1/samarthya/me/resume/gaps": {
+      "post": {
+        "description": "Gap analysis over your saved master entries (nothing leaves the machine).",
+        "operationId": "my_resume_gaps_api_v1_samarthya_me_resume_gaps_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response My Resume Gaps Api V1 Samarthya Me Resume Gaps Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Resume Gaps",
+        "tags": [
+          "samarthya"
+        ]
+      }
+    },
+    "/api/v1/samarthya/me/{kind}": {
+      "get": {
+        "operationId": "records_list_api_v1_samarthya_me__kind__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Records List Api V1 Samarthya Me  Kind  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Records List",
+        "tags": [
+          "samarthya"
+        ]
+      },
+      "post": {
+        "operationId": "records_create_api_v1_samarthya_me__kind__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Records Create Api V1 Samarthya Me  Kind  Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Records Create",
+        "tags": [
+          "samarthya"
+        ]
+      }
+    },
+    "/api/v1/samarthya/me/{kind}/{rid}": {
+      "delete": {
+        "operationId": "records_delete_api_v1_samarthya_me__kind___rid__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "title": "Rid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Records Delete Api V1 Samarthya Me  Kind   Rid  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Records Delete",
+        "tags": [
+          "samarthya"
+        ]
+      },
+      "patch": {
+        "operationId": "records_update_api_v1_samarthya_me__kind___rid__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "title": "Rid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Records Update Api V1 Samarthya Me  Kind   Rid  Patch",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Records Update",
         "tags": [
           "samarthya"
         ]

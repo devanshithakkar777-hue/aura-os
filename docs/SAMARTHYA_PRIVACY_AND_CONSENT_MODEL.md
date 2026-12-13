@@ -51,7 +51,13 @@ grant themselves. Deleting the Samarthya domain revokes every `samarthya.*` gran
 
 - Inspect and correct: each record is visible and editable in its destination; the profile is AURA's single profile with
   Samarthya sections.
-- Export: one JSON (plus DOCX/PDF for resumes) of every Samarthya record, from `/api/v1/samarthya/export`.
+- Export: one JSON of every Samarthya record, the decrypted journal and the agent access log, from
+  `/api/v1/samarthya/export` (Privacy tab: "Download everything"). DOCX/PDF resume export is not ported yet.
+- Agent reads: `GET /api/v1/samarthya/me/agent-read/{agent}/{scope}` is the only path for an agent; it refuses without a
+  grant and logs every attempt, allowed or refused, shown in the Privacy tab.
+- Journal key custody: a random 256-bit key in Credential Manager (`SAMARTHYA_JOURNAL_KEY`), never in the database or
+  backups. Without an OS keychain the journal refuses to write. Deleting the domain deletes the entries and the key. If the
+  key is lost, old entries cannot be read; this is stated in the screen.
 - Delete: domain-wide with the typed confirmation, or per record. Backups follow AURA's backup retention (7 daily), which
   the delete screen will state plainly.
 

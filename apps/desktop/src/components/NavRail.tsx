@@ -14,6 +14,7 @@ const ITEMS: Item[] = [
   { id: "world", label: "World Model", icon: "◍" },
   { id: "simulation", label: "Simulation Lab", icon: "⚗" },
   { id: "evolution", label: "Dream Engine", icon: "☾" },
+  { id: "samarthya", label: "Samarthya", icon: "✧" },
   { id: "memory", label: "Memory", icon: "◈" },
   { id: "integrations", label: "Integrations", icon: "⇄" },
   { id: "security", label: "Security", icon: "⛨" },

@@ -140,8 +140,14 @@ Delivered:
   (5 levels, study / practice / simulation, six shown-or-not-yet-shown checks, adaptive follow-up), all stateless;
 - the parity data, the generated matrix and `/api/v1/samarthya/capabilities`;
 - sourced Ask in AURA chat through the supervisor intent hook;
-- 115 tests in `tests/samarthya`.
+- increment 3: personal records (profile, master entries, resume versions, applications with official-link check and .ics
+  reminders, practice log without scores or streaks, learning plan, growth log, ventures) and the encrypted wellness journal,
+  in Samarthya's own tables with their own migration ledger; agents read a scope only with a grant (every attempt logged);
+  export and typed delete cover records and the journal key;
+- the Samarthya screen in the desktop app: seven destinations, Live tools, editorial desk, privacy (export, delete, agent
+  reads), each destination listing what works today from the parity data; checked in `scripts/e2e_ui.py`;
+- 125 tests in `tests/samarthya`.
 
-No personal records are stored yet, nothing leaves the machine, no draft is shown as a fact, Samarthya adds no tables of
-its own, and the AURA chat, agents and screens do not use Samarthya yet. Order of the rest:
+Nothing leaves the machine, no draft is shown as a fact, and nothing is marked complete or Windows-verified. AURA agents can
+read records only through the consent-gated reader; no agent or mission uses Samarthya automatically yet. Order of the rest:
 [SAMARTHYA_INTEGRATION_ROADMAP.md](SAMARTHYA_INTEGRATION_ROADMAP.md).

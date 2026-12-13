@@ -53,8 +53,14 @@ Python). No Postgres is installed on the laptop.
 
 ## 5. Rollback
 
-- Samarthya adds **no tables**; it writes only rows tagged scope `samarthya` in the shared layer (migration 0009, owned by
-  the platform track). Rollback = `POST /api/v1/samarthya/delete {"confirm": "DELETE SAMARTHYA"}` (removes every Samarthya
+- Content adds **no tables**; it writes only rows tagged scope `samarthya` in the shared layer (migration 0009, owned by
+  the platform track).
+- Personal records (increment 3) live in Samarthya's own tables `sam_records`, `sam_journal` and `sam_access_log`, created
+  by Samarthya's own migration ledger `samarthya_schema_migrations` (`backend/samarthya/records.py`), so they never take a
+  number in AURA's core migration sequence. They are inside the same SQLite file, so SQLCipher and backups cover them.
+  The journal is AES-GCM encrypted with a key kept only in Credential Manager (`SAMARTHYA_JOURNAL_KEY`); a backup restored
+  on another machine cannot read old journal entries without that key.
+- Rollback = `POST /api/v1/samarthya/delete {"confirm": "DELETE SAMARTHYA"}` (removes every Samarthya
   item, source and grant, tested) or restoring AURA's pre-migration backup (`aura.db.bak-<version>`) or a daily backup.
 - Reverting the code leaves any imported rows in place but unused; the delete call above clears them.
 - The Samarthya repository and seed checksums make the import repeatable from scratch at any time.
