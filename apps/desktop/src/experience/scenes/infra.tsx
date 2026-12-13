@@ -68,6 +68,13 @@ export const VIEWS: Record<ViewId, CameraPreset> = {
   "digital-env": { pos: V(0, 4.6, 10.4),  target: V(0, 0.3, 0),  fog: [11, 28] },
   forge:        { pos: V(0, 5.2, 11.2),    target: V(0, 0.6, 0),  fog: [10, 26] },
   simulation:   { pos: V(0, 6.2, 8.8),    target: V(0, 0.2, 0),  fog: [10, 26] },
+  tasks:         { pos: V(0, 5.6, 10.8),  target: V(0, 0.6, 0.2), fog: [12, 28] },
+  archive:       { pos: V(0, 2.6, 9.6),  target: V(0, 2.2, 0),   fog: [10, 26] },
+  vault:         { pos: V(0, 8.6, 11.6),  target: V(0, 0.4, 0),   fog: [14, 34] },
+  "engine-room": { pos: V(0, 3.6, 10.4),  target: V(0, 1.3, 0.4), fog: [12, 28] },
+  hub:           { pos: V(0, 6.4, 10.2),  target: V(0, 0.3, 0),   fog: [12, 30] },
+  identity:      { pos: V(0, 2.6, 11.4),  target: V(0, 0.8, 0),   fog: [12, 30] },
+  dream:         { pos: V(0, 4.6, 13.6),  target: V(0, 1.2, 0),   fog: [14, 34] },
 };
 
 /**

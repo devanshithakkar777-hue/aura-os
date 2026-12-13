@@ -16,6 +16,13 @@ const KnowledgeEnvironment = lazy(() => import("./knowledge/KnowledgeEnvironment
 const DigitalEnvironment = lazy(() => import("./digital/DigitalEnvironment").then((m) => ({ default: m.DigitalEnvironment })));
 const ForgeEnvironment = lazy(() => import("./forge/ForgeEnvironment").then((m) => ({ default: m.ForgeEnvironment })));
 const SimulationEnvironment = lazy(() => import("./simulation/SimulationEnvironment").then((m) => ({ default: m.SimulationEnvironment })));
+const TaskDeck = lazy(() => import("./realms/TaskDeck").then((m) => ({ default: m.TaskDeck })));
+const MemoryArchive = lazy(() => import("./realms/MemoryArchive").then((m) => ({ default: m.MemoryArchive })));
+const ControlVault = lazy(() => import("./realms/ControlVault").then((m) => ({ default: m.ControlVault })));
+const EngineRoom = lazy(() => import("./realms/EngineRoom").then((m) => ({ default: m.EngineRoom })));
+const ConnectionHub = lazy(() => import("./realms/ConnectionHub").then((m) => ({ default: m.ConnectionHub })));
+const Identity = lazy(() => import("./realms/Identity").then((m) => ({ default: m.Identity })));
+const DreamObservatory = lazy(() => import("./realms/DreamObservatory").then((m) => ({ default: m.DreamObservatory })));
 const IntelligenceEnvironment = lazy(() => import("./intelligence/IntelligenceEnvironment").then((m) => ({ default: m.IntelligenceEnvironment })));
 
 const MAX_CONTEXT_RECOVERIES = 3;
@@ -120,6 +127,13 @@ function Scene3D({ onLost, onRestored }: { onLost: () => void; onRestored: () =>
         {shown === "digital-env" && <DigitalEnvironment q={q} />}
         {shown === "forge" && <ForgeEnvironment q={q} />}
         {shown === "simulation" && <SimulationEnvironment q={q} />}
+        {shown === "tasks" && <TaskDeck q={q} />}
+        {shown === "archive" && <MemoryArchive q={q} />}
+        {shown === "vault" && <ControlVault q={q} />}
+        {shown === "engine-room" && <EngineRoom q={q} />}
+        {shown === "hub" && <ConnectionHub q={q} />}
+        {shown === "identity" && <Identity q={q} />}
+        {shown === "dream" && <DreamObservatory q={q} />}
       </Suspense>
       <OrbitControls makeDefault enablePan={false} minDistance={4} maxDistance={shown === "operations" ? 28 : 20} maxPolarAngle={Math.PI * 0.56}
         target={preset.target.toArray()} enabled={interactive} enableDamping />

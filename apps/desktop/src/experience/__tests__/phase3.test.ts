@@ -78,8 +78,8 @@ describe("3D or list view per screen", () => {
     expect(viewFor("missions", ["missions"], true)).toBe("backdrop");
     expect(viewFor("command", ["command"], true)).toBe("core");
   });
-  it("unbuilt screens and missing WebGL fall back", () => {
-    expect(viewFor("tasks", [], true)).toBe("backdrop");
+  it("the list choice and missing WebGL fall back", () => {
+    expect(viewFor("tasks", ["tasks"], true)).toBe("backdrop");
     expect(universeFor("missions", [], false)).toBe(false);
   });
   it("keeps the list-view choice in settings", () => {

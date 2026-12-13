@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { WatchCard } from "./WatchCard";
 import { Card, Workspace } from "../components/Workspace";
+import { connectorData, usePublish } from "../experience/scenes/realms/data";
 import { api } from "../lib/api";
 import { useAura } from "../lib/store";
 import type { Connector, Tool } from "../lib/types";
@@ -11,6 +12,7 @@ export function Integrations() {
   const a = useAura();
   const [tools, setTools] = useState<Tool[]>([]);
   const [conns, setConns] = useState<Connector[]>([]);
+  usePublish(connectorData, conns);
   const load = () => { api.connectors().then(setConns).catch(() => undefined); api.tools().then(setTools).catch(() => undefined); };
   useEffect(load, []);
   const gh = conns.find((c) => c.id === "github"), em = conns.find((c) => c.id === "email");
@@ -23,7 +25,7 @@ export function Integrations() {
     { name: "Wake word (Hey AURA)", ok: Boolean(v?.wake.ready), detail: v?.wake.reason ?? "Ready" },
   ];
   return (
-    <Workspace title="Integrations" subtitle="Accounts you connect yourself. Reading is automatic once connected; sending or changing anything needs your approval every time.">
+    <Workspace screen="integrations" title="Integrations" subtitle="Accounts you connect yourself. Reading is automatic once connected; sending or changing anything needs your approval every time.">
       <div className="grid grid-cols-2 gap-5 2xl:grid-cols-3">
         {gh && <GithubCard c={gh} onChange={load} />}
         {em && <EmailCard c={em} onChange={load} />}

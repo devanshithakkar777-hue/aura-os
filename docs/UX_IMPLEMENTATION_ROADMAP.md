@@ -13,7 +13,7 @@ endpoints in Phase 2, and each later phase lists the backend data it waits for.
 | 3. Mission Control + Agent Studio | Operations Universe, Intelligence Lab | **Built and tested in Linux; Windows verification pending** |
 | 4. World Model + Workspaces | Knowledge Universe, Digital Environment | **Built and tested in Linux; Windows verification pending** |
 | 5. Research, Skill Forge, Simulation Lab | Discovery Universe, Creation Chamber, Simulation Chamber | **Skill Forge and Simulation Lab built and tested in Linux; Windows pending.** Research has no screen of its own yet (it is a Command Centre dashboard and a mission kind in PR #1), so the Discovery Universe waits for a research records screen and API |
-| 6. Remaining screens | Voice (Resonance Chamber), Memory, Integrations, Security, System Monitor, Settings, Dream Engine, Tasks, Profile | Not started |
+| 6. Remaining screens | Voice (Resonance Chamber), Memory, Integrations, Security, System Monitor, Settings, Dream Engine, Tasks, Profile | **Built and tested in Linux (Voice has no screen yet); docs and Windows steps to finish** |
 | 7. Transitions and polish | Per-environment entries, motion and audio refinement, performance, accessibility audit | Not started |
 
 ## Audit findings (before this work)
@@ -130,12 +130,25 @@ endpoints in Phase 2, and each later phase lists the backend data it waits for.
 - **Tests**: 53 unit tests (5 new); `scripts/capture_experience.py` 26 checks (4 new: saves a real skill from the finished
   mission, runs a real dry run and picks a step); `scripts/e2e_ui.py` 21/21.
 
+## Phase 6: what was built (paused before final polish)
+
+Every remaining screen now has its own environment, drawn only from data the screen already loads: **Task Deck**
+(Tasks: three lanes, colour = priority, red edge = overdue), **Memory Archive** (Memory: a helix of memory shards, newest
+nearest, expired grey), **Control Vault** (Security: each tool a lock on the ring of its real permission level, pending
+approvals orbit as keys, the shield turns orange on Emergency Stop), **Engine Room** (System Monitor: columns filled to
+measured CPU, RAM, GPU, VRAM and disk, empty and "n/a" when not measured, a light per component), **Connection Hub**
+(Integrations: a port per account, lit and linked when connected), **Identity** (Profile: rings of your real goals,
+projects, skills, languages and preferences) and **Dream Observatory** (Dream Engine: past weeks as columns, suggestions
+as drifting orbs). These screens keep their full 2D content in one panel on the right (`Workspace screen=…`), with
+3D | List and Hide. Tests: 61 unit; capture 33/33. Still to do: Windows steps for these seven, a polish pass (Phase 7).
+UX12 now needs a screen in List view to see the GPU drop.
+
 ## Windows verification (laptop thread)
 
 Run on the Legion 5 after pulling this branch. Report each step as pass or fail with a note; do not skip.
 
 Setup: `cd C:\Users\devan\Developer\Projects\aura-os`, `git fetch`, `git checkout <this branch>`, then in
-`apps\desktop` run `npm install` and `npm test` (expect 53 passed). Start with `scripts\start_aura.ps1` (dev mode).
+`apps\desktop` run `npm install` and `npm test` (expect 61 passed). Start with `scripts\start_aura.ps1` (dev mode).
 
 | # | Step | Expected |
 |---|---|---|

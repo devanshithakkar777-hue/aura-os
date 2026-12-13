@@ -24,6 +24,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import httpx
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -149,10 +150,16 @@ def main() -> int:
                     shot("05-core-completed")
                     done = True
                     break
-                if s == "awaiting_approval":  # some plans have a second checkpoint
+                if s == "awaiting_approval" and time.time() - t0 > 4:  # some plans have a second checkpoint
                     page.locator("nav button", has_text="Missions").click()
-                    page.locator("button", has_text="Approve checkpoint").first.click()
+                    gate = page.locator("button", has_text="Approve checkpoint").first
+                    try:
+                        gate.wait_for(timeout=4000)  # the core can lag one poll behind the approval
+                        gate.click()
+                    except PlaywrightTimeout:
+                        pass
                     page.locator("nav button", has_text="Command Centre").click()
+                    t0 = time.time()
                 page.wait_for_timeout(150)
             check("mission completion shows completed", done, state() or "")
             page.wait_for_timeout(3500)
@@ -202,6 +209,14 @@ def main() -> int:
             page.wait_for_timeout(1200)
             check("switching makes the workspace active", page.get_by_test_id("ws-row-BizIQ").inner_text().lower().find("active") >= 0)
             shot("13-digital-environment")
+            # Phase 6: every remaining screen has its own environment
+            for i, (label, vid) in enumerate([("Tasks", "tasks"), ("Memory", "archive"), ("Security", "vault"), ("System Monitor", "engine-room"),
+                                              ("Integrations", "hub"), ("Profile", "identity"), ("Dream Engine", "dream")]):
+                page.locator("nav button", has_text=label).click()
+                page.wait_for_timeout(2400)
+                check(f"{label} shows its environment", view() == vid, view() or "")
+                shot(f"2{i}-{vid}")
+
             # Phase 5: forge the finished mission into a skill, then a dry run in the Simulation Chamber
             page.locator("nav button", has_text="Skill Forge").click()
             page.wait_for_timeout(2200)

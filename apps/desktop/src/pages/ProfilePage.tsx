@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Card, Workspace } from "../components/Workspace";
+import { profileData, usePublish } from "../experience/scenes/realms/data";
 import { api } from "../lib/api";
 import type { Profile, Recommendation } from "../lib/types";
 
@@ -24,6 +25,7 @@ export function ListEditor({ label, value, onChange }: { label: string; value: s
 /** Personal Intelligence Profile: fully visible and editable; adaptation can be switched off. */
 export function ProfilePage() {
   const [p, setP] = useState<Profile | null>(null);
+  usePublish(profileData, p);
   const [rec, setRec] = useState<Recommendation | null>(null);
   const [saved, setSaved] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -31,10 +33,10 @@ export function ProfilePage() {
     api.getProfile().then(setP).catch(() => undefined);
     api.recommendation().then(setRec).catch(() => undefined);
   }, []);
-  if (!p) return <Workspace title="Personal Profile"><div className="text-sm text-slate-500">Loading…</div></Workspace>;
+  if (!p) return <Workspace screen="profile" title="Personal Profile"><div className="text-sm text-slate-500">Loading…</div></Workspace>;
   const set = (patch: Partial<Profile>) => { setP({ ...p, ...patch }); setSaved(false); };
   return (
-    <Workspace title="Personal Intelligence Profile" subtitle="What AURA knows about you. You can change or reset it any time; it never changes permissions."
+    <Workspace screen="profile" title="Personal Intelligence Profile" subtitle="What AURA knows about you. You can change or reset it any time; it never changes permissions."
       actions={<>
         <button className={`btn ${confirming ? "btn--reject" : ""}`} onBlur={() => setConfirming(false)}
           onClick={async () => { if (!confirming) { setConfirming(true); return; } setP(await api.resetProfile()); setConfirming(false); }}>
