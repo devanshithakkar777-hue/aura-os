@@ -102,7 +102,9 @@ export function CommandBar() {
           className={`pill ${v.muted ? "pill--danger" : ""}`}>{v.muted ? "Muted" : "Mute"}</button>
         {v.speaking && <button type="button" onClick={v.stopSpeaking} className="pill" title="Interrupt (Esc)">Stop</button>}
         <button type="button" onClick={() => a.setChatOpen(!a.chatOpen)} className="pill">Chat</button>
-        <button className="btn px-4" disabled={(!text.trim() && !ready) || a.uploading > 0}>Send</button>
+        {a.streaming
+          ? <button type="button" data-testid="stop-reply" className="btn btn--reject px-4" onClick={a.stopReply}>Stop</button>
+          : <button className="btn px-4" disabled={(!text.trim() && !ready) || a.uploading > 0}>Send</button>}
       </form>
     </div>
   );

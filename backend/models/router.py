@@ -133,7 +133,9 @@ class ModelRouter:
         return [*local, *clouds, self.offline]
 
     def chat(self, system: str, messages: ChatMessages, *, level: str | None = None, sensitive: bool | None = None,
-             cloud_system: str | None = None) -> ModelResponse:
+             cloud_system: str | None = None, on_delta=None, stop=None) -> ModelResponse:
+        """on_delta(text): stream tokens as they arrive (local models stream; others send the whole answer
+        at once). stop: a threading.Event; when set, a streaming model stops and the partial text is kept."""
         last = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
         level = level or quality.difficulty(last, len(messages))
         sensitive = quality.is_sensitive(last) if sensitive is None else sensitive
@@ -143,7 +145,12 @@ class ModelRouter:
             if isinstance(provider, CloudProvider) and cloud_system is not None and not self.routing.share_context:
                 prompt = cloud_system
             try:
-                resp = provider.chat(prompt, messages)
+                if on_delta is not None and hasattr(provider, "stream"):
+                    resp = provider.stream(prompt, messages, on_delta, stop)
+                else:
+                    resp = provider.chat(prompt, messages)
+                    if on_delta is not None:
+                        on_delta(resp.text)
             except ProviderError as exc:
                 log.warning("provider %s failed: %s", provider.name, exc)
                 errors.append(f"{provider.name}: {exc}")
