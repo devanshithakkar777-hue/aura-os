@@ -396,3 +396,48 @@ def test_repair_from_must_point_backwards():
     with pytest.raises(ValueError):
         MissionPlan(title="bad plan", steps=[{"title": "Check it", "agent_id": "developer", "kind": "tool",
                                               "tool": "site.check", "repair_from": 1}])
+
+
+def test_steer_running_mission_reaches_remaining_steps(settings):
+    router = WorkRouter()
+    ct = make(settings, router)
+    m = ct.missions.create(MissionIn(objective="Plan my semester exams"))  # waits at the checkpoint
+    assert m["status"] == "awaiting_approval"
+    ct.missions.steer(m["id"], "Keep weekends free")
+    gate = next(s for s in ct.missions.get(m["id"])["steps"] if s["kind"] == "approval")
+    ct.broker.approve(gate["approval_id"])
+    m = ct.missions.get(m["id"])
+    assert m["status"] == "completed"
+    later = [c for c in router.calls if "Keep weekends free" in c[0]]
+    assert later and all("UPDATE FROM YOU (1)" in c[0] for c in later)
+    assert any(e["kind"] == "steered" for e in ct.missions.events(m["id"]))
+
+
+def test_steer_finished_mission_revises_final_deliverable(settings):
+    router = WorkRouter()
+    ct = make(settings, router)
+    m = ct.missions.create(MissionIn(objective="Research scholarships for a German masters",
+                                     require_checkpoint_approval=False))
+    assert m["status"] == "completed"
+    before = len(router.calls)
+    m = ct.missions.steer(m["id"], "make it darker")
+    assert m["status"] == "completed"
+    new_calls = router.calls[before:]
+    assert len(new_calls) == 1 and "make it darker" in new_calls[0][0]  # only the final step re-ran
+
+
+def test_steer_from_chat(settings):
+    from backend.orchestrator.workflow import detect_mission_steer
+    assert detect_mission_steer("tell the mission to use a blue theme") == "use a blue theme"
+    assert detect_mission_steer("Mission: shorter please") == "shorter please"
+    assert detect_mission_steer("what is a mission statement") is None
+    assert detect_mission_steer("stop the mission") is None
+    router = WorkRouter()
+    ct = make(settings, router)
+    from backend.orchestrator.supervisor import TurnInput
+    r = ct.supervisor.handle(TurnInput(message="Hello"))
+    cid = r.conversation_id
+    m = ct.missions.create(MissionIn(objective="Plan my semester exams", conversation_id=cid))
+    r = ct.supervisor.handle(TurnInput(message="tell the mission to keep weekends free", conversation_id=cid))
+    assert "Updated mission" in r.assistant_message.content
+    assert any(e["kind"] == "steered" for e in ct.missions.events(m["id"]))

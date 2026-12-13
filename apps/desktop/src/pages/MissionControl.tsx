@@ -20,6 +20,7 @@ export function MissionControl() {
   const [events, setEvents] = useState<MissionEvent[]>([]);
   const [file, setFile] = useState<{ name: string; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [steer, setSteer] = useState("");
   const live = a.missions.find((m) => m.id === selectedId);
 
   useEffect(() => {
@@ -90,6 +91,13 @@ export function MissionControl() {
                 {["failed", "blocked", "partial", "paused"].includes(m.status) && <button className="btn" onClick={() => void act(() => api.retryMission(m.id))}>Retry</button>}
               </div>
             </div>
+            {m.status !== "cancelled" && (
+              <form data-testid="steer" className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const t = steer.trim(); if (t) void act(async () => { await api.steerMission(m.id, t); setSteer(""); }); }}>
+                <input className="input flex-1" value={steer} maxLength={1000} onChange={(e) => setSteer(e.target.value)}
+                  placeholder={ACTIVE.has(m.status) ? "Tell this mission something (it reaches the steps still to run)" : "Ask for a change (for example: make it shorter); the final step runs again"} />
+                <button className="btn" disabled={!steer.trim()}>{ACTIVE.has(m.status) ? "Update" : "Revise"}</button>
+              </form>
+            )}
             {error && <div className="text-xs text-red-300">{error}</div>}
             {m.error && <div className="rounded-lg border border-amber-400/30 bg-amber-400/10 p-2 text-xs text-amber-100">{m.error}</div>}
 

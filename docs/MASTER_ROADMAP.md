@@ -98,7 +98,7 @@ P0 means it blocks the current phase, P1 is the next phase, P2 is later. Complex
 | P1-2 | P1 | Streaming replies (SSE) with Stop | M | `api/routes/core.py`, `ConversationPanel.tsx` | First token under 1 s locally |
 | P1-3 | P1 | Act-observe-repair loop with budgets (**built 13 Dec**: tool steps with `repair_from` send failures back as feedback; per-step and per-mission budgets; website plan repairs on site.check) | XL | `missions/engine.py` | Fake-model repair test |
 | P1-4 | P1 | Outcome Contract templates and evidence checks | L | `missions/models.py`, `engine.py` | No false `completed` |
-| P1-5 | P1 | Live steering: add instruction or file, replan | M | `missions/engine.py`, UI | "make it darker" test |
+| P1-5 | P1 | Live steering: add instruction or file, replan (**built 13 Dec**: `POST /missions/{id}/steer`, "tell the mission to …" in chat, Missions page box; finished missions re-run from the final deliverable) | M | `missions/engine.py`, UI | "make it darker" test |
 | P1-6 | P1 | Uploads and processors (PDF, DOCX, XLSX, code, image, audio, video, ZIP) | XL | new `attachments/`, migration 0008 | Test case C steps 3 to 5 |
 | P1-7 | P1 | Conversation features: search, pin, archive, rename, edit, regenerate, branch | M | store, routes, UI | API and UI tests |
 | P2-1 | P2 | Integration Gateway registry, health, revocation | L | new `gateway/` | Disabling an integration stops its tools |

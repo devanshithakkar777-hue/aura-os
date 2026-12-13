@@ -172,6 +172,8 @@ export const api = {
     req<Mission>("/missions", { method: "POST", body: JSON.stringify({ objective, kind, require_checkpoint_approval }) }),
   cancelMission: (id: string) => req<Mission>(`/missions/${id}/cancel`, { method: "POST" }),
   retryMission: (id: string) => req<Mission>(`/missions/${id}/retry`, { method: "POST" }),
+  steerMission: (id: string, instruction: string, attachment_ids: string[] = []) =>
+    req<Mission>(`/missions/${id}/steer`, { method: "POST", body: JSON.stringify({ instruction, attachment_ids }) }),
   undoPreview: (id: string) => req<UndoPreview>(`/missions/${id}/undo/preview`),
   undoMission: (id: string) => req<UndoResult>(`/missions/${id}/undo`, { method: "POST" }),
   missionFile: async (id: string, name: string): Promise<string> => {

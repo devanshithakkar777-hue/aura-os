@@ -193,6 +193,17 @@ MISSION_CONTROL_RE = re.compile(r"^\s*(?:hey aura[,!]?\s*)?(?:please\s+)?(?P<ver
                                 r"\s+(?:the\s+|this\s+|my\s+|that\s+)?(?:current\s+|last\s+)?mission\b\s*[.!]?\s*$", re.I)
 
 
+MISSION_STEER_RE = re.compile(r"^\s*(?:hey aura[,!]?\s*)?(?:please\s+)?(?:(?:tell|update|ask)\s+(?:the\s+|this\s+|my\s+)?"
+                              r"mission\s*(?:to\b|:|,)?|mission\s*:|for\s+the\s+mission\s*[:,])\s*(?P<text>\S.*)$",
+                              re.I | re.S)
+
+
+def detect_mission_steer(message: str) -> str | None:
+    """'tell the mission to make it darker' / 'mission: use a blue theme' -> the instruction."""
+    m = MISSION_STEER_RE.match(message)
+    return m.group("text").strip() if m else None
+
+
 def detect_mission_control(message: str) -> str | None:
     """'stop the mission' -> 'cancel'; 'retry the mission' -> 'retry'."""
     m = MISSION_CONTROL_RE.match(message)

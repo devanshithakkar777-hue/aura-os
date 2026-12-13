@@ -2423,6 +2423,29 @@
         "title": "Stats",
         "type": "object"
       },
+      "SteerIn": {
+        "properties": {
+          "attachment_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Attachment Ids",
+            "type": "array"
+          },
+          "instruction": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Instruction",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instruction"
+        ],
+        "title": "SteerIn",
+        "type": "object"
+      },
       "StepIn": {
         "properties": {
           "minutes": {
@@ -6996,6 +7019,56 @@
           }
         },
         "summary": "Mission Site"
+      }
+    },
+    "/api/v1/missions/{mission_id}/steer": {
+      "post": {
+        "description": "Live steering: add an instruction (and files) while a mission runs, or revise a finished one.",
+        "operationId": "steer_mission_api_v1_missions__mission_id__steer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mission_id",
+            "required": true,
+            "schema": {
+              "title": "Mission Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SteerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Steer Mission"
       }
     },
     "/api/v1/models/routing": {
