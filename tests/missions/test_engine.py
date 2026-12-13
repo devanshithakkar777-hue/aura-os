@@ -27,7 +27,7 @@ class WorkRouter:
         if self.fail_times:
             self.fail_times -= 1
             raise ProviderError("boom")
-        return ModelResponse(text="Deliverable. " + "x" * 300, provider=self.provider, model="m")
+        return ModelResponse(text="Deliverable. " + "x" * 300 + "\n- one\n- two\n- three", provider=self.provider, model="m")
 
     def status(self):
         return {"active": self.provider}
@@ -441,3 +441,36 @@ def test_steer_from_chat(settings):
     r = ct.supervisor.handle(TurnInput(message="tell the mission to keep weekends free", conversation_id=cid))
     assert "Updated mission" in r.assistant_message.content
     assert any(e["kind"] == "steered" for e in ct.missions.events(m["id"]))
+
+
+class PlaceholderRouter(WorkRouter):
+    def chat(self, system, messages):
+        r = super().chat(system, messages)
+        return ModelResponse(text=r.text + "\nContact: [insert phone number]. TODO add prices.", provider="fake",
+                             model="m")
+
+
+def test_placeholders_are_never_completed(settings):
+    ct = make(settings, PlaceholderRouter())
+    m = ct.missions.create(MissionIn(objective="Research scholarships for a German masters",
+                                     require_checkpoint_approval=False))
+    assert m["status"] == "partial"
+    c7 = next(c for c in m["receipt"]["criteria"] if c["id"] == "c7")
+    assert not c7["passed"] and "[insert phone number]" in c7["detail"] and c7["evidence"]
+
+
+def test_your_contract_items_are_checked(settings):
+    ct = make(settings, WorkRouter())
+    m = ct.missions.create(MissionIn(objective="Research scholarships for a German masters",
+                                     require_checkpoint_approval=False, contract=["DAAD", "two"]))
+    crit = {c["id"]: c for c in m["receipt"]["criteria"]}
+    assert crit["u1"]["passed"] is False and crit["u2"]["passed"] is True
+    assert m["status"] == "partial"
+
+
+def test_plan_kind_needs_concrete_steps(settings):
+    from backend.missions.planner import contract_templates
+    assert "plan" in contract_templates() and "research" in contract_templates()
+    ct = make(settings, WorkRouter())
+    m = ct.missions.create(MissionIn(objective="Plan my semester exams", require_checkpoint_approval=False))
+    assert any(c["id"] == "k1" and c["passed"] for c in m["receipt"]["criteria"])

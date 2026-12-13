@@ -1675,6 +1675,14 @@
       },
       "MissionIn": {
         "properties": {
+          "contract": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Contract",
+            "type": "array"
+          },
           "conversation_id": {
             "anyOf": [
               {
@@ -7102,6 +7110,23 @@
           }
         },
         "summary": "Create Mission"
+      }
+    },
+    "/api/v1/missions/contract-templates": {
+      "get": {
+        "description": "What each kind of mission is checked against before it can be 'completed'.",
+        "operationId": "contract_templates_api_v1_missions_contract_templates_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Contract Templates"
       }
     },
     "/api/v1/missions/{mid}/undo": {

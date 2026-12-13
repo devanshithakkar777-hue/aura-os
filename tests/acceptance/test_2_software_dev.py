@@ -125,7 +125,7 @@ def test_fix_bug_on_safe_branch(settings, repo, monkeypatch):
         ap = ct.broker.list("pending")[0]
         ct.broker.approve(ap["id"])
         m = ct.missions.get(m["id"])
-        assert m["status"] == "completed", m["receipt"]
+        assert m["status"] == "completed", m["receipt"]["criteria"]
         assert "+    return a + b" in m["steps"][0]["output"]
         last_prompt = fake_router.calls[-1][1][-1]["content"]
         assert "return a + b" in last_prompt and "untrusted" in last_prompt
