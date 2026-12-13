@@ -33,7 +33,7 @@ export function ConversationPanel() {
   const [history, setHistory] = useState<Conversation[]>([]);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { if (a.chatOpen) api.conversations().then(setHistory).catch(() => undefined); }, [a.chatOpen, a.conversationId]);
-  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [a.messages.length, a.chatOpen]);
+  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [a.messages.length, a.chatOpen, a.streaming?.text.length]);
   const agentName = (id: string | null) => a.agents.find((x) => x.id === id)?.name ?? (id === "security" ? "Security Agent" : "AURA");
 
   return (
@@ -80,6 +80,15 @@ export function ConversationPanel() {
                   </div>
                 </div>
               ))}
+              {a.streaming && (
+                <>
+                  <div className="flex justify-end"><div className="bubble bubble--user"><div className="whitespace-pre-wrap text-sm leading-relaxed">{a.streaming.user}</div></div></div>
+                  <div className="bubble" data-testid="streaming-reply">
+                    <div className="whitespace-pre-wrap text-sm leading-relaxed">{a.streaming.text || "…"}</div>
+                    <button className="pill mt-2" onClick={a.stopReply} disabled={!a.streaming.sid}>■ Stop</button>
+                  </div>
+                </>
+              )}
               <div ref={end} />
             </div>
           </div>

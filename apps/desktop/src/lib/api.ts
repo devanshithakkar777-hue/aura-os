@@ -121,6 +121,36 @@ export const api = {
   models: () => req<ModelStatus>("/models/status"),
   chat: (message: string, conversation_id?: string | null, agent_id?: string | null, attachment_ids: string[] = []) =>
     req<TurnResult>("/chat", { method: "POST", body: JSON.stringify({ message, conversation_id, agent_id, attachment_ids }) }),
+  /** Streaming chat (server-sent events): onStart(streamId), onDelta(text); resolves with the full turn. */
+  chatStream: async (message: string, conversation_id: string | null | undefined, agent_id: string | null | undefined,
+    attachment_ids: string[], onStart: (sid: string) => void, onDelta: (t: string) => void): Promise<TurnResult> => {
+    const res = await fetch(`${API_ROOT}/chat/stream`, {
+      method: "POST", body: JSON.stringify({ message, conversation_id, agent_id, attachment_ids }),
+      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+    });
+    if (!res.ok || !res.body) throw await toError(res);
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i: number;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 2);
+        if (!line.startsWith("data: ")) continue;
+        const ev = JSON.parse(line.slice(6));
+        if (ev.type === "start") onStart(ev.stream_id);
+        else if (ev.type === "delta") onDelta(ev.text);
+        else if (ev.type === "done") return ev.result as TurnResult;
+        else if (ev.type === "error") throw new ApiError(ev.message, 500);
+      }
+    }
+    throw new ApiError("The reply stream ended early", 500);
+  },
+  stopStream: (sid: string) => req<{ ok: boolean }>(`/chat/stream/${sid}/stop`, { method: "POST" }),
   conversations: () => req<Conversation[]>("/conversations"),
   messages: (id: string) => req<Message[]>(`/conversations/${id}/messages`),
   deleteConversation: (id: string) => req<{ ok: boolean }>(`/conversations/${id}`, { method: "DELETE" }),

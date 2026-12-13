@@ -4649,6 +4649,80 @@
         "summary": "Chat"
       }
     },
+    "/api/v1/chat/stream": {
+      "post": {
+        "description": "Server-sent events: {\"type\":\"start\",\"stream_id\"}, {\"type\":\"delta\",\"text\"} ..., then\n{\"type\":\"done\",\"result\":TurnResult} or {\"type\":\"error\",\"message\"}. POST /chat/stream/{id}/stop stops it.",
+        "operationId": "chat_stream_api_v1_chat_stream_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TurnInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Chat Stream"
+      }
+    },
+    "/api/v1/chat/stream/{sid}/stop": {
+      "post": {
+        "operationId": "chat_stream_stop_api_v1_chat_stream__sid__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Chat Stream Stop"
+      }
+    },
     "/api/v1/connectors": {
       "get": {
         "operationId": "status_api_v1_connectors_get",

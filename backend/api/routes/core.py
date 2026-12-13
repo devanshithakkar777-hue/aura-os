@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Any
 
 from backend.overview import OverviewOut, build as build_overview
 
@@ -92,6 +93,58 @@ def chat(turn: TurnInput, request: Request):
     if turn.conversation_id and not ct.db.get_conversation(turn.conversation_id):
         raise HTTPException(404, "conversation not found")
     return ct.supervisor.handle(turn)
+
+
+_STREAMS: dict[str, Any] = {}
+
+
+@router.post("/chat/stream")
+def chat_stream(turn: TurnInput, request: Request):
+    """Server-sent events: {"type":"start","stream_id"}, {"type":"delta","text"} ..., then
+    {"type":"done","result":TurnResult} or {"type":"error","message"}. POST /chat/stream/{id}/stop stops it."""
+    import json as _json
+    import queue
+    import threading
+
+    from fastapi.responses import StreamingResponse
+
+    from backend.memory.store import new_id
+    ct = c(request)
+    if turn.conversation_id and not ct.db.get_conversation(turn.conversation_id):
+        raise HTTPException(404, "conversation not found")
+    sid, stop, q = new_id("str"), threading.Event(), queue.Queue()
+    _STREAMS[sid] = stop
+
+    def work() -> None:
+        try:
+            r = ct.supervisor.handle(turn, on_delta=lambda t: q.put({"type": "delta", "text": t}), stop=stop)
+            q.put({"type": "done", "result": TurnResult.model_validate(r).model_dump(mode="json")})
+        except Exception as exc:  # noqa: BLE001
+            q.put({"type": "error", "message": str(exc)[:300]})
+        finally:
+            q.put(None)
+
+    threading.Thread(target=work, name=f"chat-{sid}", daemon=True).start()
+
+    def events():
+        try:
+            yield f"data: {_json.dumps({'type': 'start', 'stream_id': sid})}\n\n"
+            while (ev := q.get()) is not None:
+                yield f"data: {_json.dumps(ev)}\n\n"
+        finally:
+            _STREAMS.pop(sid, None)
+
+    return StreamingResponse(events(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.post("/chat/stream/{sid}/stop")
+def chat_stream_stop(sid: str):
+    ev = _STREAMS.get(sid)
+    if ev is None:
+        return {"ok": False, "detail": "not streaming"}
+    ev.set()
+    return {"ok": True}
 
 
 @router.get("/conversations", response_model=list[ConversationOut])
