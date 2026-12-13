@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ACTIONS } from "./actions";
 import { useAura } from "../lib/store";
+import { api } from "../lib/api";
 import type { MissionKind } from "../lib/types";
 
 /** Start a mission: objective, type, and whether to pause at a checkpoint for your approval. */
@@ -11,6 +12,9 @@ export function MissionComposer() {
   const [objective, setObjective] = useState("");
   const [kind, setKind] = useState<MissionKind>("general");
   const [checkpoint, setCheckpoint] = useState(true);
+  const [mustInclude, setMustInclude] = useState("");
+  const [templates, setTemplates] = useState<Record<string, string[]>>({});
+  useEffect(() => { api.contractTemplates().then(setTemplates).catch(() => undefined); }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { if (c) { setObjective(c.objective); setKind(c.kind); setError(null); } }, [c]);
@@ -20,7 +24,8 @@ export function MissionComposer() {
   const submit = async () => {
     setBusy(true); setError(null);
     try {
-      await a.startMission(objective.trim(), kind, checkpoint);
+      await a.startMission(objective.trim(), kind, checkpoint,
+        mustInclude.split(/[\n,;]/).map((x) => x.trim()).filter(Boolean).slice(0, 8));
       a.setScreen("missions");
     } catch (e) { setError((e as Error).message); }
     setBusy(false);
@@ -45,6 +50,9 @@ export function MissionComposer() {
             </div>
             <textarea autoFocus value={objective} onChange={(e) => setObjective(e.target.value)} rows={4}
               placeholder={action ? `e.g. ${action.example}` : "Describe the outcome you want"} className="input mt-4 w-full resize-none" />
+            <input data-testid="must-include" value={mustInclude} onChange={(e) => setMustInclude(e.target.value)} maxLength={900}
+              placeholder="Must include (optional, comma separated): checked before it counts as done" className="input mt-2 w-full" />
+            <p className="mt-1 text-[11px] text-slate-500">Done means: {(templates[kind] ?? templates.general ?? []).join(" · ")}</p>
             <label className="mt-3 flex items-center gap-2 text-xs text-slate-300">
               <input type="checkbox" checked={checkpoint} onChange={(e) => setCheckpoint(e.target.checked)} className="accent-violet-500" />
               Pause after the first step so I can approve the direction

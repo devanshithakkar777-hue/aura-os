@@ -1701,6 +1701,14 @@
       },
       "MissionIn": {
         "properties": {
+          "contract": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Contract",
+            "type": "array"
+          },
           "conversation_id": {
             "anyOf": [
               {
@@ -8977,6 +8985,23 @@
         "summary": "Create Mission"
       }
     },
+    "/api/v1/missions/contract-templates": {
+      "get": {
+        "description": "What each kind of mission is checked against before it can be 'completed'.",
+        "operationId": "contract_templates_api_v1_missions_contract_templates_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Contract Templates"
+      }
+    },
     "/api/v1/missions/{mid}/undo": {
       "post": {
         "operationId": "undo_mission_api_v1_missions__mid__undo_post",
@@ -10463,6 +10488,23 @@
           }
         },
         "summary": "Metrics"
+      }
+    },
+    "/api/v1/system/offline": {
+      "get": {
+        "description": "Which features work right now without internet (status bar badge).",
+        "operationId": "offline_api_v1_system_offline_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Offline"
       }
     },
     "/api/v1/system/profile": {

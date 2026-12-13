@@ -38,6 +38,13 @@ def create_mission(body: MissionIn, request: Request):
     return _run(lambda: _engine(request).create(body, workspace_id=ws))
 
 
+@router.get("/contract-templates")
+def contract_templates():
+    """What each kind of mission is checked against before it can be 'completed'."""
+    from backend.missions.planner import contract_templates as t
+    return t()
+
+
 @router.get("/{mission_id}", response_model=MissionOut)
 def get_mission(mission_id: str, request: Request):
     m = _engine(request).get(mission_id)

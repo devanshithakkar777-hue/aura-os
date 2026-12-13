@@ -63,6 +63,7 @@ class Container:
     catalogue: "ApiCatalogue | None" = None   # Integration Marketplace discovery catalogue (public-apis)
     focus: "FocusService | None" = None       # ADHD-friendly focus kit
     timemachine: "TimeMachine | None" = None  # undo for file changes
+    offline: "OfflineStatus | None" = None    # offline-first badge
     market: "Any" = None                      # Market & World Intelligence (backend/market, own market.db)
     market_scheduler: "Any" = None
 
@@ -125,6 +126,8 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
     from backend.timemachine import TimeMachine
     timemachine = TimeMachine(db, settings.profile_dir / "timemachine")
     tools.timemachine = timemachine
+    from backend.system.offline import OfflineStatus
+    offline = OfflineStatus(router, connectors.connected)
     from backend.market.service import MarketScheduler, MarketService
     market = MarketService(settings.profile_dir / "database" / "market.db", secrets=secrets, evidence=evidence)
     consent.register_domain("market", export=lambda: market.export_personal() | {"evidence": evidence.export_scope("market")},
@@ -136,7 +139,7 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
                      entitlements, missions, tools, world, skills, studio, workspaces, dream, simulation, connectors,
                      BackupService(db, settings, missions), EncryptionService(db, secrets, missions),
                      UpdateService(db, connectors), SkillRecorder(db, skills, tools, registry, broker),
-                     watcher, desktop, attachments, evidence, consent, evals, catalogue, focus, timemachine)
+                     watcher, desktop, attachments, evidence, consent, evals, catalogue, focus, timemachine, offline)
     container.market, container.market_scheduler = market, MarketScheduler(market)
     supervisor.register_intent("market", market_mission.classify, market_mission.chat_answer)
     return container

@@ -16,6 +16,11 @@ if "--verify" in sys.argv:  # Windows self-check (docs/WINDOWS_VERIFICATION_PLAN
 
     sys.exit(verify_main(sys.argv[1:]))
 
+if "--bench" in sys.argv:  # local model speed and energy benchmark (docs/MASTER_ROADMAP.md P1-BENCH)
+    from backend.evals.bench import main as bench_main  # noqa: E402
+
+    sys.exit(bench_main(sys.argv[1:]))
+
 from backend.api.main import run  # noqa: E402
 
 run()

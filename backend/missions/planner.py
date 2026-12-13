@@ -122,9 +122,45 @@ def default_acceptance(plan: MissionPlan) -> list[Criterion]:
         if c.get("max_chars"):
             crit.append(Criterion(id="c5", description=f"The final deliverable respects your length ({c['note']})",
                                   check="max_length", step=last, value=int(c["max_chars"])))
+        crit.append(Criterion(id="c7", description="The final deliverable has no placeholders (TODO, [insert ...], "
+                              "lorem ipsum)", check="no_placeholders", step=last))
     if any(s.kind == "approval" for s in plan.steps):
         crit.append(Criterion(id="c4", description="You approved the checkpoint", check="approval_obtained"))
     return crit
+
+
+# Outcome Contract templates by mission kind: extra evidence checks on the final deliverable.
+KIND_CONTRACTS = {
+    "plan": lambda last: Criterion(id="k1", description="The plan is broken into at least 3 concrete steps",
+                                   check="list_items", step=last, value=3),
+    "analyze": lambda last: Criterion(id="k1", description="The analysis lists at least 2 findings or options",
+                                      check="list_items", step=last, value=2),
+}
+
+
+def contract_criteria(plan: MissionPlan, kind: str, must_include: list[str]) -> list[Criterion]:
+    """Kind template plus your own 'must include' phrases, all checked on the final deliverable."""
+    last = final_step(plan)
+    if not last:
+        return []
+    have = {c.id for c in plan.acceptance}
+    out = [KIND_CONTRACTS[kind](last)] if kind in KIND_CONTRACTS and "k1" not in have else []
+    for i, phrase in enumerate(must_include, 1):
+        out.append(Criterion(id=f"u{i}", description=f"You asked for it to include: {phrase}",
+                             check="artifact_contains", step=last, value=phrase))
+    return out
+
+
+def contract_templates() -> dict[str, list[str]]:
+    """What each kind of mission is checked against (shown before you start one)."""
+    base = ["Every planned step finished", "The final deliverable was written to a file",
+            "The final deliverable is substantive", "No placeholders in the final deliverable"]
+    out = {k: base + [KIND_CONTRACTS[k](1).description] for k in KIND_CONTRACTS}
+    out["research"] = base + ["Enough verified sources", "No fabricated citation marked verified",
+                              "Research quality audit passed"]
+    out["build"] = base + ["Website checks passed (links, phone and laptop layout)", "Owner approval before packaging"]
+    out["general"] = base
+    return out
 
 
 def _with_checkpoint(steps: list[PlannedStep], checkpoint: bool) -> list[PlannedStep]:

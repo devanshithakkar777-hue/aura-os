@@ -24,11 +24,14 @@ from backend.agents.registry import AgentRegistry
 from backend.approvals.broker import ApprovalBroker
 from backend.memory.store import Database, new_id, now_iso
 from backend.missions.models import TERMINAL, Criterion, MissionIn, MissionPlan, PlannedStep
-from backend.missions.planner import (_with_checkpoint, default_acceptance, infer_kind, is_website_mission, make_plan,
+from backend.missions.planner import (_with_checkpoint, contract_criteria, default_acceptance, infer_kind, is_website_mission, make_plan,
                                       objective_constraints, website_plan)
 
 log = logging.getLogger("aura.missions")
 MAX_ATTEMPTS = 3  # first try + 2 retries
+PLACEHOLDER_RE = re.compile(r"\bTODO\b|\[insert[^\]]*\]|\blorem ipsum\b|\[your [a-z ]+\]|<placeholder>|"
+                            r"as an ai language model", re.I)
+LIST_ITEM_RE = re.compile(r"^\s*(?:[-*\u2022]|\d+[.)]|#{2,4}\s|(?:step|week|day|phase)\s+\d+\b)", re.I | re.M)
 STEP_PROMPT = """You are carrying out step {idx} of {total} of a mission for the user.
 Mission objective: {objective}
 This step: {title}
@@ -133,6 +136,7 @@ class MissionEngine:
             plan = self._reuse_plan(plan_override, req.objective, req.require_checkpoint_approval)
         else:
             plan = make_plan(self.router, self.registry, req.objective, kind, req.require_checkpoint_approval)
+        plan.acceptance += contract_criteria(plan, "" if plan_override else kind, req.contract)
         for i, s in enumerate(plan.steps, 1):
             spec: dict[str, Any] = {"tool": s.tool, "arguments": s.arguments, "note": s.instructions}
             if s.repair_from:
@@ -586,6 +590,15 @@ class MissionEngine:
         if c.check == "artifact_contains":
             ok = str(c.value or "").lower() in (target["output"] or "").lower()
             return ok, "found" if ok else "missing"
+        if c.check == "no_placeholders":
+            hits = sorted({h.group(0) for h in PLACEHOLDER_RE.finditer(target["output"] or "")})
+            return not hits, "none found" if not hits else "found: " + ", ".join(hits[:5])
+        if c.check == "list_items":
+            n = len(LIST_ITEM_RE.findall(target["output"] or ""))
+            return n >= int(c.value or 0), f"{n} list items or steps"
+        if c.check == "tool_passed":
+            ok = target["status"] == "done" and target["kind"] == "tool"
+            return ok, f"{target['provider'] or 'tool'}: {target['status']}"
         return False, "unknown check"
 
     @staticmethod
@@ -615,7 +628,9 @@ class MissionEngine:
         results = []
         for c in criteria:
             ok, detail = self._check(c, m, steps)
-            results.append({"id": c.id, "description": c.description, "passed": ok, "detail": detail})
+            target = next((s for s in steps if s["idx"] == c.step), None) if c.step else None
+            results.append({"id": c.id, "description": c.description, "passed": ok, "detail": detail,
+                            "evidence": (target or {}).get("artifact") or None})
         work = [s for s in steps if s["kind"] in ("analyse", "draft", "tool")]
         if failed or any(s["status"] == "failed" for s in steps):
             status = "failed" if not any(s["status"] == "done" for s in work) else "partial"

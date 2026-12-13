@@ -171,8 +171,9 @@ export const api = {
   missions: (status?: string) => req<Mission[]>(`/missions${status ? `?status=${status}` : ""}`),
   mission: (id: string) => req<Mission>(`/missions/${id}`),
   missionEvents: (id: string) => req<MissionEvent[]>(`/missions/${id}/events`),
-  createMission: (objective: string, kind: MissionKind, require_checkpoint_approval: boolean) =>
-    req<Mission>("/missions", { method: "POST", body: JSON.stringify({ objective, kind, require_checkpoint_approval }) }),
+  createMission: (objective: string, kind: MissionKind, require_checkpoint_approval: boolean, contract: string[] = []) =>
+    req<Mission>("/missions", { method: "POST", body: JSON.stringify({ objective, kind, require_checkpoint_approval, contract }) }),
+  contractTemplates: () => req<Record<string, string[]>>("/missions/contract-templates"),
   cancelMission: (id: string) => req<Mission>(`/missions/${id}/cancel`, { method: "POST" }),
   retryMission: (id: string) => req<Mission>(`/missions/${id}/retry`, { method: "POST" }),
   steerMission: (id: string, instruction: string, attachment_ids: string[] = []) =>
@@ -180,6 +181,7 @@ export const api = {
   approvalRules: () => req<ApprovalRule[]>("/approvals/rules"),
   setApprovalRules: (rules: Record<string, string>) =>
     req<ApprovalRule[]>("/approvals/rules", { method: "PUT", body: JSON.stringify({ rules }) }),
+  offline: () => req<OfflineReport>("/system/offline"),
   undoPreview: (id: string) => req<UndoPreview>(`/missions/${id}/undo/preview`),
   undoMission: (id: string) => req<UndoResult>(`/missions/${id}/undo`, { method: "POST" }),
   missionFile: async (id: string, name: string): Promise<string> => {
@@ -320,3 +322,4 @@ export interface NotUndoable { tool: string; at: string; note: string }
 export interface UndoPreview { mission_id: string; changes: TmChange[]; not_undoable: NotUndoable[]; conflicts: string[] }
 export interface UndoResult { undone: number; failed: { id: string; path?: string; error?: string }[]; not_undoable: NotUndoable[] }
 export interface ApprovalRule { action_class: string; label: string; rule: "ask" | "auto" | "block"; options: string[]; tools: string[] }
+export interface OfflineReport { online: boolean; summary: string; working: number; total: number; features: { id: string; label: string; works: boolean; reason: string; needs_internet: boolean }[] }
