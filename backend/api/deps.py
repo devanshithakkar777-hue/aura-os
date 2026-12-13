@@ -62,6 +62,7 @@ class Container:
     evals: "EvalStore | None" = None          # eval history for the dashboard
     catalogue: "ApiCatalogue | None" = None   # Integration Marketplace discovery catalogue (public-apis)
     focus: "FocusService | None" = None       # ADHD-friendly focus kit
+    timemachine: "TimeMachine | None" = None  # undo for file changes
     market: "Any" = None                      # Market & World Intelligence (backend/market, own market.db)
     market_scheduler: "Any" = None
 
@@ -121,6 +122,9 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
     watcher.focus_active = focus.active
     watcher.reminders = focus.reminder_candidates
     simulation = SimulationLab(db, registry, router, broker)
+    from backend.timemachine import TimeMachine
+    timemachine = TimeMachine(db, settings.profile_dir / "timemachine")
+    tools.timemachine = timemachine
     from backend.market.service import MarketScheduler, MarketService
     market = MarketService(settings.profile_dir / "database" / "market.db", secrets=secrets, evidence=evidence)
     consent.register_domain("market", export=lambda: market.export_personal() | {"evidence": evidence.export_scope("market")},
@@ -132,7 +136,7 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
                      entitlements, missions, tools, world, skills, studio, workspaces, dream, simulation, connectors,
                      BackupService(db, settings, missions), EncryptionService(db, secrets, missions),
                      UpdateService(db, connectors), SkillRecorder(db, skills, tools, registry, broker),
-                     watcher, desktop, attachments, evidence, consent, evals, catalogue, focus)
+                     watcher, desktop, attachments, evidence, consent, evals, catalogue, focus, timemachine)
     container.market, container.market_scheduler = market, MarketScheduler(market)
     supervisor.register_intent("market", market_mission.classify, market_mission.chat_answer)
     return container

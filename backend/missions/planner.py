@@ -248,7 +248,7 @@ def website_plan(objective: str, checkpoint: bool) -> MissionPlan:
     steps.append(PlannedStep(title="Save the website files", agent_id="developer", kind="tool", tool="site.build",
                              arguments={"from_step": build_idx}))
     steps.append(PlannedStep(title="Test links and phone/laptop layout with screenshots", agent_id="developer",
-                             kind="tool", tool="site.check", arguments={}))
+                             kind="tool", tool="site.check", arguments={}, repair_from=build_idx, max_repairs=2))
     steps.append(PlannedStep(title="Owner approval: the owner saw the preview and agreed to its use",
                              agent_id="executive", kind="approval",
                              instructions="Approve only after the business owner has seen the preview and agreed. "

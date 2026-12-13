@@ -344,3 +344,100 @@ def test_domain_intent_hook_answers_without_a_model(settings):
     assert r2.assistant_message.provider == "fake"
     r3 = _turn(ct, "Start a mission to compare Nifty funds")  # explicit missions win over domain hooks
     assert r3.assistant_message.model == "mission-engine"
+
+
+class CheckTools:
+    """A check tool that fails until the draft it checks contains the word FIXED."""
+
+    def __init__(self, engine, pass_after: int | None = 1) -> None:
+        self.engine, self.pass_after, self.runs = engine, pass_after, 0
+
+    def request(self, agent_id, tool, arguments, summary="", conversation_id=None, mission_id=None):
+        self.runs += 1
+        ok = self.pass_after is not None and self.runs > self.pass_after
+        return {"status": "ran", "result": {"ok": ok, "error": "" if ok else "2 broken links",
+                                            "output": "checked" if ok else "link #pricing has no target"}}
+
+
+REPAIR_PLAN = {"title": "Build and check a page", "steps": [
+    {"title": "Write the page", "agent_id": "developer", "kind": "draft", "instructions": "Write it."},
+    {"title": "Check the page", "agent_id": "developer", "kind": "tool", "tool": "site.check",
+     "arguments": {}, "repair_from": 1, "max_repairs": 2}]}
+
+
+def test_failed_check_repairs_from_earlier_step(settings):
+    router = WorkRouter()
+    ct = make(settings, router)
+    ct.missions.tools = CheckTools(ct.missions, pass_after=1)
+    m = ct.missions.create(MissionIn(objective="Build a landing page", require_checkpoint_approval=False),
+                           plan_override=REPAIR_PLAN)
+    assert m["status"] == "completed", m["receipt"]
+    kinds = [e["kind"] for e in ct.missions.events(m["id"])]
+    assert kinds.count("repair") == 1
+    draft_prompts = [c for c in router.calls if "Write the page" in c[1][-1]["content"]]
+    assert len(draft_prompts) == 2
+    assert "REPAIR FEEDBACK" in draft_prompts[-1][0] and "#pricing" in draft_prompts[-1][0]
+    assert "untrusted" in draft_prompts[-1][0]
+
+
+def test_repair_budget_is_bounded(settings):
+    ct = make(settings, WorkRouter())
+    ct.missions.tools = CheckTools(ct.missions, pass_after=None)  # never passes
+    m = ct.missions.create(MissionIn(objective="Build a landing page", require_checkpoint_approval=False),
+                           plan_override=REPAIR_PLAN)
+    kinds = [e["kind"] for e in ct.missions.events(m["id"])]
+    assert kinds.count("repair") == 2 and "repair.exhausted" in kinds
+    assert m["status"] in ("partial", "failed")
+    assert ct.missions.tools.runs == 3
+
+
+def test_repair_from_must_point_backwards():
+    from backend.missions.models import MissionPlan
+    with pytest.raises(ValueError):
+        MissionPlan(title="bad plan", steps=[{"title": "Check it", "agent_id": "developer", "kind": "tool",
+                                              "tool": "site.check", "repair_from": 1}])
+
+
+def test_steer_running_mission_reaches_remaining_steps(settings):
+    router = WorkRouter()
+    ct = make(settings, router)
+    m = ct.missions.create(MissionIn(objective="Plan my semester exams"))  # waits at the checkpoint
+    assert m["status"] == "awaiting_approval"
+    ct.missions.steer(m["id"], "Keep weekends free")
+    gate = next(s for s in ct.missions.get(m["id"])["steps"] if s["kind"] == "approval")
+    ct.broker.approve(gate["approval_id"])
+    m = ct.missions.get(m["id"])
+    assert m["status"] == "completed"
+    later = [c for c in router.calls if "Keep weekends free" in c[0]]
+    assert later and all("UPDATE FROM YOU (1)" in c[0] for c in later)
+    assert any(e["kind"] == "steered" for e in ct.missions.events(m["id"]))
+
+
+def test_steer_finished_mission_revises_final_deliverable(settings):
+    router = WorkRouter()
+    ct = make(settings, router)
+    m = ct.missions.create(MissionIn(objective="Research scholarships for a German masters",
+                                     require_checkpoint_approval=False))
+    assert m["status"] == "completed"
+    before = len(router.calls)
+    m = ct.missions.steer(m["id"], "make it darker")
+    assert m["status"] == "completed"
+    new_calls = router.calls[before:]
+    assert len(new_calls) == 1 and "make it darker" in new_calls[0][0]  # only the final step re-ran
+
+
+def test_steer_from_chat(settings):
+    from backend.orchestrator.workflow import detect_mission_steer
+    assert detect_mission_steer("tell the mission to use a blue theme") == "use a blue theme"
+    assert detect_mission_steer("Mission: shorter please") == "shorter please"
+    assert detect_mission_steer("what is a mission statement") is None
+    assert detect_mission_steer("stop the mission") is None
+    router = WorkRouter()
+    ct = make(settings, router)
+    from backend.orchestrator.supervisor import TurnInput
+    r = ct.supervisor.handle(TurnInput(message="Hello"))
+    cid = r.conversation_id
+    m = ct.missions.create(MissionIn(objective="Plan my semester exams", conversation_id=cid))
+    r = ct.supervisor.handle(TurnInput(message="tell the mission to keep weekends free", conversation_id=cid))
+    assert "Updated mission" in r.assistant_message.content
+    assert any(e["kind"] == "steered" for e in ct.missions.events(m["id"]))

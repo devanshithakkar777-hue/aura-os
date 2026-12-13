@@ -3,6 +3,7 @@ import { Card, Workspace } from "../components/Workspace";
 import { AGENT_COLORS } from "../lib/agentMeta";
 import { api } from "../lib/api";
 import { useAura } from "../lib/store";
+import { ApprovalRules } from "../components/ApprovalRules";
 import type { Activity, Approval, Policy } from "../lib/types";
 
 const PERM_STYLE: Record<string, string> = {
@@ -39,6 +40,7 @@ export function SecurityCentre() {
           </div>
           <p className="mt-3 text-[11px] text-slate-500">Policies live in code (backend/approvals/policies.py). Agents cannot change them. Approved local tools (files, terminal, web page reads, opening files) run exactly as shown on the card, inside folders you allow. Email, forms, payments and GitHub have no connector, so approving them only records the decision.</p>
         </Card>
+        <ApprovalRules />
         <Card title={`Approvals (${history.length})`}>
           <div className="space-y-2">
             {history.slice(0, 40).map((ap) => (
