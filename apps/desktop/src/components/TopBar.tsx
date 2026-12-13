@@ -1,6 +1,7 @@
 import { DASHBOARDS } from "../lib/agentMeta";
 import { useAura } from "../lib/store";
 import { RightNow } from "./RightNow";
+import { OfflineBadge } from "./OfflineBadge";
 import type { Dashboard } from "../lib/types";
 
 function Chip({ ok, label, title }: { ok: boolean | null; label: string; title?: string }) {
@@ -50,6 +51,7 @@ export function TopBar() {
           </label>
         )}
         <RightNow />
+        <OfflineBadge />
         <Chip ok={a.online} label={a.online ? "Core online" : "Core starting…"} title="Local AURA backend" />
         <Chip ok={model ? model.active !== "offline" : null} label={modelLabel}
           title={model && !model.ollama.reachable ? "Ollama not running. Install Ollama and run: ollama pull qwen3:8b" : undefined} />

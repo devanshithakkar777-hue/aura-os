@@ -226,6 +226,11 @@
       },
       "ApprovalOut": {
         "properties": {
+          "action_class": {
+            "default": "",
+            "title": "Action Class",
+            "type": "string"
+          },
           "action_type": {
             "title": "Action Type",
             "type": "string"
@@ -349,7 +354,8 @@
           "decided_at",
           "execution_status",
           "result",
-          "executed_at"
+          "executed_at",
+          "action_class"
         ],
         "title": "ApprovalOut",
         "type": "object"
@@ -2347,6 +2353,22 @@
         "title": "RouteDecision",
         "type": "object"
       },
+      "Rules": {
+        "properties": {
+          "rules": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Rules",
+            "type": "object"
+          }
+        },
+        "required": [
+          "rules"
+        ],
+        "title": "Rules",
+        "type": "object"
+      },
       "SaveIn": {
         "properties": {
           "answers": {
@@ -2761,6 +2783,29 @@
           "pending_approvals"
         ],
         "title": "Stats",
+        "type": "object"
+      },
+      "SteerIn": {
+        "properties": {
+          "attachment_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Attachment Ids",
+            "type": "array"
+          },
+          "instruction": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Instruction",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instruction"
+        ],
+        "title": "SteerIn",
         "type": "object"
       },
       "StepIn": {
@@ -4010,6 +4055,57 @@
           }
         },
         "summary": "Policies"
+      }
+    },
+    "/api/v1/approvals/rules": {
+      "get": {
+        "description": "Approval rules by action type, with which ones you may relax.",
+        "operationId": "get_rules_api_v1_approvals_rules_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Rules"
+      },
+      "put": {
+        "operationId": "put_rules_api_v1_approvals_rules_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Rules"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Rules"
       }
     },
     "/api/v1/approvals/{approval_id}": {
@@ -7008,6 +7104,86 @@
         "summary": "Create Mission"
       }
     },
+    "/api/v1/missions/{mid}/undo": {
+      "post": {
+        "operationId": "undo_mission_api_v1_missions__mid__undo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mid",
+            "required": true,
+            "schema": {
+              "title": "Mid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Mission",
+        "tags": [
+          "timemachine"
+        ]
+      }
+    },
+    "/api/v1/missions/{mid}/undo/preview": {
+      "get": {
+        "operationId": "preview_api_v1_missions__mid__undo_preview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mid",
+            "required": true,
+            "schema": {
+              "title": "Mid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "timemachine"
+        ]
+      }
+    },
     "/api/v1/missions/{mission_id}": {
       "get": {
         "operationId": "get_mission_api_v1_missions__mission_id__get",
@@ -7298,6 +7474,56 @@
           }
         },
         "summary": "Mission Site"
+      }
+    },
+    "/api/v1/missions/{mission_id}/steer": {
+      "post": {
+        "description": "Live steering: add an instruction (and files) while a mission runs, or revise a finished one.",
+        "operationId": "steer_mission_api_v1_missions__mission_id__steer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mission_id",
+            "required": true,
+            "schema": {
+              "title": "Mission Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SteerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Steer Mission"
       }
     },
     "/api/v1/models/routing": {
@@ -9925,6 +10151,23 @@
         "summary": "Metrics"
       }
     },
+    "/api/v1/system/offline": {
+      "get": {
+        "description": "Which features work right now without internet (status bar badge).",
+        "operationId": "offline_api_v1_system_offline_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Offline"
+      }
+    },
     "/api/v1/system/profile": {
       "get": {
         "operationId": "profile_api_v1_system_profile_get",
@@ -10354,6 +10597,93 @@
         "summary": "Steps",
         "tags": [
           "focus"
+        ]
+      }
+    },
+    "/api/v1/timemachine/changes": {
+      "get": {
+        "operationId": "changes_api_v1_timemachine_changes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "mission_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Mission Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Changes",
+        "tags": [
+          "timemachine"
+        ]
+      }
+    },
+    "/api/v1/timemachine/changes/{cid}/undo": {
+      "post": {
+        "operationId": "undo_change_api_v1_timemachine_changes__cid__undo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "title": "Cid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Change",
+        "tags": [
+          "timemachine"
         ]
       }
     },

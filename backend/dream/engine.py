@@ -12,7 +12,7 @@ import json
 import logging
 import threading
 import time
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from typing import Any
 
 from backend import profile as profile_store
@@ -174,21 +174,29 @@ class DreamEngine:
         self._stop.set()
 
 
-def evolution(db: Database, weeks: int = 8, today: date | None = None) -> dict:
-    """Personal Evolution: weekly trends from real records (no estimates)."""
-    today = today or date.today()
+def _utc_bound(d: date, tz: tzinfo | None = None) -> str:
+    """Local midnight of `d` as a UTC timestamp string, comparable with now_iso() values. Records are
+    stored in UTC, so comparing them with a bare local date put Monday 00:00-05:30 IST into last week."""
+    local = datetime.combine(d, time.min).replace(tzinfo=tz) if tz else datetime.combine(d, time.min).astimezone()
+    return local.astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
+def evolution(db: Database, weeks: int = 8, today: date | None = None, tz: tzinfo | None = None) -> dict:
+    """Personal Evolution: weekly trends from real records (no estimates). Weeks run Monday to Monday
+    in your local time zone (tz is for tests; by default the computer's zone)."""
+    today = today or (datetime.now(tz).date() if tz else date.today())
     start = today - timedelta(days=today.weekday()) - timedelta(weeks=weeks - 1)
     buckets = []
     for i in range(weeks):
         a = start + timedelta(weeks=i)
         b = a + timedelta(weeks=1)
-        lo, hi = a.isoformat(), b.isoformat()
+        lo, hi = _utc_bound(a, tz), _utc_bound(b, tz)
         q = lambda sql, *p: db._one(sql, (lo, hi, *p))["n"]  # noqa: E731
         completed = q("SELECT COUNT(*) AS n FROM missions WHERE status='completed' AND finished_at >= ? AND finished_at < ?")
         ended = q("SELECT COUNT(*) AS n FROM missions WHERE status IN ('completed','partial','failed','blocked') "
                   "AND finished_at >= ? AND finished_at < ?")
         buckets.append({
-            "week": lo,
+            "week": a.isoformat(),
             "missions_completed": completed,
             "missions_ended": ended,
             "success_rate": round(completed / ended, 2) if ended else None,
@@ -199,6 +207,6 @@ def evolution(db: Database, weeks: int = 8, today: date | None = None) -> dict:
             "conversations": q("SELECT COUNT(*) AS n FROM conversations WHERE created_at >= ? AND created_at < ?"),
         })
     agents = db._all("SELECT agent_id, COUNT(*) AS n FROM messages WHERE role='assistant' AND agent_id IS NOT NULL "
-                     "AND created_at >= ? GROUP BY agent_id ORDER BY n DESC LIMIT 8", (start.isoformat(),))
+                     "AND created_at >= ? GROUP BY agent_id ORDER BY n DESC LIMIT 8", (_utc_bound(start, tz),))
     skills = db._all("SELECT name, runs, successes FROM skills ORDER BY runs DESC LIMIT 5")
     return {"weeks": buckets, "agents": agents, "skills": skills}

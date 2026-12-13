@@ -44,6 +44,30 @@ def _run(fn):
         raise HTTPException(409 if "already" in str(exc) else 404, str(exc)) from exc
 
 
+class Rules(BaseModel):
+    rules: dict[str, str]
+
+
+@router.get("/rules")
+def get_rules(request: Request):
+    """Approval rules by action type, with which ones you may relax."""
+    from backend.approvals.policies import ACTION_CLASSES, CLASS_LABEL, RELAXABLE, POLICIES, action_class
+    rules = _broker(request).rules()
+    return [{"action_class": c, "label": CLASS_LABEL[c], "rule": rules[c],
+             "options": (["ask", "auto", "block"] if c in RELAXABLE else ["ask"] if c == "checkpoint" else
+                         ["ask", "block"]),
+             "tools": sorted(t for t in POLICIES if action_class(t) == c)} for c in ACTION_CLASSES]
+
+
+@router.put("/rules")
+def put_rules(body: Rules, request: Request):
+    try:
+        _broker(request).set_rules(body.rules)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return get_rules(request)
+
+
 @router.post("/{approval_id}/approve", response_model=ApprovalOut)
 def approve(approval_id: str, request: Request):
     return _run(lambda: _broker(request).approve(approval_id))

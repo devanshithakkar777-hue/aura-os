@@ -116,6 +116,9 @@ class Supervisor:
         control = workflow.detect_mission_control(turn.message) if self.missions is not None else None
         if control:
             return self._mission_control_turn(cid, user_msg, control, turn, language)
+        steer = workflow.detect_mission_steer(turn.message) if self.missions is not None else None
+        if steer:
+            return self._mission_steer_turn(cid, user_msg, steer, [a["id"] for a in linked], turn, language)
 
         decision = workflow.detect_approval_reply(turn.message)
         pending = self.broker.latest_pending_for(cid) if decision else None
@@ -200,7 +203,7 @@ class Supervisor:
                 continue
             owner = self.registry.get(TOOL_OWNERS.get(action.tool, agent.id))
             ev = self.broker.evaluate(owner, action.tool)
-            if ev.decision == "queue":
+            if ev.decision in ("queue", "auto"):  # a guess from chat is always shown to you first
                 args = dict(action.arguments)
                 if action.tool in RECORD_ONLY_FROM_CHAT:
                     args["record_only"] = True  # never send from a chat guess; the compose form has exact content
@@ -310,6 +313,31 @@ class Supervisor:
         route = RouteDecision(primary="executive", reason=f"mission {action} from chat")
         return TurnResult(conversation_id=cid, user_message=user_msg, assistant_message=assistant, route=route,
                           speak_text=_speakable(text), language=language)
+
+    def _mission_steer_turn(self, cid: str, user_msg: dict, text: str, files: list[str], turn: TurnInput,
+                            language: str) -> TurnResult:
+        """'tell the mission to ...' adds your instruction to this conversation's latest mission."""
+        from backend.missions.engine import MissionError
+        row = self.db._one("SELECT id, title FROM missions WHERE conversation_id = ? AND status != 'cancelled' "
+                           "ORDER BY created_at DESC, rowid DESC LIMIT 1", (cid,))
+        if row is None:
+            reply = "There's no mission in this conversation to update. Start one first."
+        elif self.halted:
+            reply = "Emergency stop is active, so I didn't change the mission. Resume from the status bar first."
+        else:
+            try:
+                m = self.missions.steer(row["id"], text, files)
+                reply = (f"Updated mission \"{m['title']}\": the remaining steps will follow \"{text[:200]}\"."
+                         if m["status"] not in ("completed", "partial", "failed", "blocked") else
+                         f"Mission \"{m['title']}\" took your update and finished as {m['status']}.")
+            except MissionError as exc:
+                reply = str(exc)
+        assistant = self.db.add_message(cid, "assistant", reply, agent_id="executive", provider="aura",
+                                        model="mission-engine",
+                                        meta={"mission_steer": True, "mission_id": row["id"] if row else None})
+        route = RouteDecision(primary="executive", reason="mission update from chat")
+        return TurnResult(conversation_id=cid, user_message=user_msg, assistant_message=assistant, route=route,
+                          speak_text=_speakable(reply), language=language)
 
     def _desktop_action(self, desk: dict, cid: str) -> str | None:
         """Open an app or project through the broker, verify, and log. Returns a note for the reply."""

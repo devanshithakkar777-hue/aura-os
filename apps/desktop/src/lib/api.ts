@@ -181,6 +181,14 @@ export const api = {
     req<Mission>("/missions", { method: "POST", body: JSON.stringify({ objective, kind, require_checkpoint_approval }) }),
   cancelMission: (id: string) => req<Mission>(`/missions/${id}/cancel`, { method: "POST" }),
   retryMission: (id: string) => req<Mission>(`/missions/${id}/retry`, { method: "POST" }),
+  steerMission: (id: string, instruction: string, attachment_ids: string[] = []) =>
+    req<Mission>(`/missions/${id}/steer`, { method: "POST", body: JSON.stringify({ instruction, attachment_ids }) }),
+  approvalRules: () => req<ApprovalRule[]>("/approvals/rules"),
+  setApprovalRules: (rules: Record<string, string>) =>
+    req<ApprovalRule[]>("/approvals/rules", { method: "PUT", body: JSON.stringify({ rules }) }),
+  offline: () => req<OfflineReport>("/system/offline"),
+  undoPreview: (id: string) => req<UndoPreview>(`/missions/${id}/undo/preview`),
+  undoMission: (id: string) => req<UndoResult>(`/missions/${id}/undo`, { method: "POST" }),
   missionFile: async (id: string, name: string): Promise<string> => {
     const res = await fetch(`${API_ROOT}/missions/${id}/files/${encodeURIComponent(name)}`, { headers: await authHeaders() });
     if (!res.ok) throw await toError(res);
@@ -313,3 +321,10 @@ export interface ModelRouting {
   default_local_model: string; free_tier_notice: string;
   providers: { id: string; label: string; model: string; default_model: string; key_set: boolean; cooling_down: boolean; free: boolean; key_url: string; note: string; secret: string; base_url?: string }[];
 }
+
+export interface TmChange { id: string; tool: string; action: "created" | "modified" | "deleted"; path: string; undone_at: string | null; created_at: string }
+export interface NotUndoable { tool: string; at: string; note: string }
+export interface UndoPreview { mission_id: string; changes: TmChange[]; not_undoable: NotUndoable[]; conflicts: string[] }
+export interface UndoResult { undone: number; failed: { id: string; path?: string; error?: string }[]; not_undoable: NotUndoable[] }
+export interface ApprovalRule { action_class: string; label: string; rule: "ask" | "auto" | "block"; options: string[]; tools: string[] }
+export interface OfflineReport { online: boolean; summary: string; working: number; total: number; features: { id: string; label: string; works: boolean; reason: string; needs_internet: boolean }[] }
