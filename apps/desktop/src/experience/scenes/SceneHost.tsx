@@ -14,6 +14,8 @@ const CoreEnvironment = lazy(() => import("./core/CoreEnvironment").then((m) => 
 const OperationsEnvironment = lazy(() => import("./operations/OperationsEnvironment").then((m) => ({ default: m.OperationsEnvironment })));
 const KnowledgeEnvironment = lazy(() => import("./knowledge/KnowledgeEnvironment").then((m) => ({ default: m.KnowledgeEnvironment })));
 const DigitalEnvironment = lazy(() => import("./digital/DigitalEnvironment").then((m) => ({ default: m.DigitalEnvironment })));
+const ForgeEnvironment = lazy(() => import("./forge/ForgeEnvironment").then((m) => ({ default: m.ForgeEnvironment })));
+const SimulationEnvironment = lazy(() => import("./simulation/SimulationEnvironment").then((m) => ({ default: m.SimulationEnvironment })));
 const IntelligenceEnvironment = lazy(() => import("./intelligence/IntelligenceEnvironment").then((m) => ({ default: m.IntelligenceEnvironment })));
 
 const MAX_CONTEXT_RECOVERIES = 3;
@@ -116,6 +118,8 @@ function Scene3D({ onLost, onRestored }: { onLost: () => void; onRestored: () =>
         {shown === "intelligence" && <IntelligenceEnvironment q={q} />}
         {shown === "knowledge" && <KnowledgeEnvironment q={q} />}
         {shown === "digital-env" && <DigitalEnvironment q={q} />}
+        {shown === "forge" && <ForgeEnvironment q={q} />}
+        {shown === "simulation" && <SimulationEnvironment q={q} />}
       </Suspense>
       <OrbitControls makeDefault enablePan={false} minDistance={4} maxDistance={shown === "operations" ? 28 : 20} maxPolarAngle={Math.PI * 0.56}
         target={preset.target.toArray()} enabled={interactive} enableDamping />

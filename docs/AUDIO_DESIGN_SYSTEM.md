@@ -88,6 +88,8 @@ Synthesised live, never from files:
 - **Knowledge Universe** (World Model): B1 drone, dark filter, wide B-major bells: space and distance. Navigation -300 cents.
 - **Digital Environment** (Workspaces): G2 drone, brighter filter, open fifths: rooms and surfaces. Navigation -100 cents.
   Switching the active workspace plays `workspace.enter`.
+- **Creation Chamber** (Skill Forge): C2 drone, warm filter, C-major bells: the forge. Navigation +300 cents.
+- **Simulation Chamber** (Simulation Lab): F2 drone, bright glassy filter, F-Lydian bells: a lab. Navigation +500 cents.
 - **Other screens** (until their environments are built): the same bed, quieter and darker. Each registry entry has its
   own root, filter and level, so later environments only change data.
 - Ducks to 30% while you speak or AURA speaks. Fades out when AURA is not focused, unless "Keep ambient audio playing in

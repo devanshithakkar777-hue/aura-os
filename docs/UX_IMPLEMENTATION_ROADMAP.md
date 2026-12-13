@@ -12,7 +12,7 @@ endpoints in Phase 2, and each later phase lists the backend data it waits for.
 | 2. AURA Core | Core environment, real states, audio manager, sounds, audio settings, motion and performance modes | **Built and tested in Linux; Windows verification pending** |
 | 3. Mission Control + Agent Studio | Operations Universe, Intelligence Lab | **Built and tested in Linux; Windows verification pending** |
 | 4. World Model + Workspaces | Knowledge Universe, Digital Environment | **Built and tested in Linux; Windows verification pending** |
-| 5. Research, Skill Forge, Simulation Lab | Discovery Universe, Creation Chamber, Simulation Chamber | Not started |
+| 5. Research, Skill Forge, Simulation Lab | Discovery Universe, Creation Chamber, Simulation Chamber | **Skill Forge and Simulation Lab built and tested in Linux; Windows pending.** Research has no screen of its own yet (it is a Command Centre dashboard and a mission kind in PR #1), so the Discovery Universe waits for a research records screen and API |
 | 6. Remaining screens | Voice (Resonance Chamber), Memory, Integrations, Security, System Monitor, Settings, Dream Engine, Tasks, Profile | Not started |
 | 7. Transitions and polish | Per-environment entries, motion and audio refinement, performance, accessibility audit | Not started |
 
@@ -112,12 +112,30 @@ endpoints in Phase 2, and each later phase lists the backend data it waits for.
 - Relations have no provenance or timestamps yet, so the map cannot show when or why a link appeared.
 - Workspace platforms show counts only; a read-only file listing per workspace folder needs a backend endpoint.
 
+## Phase 5: what was built
+
+- **Creation Chamber** (Skill Forge, `experience/scenes/forge/`): a glowing forge in the middle and one crystal per saved
+  skill on a ring of pedestals. Crystal height grows with the plan's steps, one ring per version, colour is the real
+  success rate (green ≥ 80 %, amber ≥ 50 %, red below, clear and faint when never run). A crystal spins and pulses while a
+  mission started from that skill is running. Completed missions that are not yet skills float as ore above the forge.
+- **Simulation Chamber** (Simulation Lab, `experience/scenes/simulation/`): a holographic floor where the dry-run plan
+  appears as a translucent ghost path in a snake (long plans stay in view). Each step is coloured by what would really
+  happen: cyan model call, green automatic, amber ring for your approval, red barrier for blocked or needs a connection.
+  A risk halo sits under risky steps; a probe walks the path and stops where the run would stop. A scan ring sweeps while
+  AURA plans. Clicking a step highlights it in the plan list and back.
+- **Layouts**: Skill Forge has the skills on the left (colour = success) and the selected skill, recorder and "save a
+  completed mission" on the right; Simulation Lab has the form and the "if you run it", risks and "done means" cards on
+  the left, the plan on the right. Both have 3D | List.
+- **Sound**: Creation ambient on C2, warm (the forge); Simulation ambient on F2, bright and glassy.
+- **Tests**: 53 unit tests (5 new); `scripts/capture_experience.py` 26 checks (4 new: saves a real skill from the finished
+  mission, runs a real dry run and picks a step); `scripts/e2e_ui.py` 21/21.
+
 ## Windows verification (laptop thread)
 
 Run on the Legion 5 after pulling this branch. Report each step as pass or fail with a note; do not skip.
 
 Setup: `cd C:\Users\devan\Developer\Projects\aura-os`, `git fetch`, `git checkout <this branch>`, then in
-`apps\desktop` run `npm install` and `npm test` (expect 48 passed). Start with `scripts\start_aura.ps1` (dev mode).
+`apps\desktop` run `npm install` and `npm test` (expect 53 passed). Start with `scripts\start_aura.ps1` (dev mode).
 
 | # | Step | Expected |
 |---|---|---|
@@ -172,6 +190,18 @@ Phase 4 steps (World Model and Workspaces):
 | UX39 | 3D | List on both screens, then restart | List is the previous 2D screen; choice survives restart |
 | UX40 | FPS badge on both screens, idle and during local inference | Same targets as UX32 |
 
+Phase 5 steps (Skill Forge and Simulation Lab):
+
+| # | Step | Expected |
+|---|---|---|
+| UX41 | Open Skill Forge after a mission has completed | Creation Chamber: forge in the middle, ore floating above it for each completed mission not yet saved |
+| UX42 | Save the completed mission as a skill | A clear crystal appears on a pedestal; the list shows "new"; the ore count drops by one |
+| UX43 | Run the skill and come back while it runs | Its crystal spins faster and pulses; when the mission completes the crystal turns green (1 run, 100 %) |
+| UX44 | Open Simulation Lab and simulate a research mission with checkpoint on | Scan ring sweeps while planning; then the ghost path: cyan steps, an amber ring at the checkpoint |
+| UX45 | Simulate something that needs an unconnected account (e.g. "email my advisor") | A red barrier at that step; the probe stops there; the path after it is dim |
+| UX46 | Click a step in the scene, then in the plan list | Same step highlighted in both |
+| UX47 | 3D | List on both screens; FPS badge idle and during local inference | Same as UX39 and UX32 |
+
 Not verifiable from Linux: real GPU frame rates, WebView2 audio behaviour, the Windows mixer, Narrator, context loss on
 a real driver reset (optional check: change display resolution while AURA runs; it should recover or show the 2D core).
 
@@ -184,8 +214,8 @@ a real driver reset (optional check: change display resolution while AURA runs; 
 | Knowledge Universe (built) | entities with `confirmed`, mentions, relations | relation provenance (stated vs inferred) and timestamps |
 | Digital Environment (built) | workspaces with folder and counts | file listing per workspace (read-only) |
 | Discovery Universe | research pipeline in PR #1 | research records API (papers, DOI, verification status, citations) |
-| Creation Chamber | skills | skill versions and test results |
-| Simulation Chamber | `/simulate` | stored experiment history |
+| Creation Chamber (built) | skills with version, runs, successes | per-version test results |
+| Simulation Chamber (built) | `/simulate` | stored experiment history (to compare dry runs) |
 | Resonance Chamber | voice level, stages | detected language per utterance, VAD activity events |
 | Engine Room | CPU, RAM, GPU, VRAM, components | Ollama inference status (model loaded, tokens/s) |
 

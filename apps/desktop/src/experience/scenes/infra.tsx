@@ -66,6 +66,8 @@ export const VIEWS: Record<ViewId, CameraPreset> = {
   intelligence: { pos: V(0, 1.4, 12.4),   target: V(0, 0.2, 0),  fog: [12, 30] },
   knowledge:    { pos: V(0, 3.2, 11.4),   target: V(0, 0.1, 0),  fog: [12, 32] },
   "digital-env": { pos: V(0, 4.6, 10.4),  target: V(0, 0.3, 0),  fog: [11, 28] },
+  forge:        { pos: V(0, 5.2, 11.2),    target: V(0, 0.6, 0),  fog: [10, 26] },
+  simulation:   { pos: V(0, 6.2, 8.8),    target: V(0, 0.2, 0),  fog: [10, 26] },
 };
 
 /**

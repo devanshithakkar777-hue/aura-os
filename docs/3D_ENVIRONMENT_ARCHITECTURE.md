@@ -26,6 +26,8 @@ experience/
                            and selection) [pure], KnowledgeEnvironment.tsx
     digital/               Digital Environment (Workspaces): layout.ts (platforms, pillar heights, shared
                            selection) [pure], DigitalEnvironment.tsx
+    forge/                 Creation Chamber (Skill Forge): layout.ts [pure], ForgeEnvironment.tsx
+    simulation/            Simulation Chamber (Simulation Lab): layout.ts [pure], SimulationEnvironment.tsx
     SceneBoundary.tsx      WebGL probe (once), error boundary, 2D FallbackCore
     core/                  The Core environment (AURA Home)
       CoreEnvironment.tsx  composition
@@ -103,7 +105,7 @@ not mistaken for a slow GPU. The old "Reduced effects" setting migrates to Perfo
 ## 6. Transitions
 
 Fast by default: switching screens never waits; the 2D panels change at once. The canvas shows one view at a time
-(`core`, `operations`, `intelligence`, `knowledge`, `digital-env`, or `backdrop` = the frozen Core behind 2D screens). With transitions on and full
+(`core`, `operations`, `intelligence`, `knowledge`, `digital-env`, `forge`, `simulation`, or `backdrop` = the frozen Core behind 2D screens). With transitions on and full
 motion, a view change dives the camera toward the current centre (0.55 s), swaps the environment, and pulls back from
 close in to the new view's preset (0.85 s). First open of the Core plays a 1.6 s arrival once per session. Without
 transitions the swap is instant. Application state lives in the store, so transitions never lose state.

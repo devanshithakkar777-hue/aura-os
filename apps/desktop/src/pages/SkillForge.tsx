@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Card, Workspace } from "../components/Workspace";
+import { UniverseLayout, ViewToggle, useUniverse } from "../components/UniverseLayout";
+import { skillColor, skillData, skillSelection, successRate } from "../experience/scenes/forge/layout";
 import { api } from "../lib/api";
 import { useAura } from "../lib/store";
 import type { Mission, Skill } from "../lib/types";
@@ -9,7 +11,11 @@ import { SkillRecorder } from "./SkillRecorder";
  *  reuses the proven plan (no re-planning) and still checkpoints, asks approvals and writes a receipt. */
 export function SkillForge() {
   const a = useAura();
-  const [skills, setSkills] = useState<Skill[]>([]);
+  const universe = useUniverse("skills");
+  // shared with the 3D Creation Chamber
+  const skills = useSyncExternalStore(skillData.subscribe, skillData.get);
+  const setSkills = skillData.set;
+  const picked = useSyncExternalStore(skillSelection.subscribe, skillSelection.get);
   const [from, setFrom] = useState<Mission | null>(null);
   const [form, setForm] = useState({ name: "", description: "", template: "" });
   const [values, setValues] = useState<Record<string, Record<string, string>>>({});
@@ -33,12 +39,7 @@ export function SkillForge() {
     } catch (e) { setErr((e as Error).message); }
   };
 
-  return (
-    <Workspace title="Skill Forge" subtitle="Turn missions that worked into one-click skills. Success rates come from real runs.">
-      <div className="grid grid-cols-[1fr_400px] gap-5">
-        <div className="space-y-3">
-          {err && <div className="rounded-xl border border-red-400/30 bg-red-500/10 p-2 text-xs text-red-200">{err}</div>}
-          {skills.map((s) => (
+  const skillCard = (s: Skill) => (
             <Card key={s.id}>
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -72,10 +73,8 @@ export function SkillForge() {
                 </div>
               )}
             </Card>
-          ))}
-          {!skills.length && <div className="text-sm text-slate-500">No skills yet. Complete a mission, then save it here.</div>}
-        </div>
-        <div className="space-y-5">
+          );
+  const side = (<>
         <SkillRecorder onSaved={() => void load()} />
         <Card title="Save a completed mission">
           {from ? (
@@ -97,6 +96,44 @@ export function SkillForge() {
             </div>
           ) : <div className="text-xs text-slate-500">Only completed missions can become skills. None are waiting.</div>}
         </Card>
+  </>);
+  const actions = <ViewToggle screen="skills" />;
+  if (universe.on) {
+    const shown = picked ? skills.filter((s) => s.id === picked) : skills;
+    return (
+      <UniverseLayout title="Skill Forge" subtitle="The Creation Chamber: each skill a crystal. Colour is its real success rate; clear means never run."
+        actions={actions} rightLabel="Skills"
+        left={<div className="space-y-1">
+          {skills.map((s) => {
+            const r = successRate(s);
+            return (
+              <button key={s.id} onClick={() => skillSelection.set(picked === s.id ? null : s.id)} data-sound="ui.select"
+                className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12.5px] ${picked === s.id ? "bg-aura-violet/15 text-white" : "text-slate-300 hover:bg-white/5"}`}>
+                <span className="h-2.5 w-2.5 shrink-0 rotate-45" style={{ background: skillColor(r) }} />
+                <span className="truncate">{s.name}</span>
+                <span className="ml-auto text-[10px] text-slate-500">{r === null ? "new" : `${Math.round(r * 100)}%`}</span>
+              </button>
+            );
+          })}
+          {!skills.length && <div className="text-xs text-slate-500">No skills yet. Complete a mission, then save it here.</div>}
+        </div>}
+        right={<div className="space-y-4">
+          {err && <div className="rounded-xl border border-red-400/30 bg-red-500/10 p-2 text-xs text-red-200">{err}</div>}
+          {shown.map(skillCard)}
+          {side}
+        </div>} />
+    );
+  }
+  return (
+    <Workspace title="Skill Forge" subtitle="Turn missions that worked into one-click skills. Success rates come from real runs." actions={actions}>
+      <div className="grid grid-cols-[1fr_400px] gap-5">
+        <div className="space-y-3">
+          {err && <div className="rounded-xl border border-red-400/30 bg-red-500/10 p-2 text-xs text-red-200">{err}</div>}
+          {skills.map(skillCard)}
+          {!skills.length && <div className="text-sm text-slate-500">No skills yet. Complete a mission, then save it here.</div>}
+        </div>
+        <div className="space-y-5">
+        {side}
         </div>
       </div>
     </Workspace>
