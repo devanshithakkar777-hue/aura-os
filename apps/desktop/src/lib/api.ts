@@ -217,6 +217,8 @@ export const api = {
   setApprovalRules: (rules: Record<string, string>) =>
     req<ApprovalRule[]>("/approvals/rules", { method: "PUT", body: JSON.stringify({ rules }) }),
   offline: () => req<OfflineReport>("/system/offline"),
+  integrations: () => req<Integration[]>("/integrations"),
+  setIntegration: (id: string, enabled: boolean) => req<Integration>(`/integrations/${id}`, { method: "PATCH", body: JSON.stringify({ enabled }) }),
   undoPreview: (id: string) => req<UndoPreview>(`/missions/${id}/undo/preview`),
   undoMission: (id: string) => req<UndoResult>(`/missions/${id}/undo`, { method: "POST" }),
   missionFile: async (id: string, name: string): Promise<string> => {
@@ -358,3 +360,4 @@ export interface UndoPreview { mission_id: string; changes: TmChange[]; not_undo
 export interface UndoResult { undone: number; failed: { id: string; path?: string; error?: string }[]; not_undoable: NotUndoable[] }
 export interface ApprovalRule { action_class: string; label: string; rule: "ask" | "auto" | "block"; options: string[]; tools: string[] }
 export interface OfflineReport { online: boolean; summary: string; working: number; total: number; features: { id: string; label: string; works: boolean; reason: string; needs_internet: boolean }[] }
+export interface Integration { id: string; label: string; tools: string[]; enabled: boolean; connected: boolean | null; health: string }

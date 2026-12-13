@@ -125,7 +125,7 @@ class ModelRouter:
         if mode == "offline":
             return [self.offline]
         local = [self.ollama] if self._ollama_ok() else []
-        clouds = [] if sensitive else self._clouds()
+        clouds = [] if sensitive or getattr(self, "cloud_off", lambda: False)() else self._clouds()
         if clouds and (self.routing.cloud_for == "all" or (self.routing.cloud_for == "hard" and level == "hard")):
             return [*clouds, *local, self.offline]
         if not local:  # no local model running: the cloud is the fallback (never for sensitive requests)
