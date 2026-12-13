@@ -27,6 +27,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import traceback
 import urllib.request
@@ -95,8 +96,25 @@ class Verifier:
     def _run(self, cid: str, name: str, fn: Callable[[Check], None]) -> Check:
         c = Check(cid, name)
         start = time.monotonic()
+        limit = CHECK_TIMEOUT.get(cid, 120)
+        _progress(f"[{len(self.checks) + 1}/{TOTAL_CHECKS}] {name} ...")
         try:
-            fn(c)
+            box: dict = {}
+
+            def target() -> None:
+                try:
+                    fn(c)
+                except BaseException as exc:  # noqa: BLE001 - re-raised below in this thread
+                    box["exc"] = exc
+
+            th = threading.Thread(target=target, name=f"verify-{cid}", daemon=True)
+            th.start()
+            th.join(limit)
+            if th.is_alive():
+                raise TimeoutError(f"no result after {limit} s; moved on (the check keeps running in the "
+                                   f"background until this program exits)")
+            if "exc" in box:
+                raise box["exc"]
             if c.status == "skip" and not c.detail:
                 c.detail = "not run"
         except _Skip as exc:
@@ -106,6 +124,7 @@ class Verifier:
             c.data["trace"] = traceback.format_exc(limit=4)[-1500:]
         c.ms = int((time.monotonic() - start) * 1000)
         self.checks.append(c)
+        _progress(f"      {c.status.upper()}  {c.detail[:160]}")
         return c
 
     def run_all(self) -> dict:
@@ -358,7 +377,19 @@ class Verifier:
         device = "cuda" if cuda else "cpu"
         name = "large-v3-turbo" if cuda else "small"
         t = time.monotonic()
-        model = WhisperModel(name, device=device, compute_type="float16" if cuda else "int8")
+        # Use the model AURA already downloaded into your data folder, never download here: the old check
+        # used the default cache, so it silently started a ~1.6 GB download and looked hung on the laptop.
+        from backend.voice.stt import add_cuda_dll_dirs
+        add_cuda_dll_dirs()
+        root = self.real_data_dir / "models" / "whisper"
+        try:
+            model = WhisperModel(name, device=device, compute_type="float16" if cuda else "int8",
+                                 download_root=str(root), local_files_only=True)
+        except Exception as exc:  # noqa: BLE001
+            if "local" in str(exc).lower() or "not found" in str(exc).lower() or "snapshot" in str(exc).lower():
+                raise _Skip(f"{name} is not downloaded in {root} yet; AURA downloads it the first time you use "
+                            f"voice (this check never downloads)") from exc
+            raise
         list(model.transcribe(str(clip))[0])
         c.data.update({"model": name, "device": device, "load_and_run_s": round(time.monotonic() - t, 1)})
         c.status, c.detail = "pass", f"{name} loaded on {device} and ran in {c.data['load_and_run_s']} s"
@@ -429,6 +460,18 @@ class Verifier:
 
 class _Skip(Exception):
     pass
+
+
+TOTAL_CHECKS = 13
+CHECK_TIMEOUT = {"speech": 420, "browser": 120, "restart": 240, "ollama": 60, "gpu": 40, "backup": 180}
+
+
+def _progress(line: str) -> None:
+    """Print each check as it runs, so a slow check never looks like a hang."""
+    try:
+        print(line, flush=True)
+    except Exception:  # noqa: BLE001 (no console in the windowed build)
+        pass
 
 
 def _free_port() -> int:

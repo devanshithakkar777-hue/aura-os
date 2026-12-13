@@ -393,6 +393,19 @@
         "title": "Body_upload_api_v1_attachments_post",
         "type": "object"
       },
+      "BranchIn": {
+        "properties": {
+          "message_id": {
+            "title": "Message Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id"
+        ],
+        "title": "BranchIn",
+        "type": "object"
+      },
       "BreakdownIn": {
         "properties": {
           "replace": {
@@ -562,6 +575,22 @@
       },
       "ConversationOut": {
         "properties": {
+          "archived": {
+            "default": false,
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "branched_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branched From"
+          },
           "created_at": {
             "title": "Created At",
             "type": "string"
@@ -574,6 +603,11 @@
             "default": 0,
             "title": "Message Count",
             "type": "integer"
+          },
+          "pinned": {
+            "default": false,
+            "title": "Pinned",
+            "type": "boolean"
           },
           "title": {
             "title": "Title",
@@ -601,7 +635,10 @@
           "created_at",
           "updated_at",
           "message_count",
-          "workspace_id"
+          "workspace_id",
+          "pinned",
+          "archived",
+          "branched_from"
         ],
         "title": "ConversationOut",
         "type": "object"
@@ -739,6 +776,21 @@
           }
         },
         "title": "Edit",
+        "type": "object"
+      },
+      "EditIn": {
+        "properties": {
+          "message": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "EditIn",
         "type": "object"
       },
       "EmailIn": {
@@ -2220,14 +2272,42 @@
       },
       "Rename": {
         "properties": {
+          "archived": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived"
+          },
+          "pinned": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned"
+          },
           "title": {
-            "title": "Title",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           }
         },
-        "required": [
-          "title"
-        ],
         "title": "Rename",
         "type": "object"
       },
@@ -5512,6 +5592,16 @@
               ],
               "title": "Workspace Id"
             }
+          },
+          {
+            "in": "query",
+            "name": "archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Archived",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -5580,6 +5670,7 @@
         "summary": "Delete Conversation"
       },
       "patch": {
+        "description": "Rename, pin or archive a conversation.",
         "operationId": "rename_api_v1_conversations__conv_id__patch",
         "parameters": [
           {
@@ -5667,6 +5758,56 @@
         ]
       }
     },
+    "/api/v1/conversations/{conv_id}/branch": {
+      "post": {
+        "description": "Start a new conversation from any message; the original is left unchanged.",
+        "operationId": "branch_api_v1_conversations__conv_id__branch_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conv_id",
+            "required": true,
+            "schema": {
+              "title": "Conv Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BranchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Branch"
+      }
+    },
     "/api/v1/conversations/{conv_id}/messages": {
       "get": {
         "operationId": "messages_api_v1_conversations__conv_id__messages_get",
@@ -5708,6 +5849,105 @@
           }
         },
         "summary": "Messages"
+      }
+    },
+    "/api/v1/conversations/{conv_id}/messages/{msg_id}/edit": {
+      "post": {
+        "description": "Edit one of your messages: the conversation continues from the edited message (later turns are\nreplaced). To keep the old path, branch first.",
+        "operationId": "edit_message_api_v1_conversations__conv_id__messages__msg_id__edit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conv_id",
+            "required": true,
+            "schema": {
+              "title": "Conv Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "msg_id",
+            "required": true,
+            "schema": {
+              "title": "Msg Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Message"
+      }
+    },
+    "/api/v1/conversations/{conv_id}/regenerate": {
+      "post": {
+        "description": "Ask again: replace the last answer with a new one.",
+        "operationId": "regenerate_api_v1_conversations__conv_id__regenerate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conv_id",
+            "required": true,
+            "schema": {
+              "title": "Conv Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Regenerate"
       }
     },
     "/api/v1/desktop/apps": {

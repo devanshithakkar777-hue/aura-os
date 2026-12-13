@@ -162,6 +162,14 @@ export const api = {
   stopStream: (sid: string) => req<{ ok: boolean }>(`/chat/stream/${sid}/stop`, { method: "POST" }),
   conversations: () => req<Conversation[]>("/conversations"),
   messages: (id: string) => req<Message[]>(`/conversations/${id}/messages`),
+  updateConversation: (id: string, body: { title?: string; pinned?: boolean; archived?: boolean }) =>
+    req<Conversation>(`/conversations/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  archivedConversations: () => req<Conversation[]>("/conversations?archived=true"),
+  regenerate: (id: string) => req<TurnResult>(`/conversations/${id}/regenerate`, { method: "POST" }),
+  editMessage: (id: string, msgId: string, message: string) =>
+    req<TurnResult>(`/conversations/${id}/messages/${msgId}/edit`, { method: "POST", body: JSON.stringify({ message }) }),
+  branch: (id: string, message_id: string) =>
+    req<Conversation>(`/conversations/${id}/branch`, { method: "POST", body: JSON.stringify({ message_id }) }),
   deleteConversation: (id: string) => req<{ ok: boolean }>(`/conversations/${id}`, { method: "DELETE" }),
   tasks: () => req<Task[]>("/tasks"),
   createTask: (title: string, priority: Task["priority"] = "medium") =>
