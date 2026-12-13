@@ -39,6 +39,8 @@ TOOLS: list[ToolSpec] = [
     ToolSpec("project.detect", "See how a project in an allowed folder is installed, run, built and tested.", True),
     ToolSpec("project.run", "Run a project profile (install, dev, build, test, preview) after approval; dev servers "
              "keep running with their output logged.", True),
+    ToolSpec("browser.test", "Click, type and check text in your own app (a server AURA started) and report console "
+             "errors, page errors and failed requests.", True),
     ToolSpec("project.logs", "Read the output of a process AURA started.", True),
     ToolSpec("project.stop", "Stop a process AURA started.", True),
     ToolSpec("desktop.open", "Open a file or link with your default app (after approval).", True),

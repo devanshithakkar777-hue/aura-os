@@ -231,6 +231,8 @@ def project_logs(a: LogsArgs, ctx: ToolContext) -> ToolResult:
 
 
 def register() -> None:
+    from backend.tools.browser_test import register as reg_test
     from backend.tools.runtime import EXECUTORS
+    reg_test()
     EXECUTORS.update({"project.detect": (DetectArgs, project_detect), "project.run": (RunArgs, project_run),
                       "project.stop": (StopArgs, project_stop), "project.logs": (LogsArgs, project_logs)})

@@ -50,3 +50,41 @@ def test_unknown_profile_is_refused(container):
     d.mkdir()
     r = run_tool("project.run", {"cwd": str(d), "profile": "dev"}, container.tools.context("developer"))
     assert not r.ok and "no 'dev' profile" in r.error
+
+
+BUGGY = """<!doctype html><html><head><title>t</title></head><body>
+<h1>Shop</h1><img src="missing.png" alt="x"><button id="buy" onclick="doesNotExist()">Buy</button>
+<input id="q"><p id="out"></p>
+<script>console.error("planted console error"); document.getElementById('q').oninput=e=>{
+document.getElementById('out').textContent='You typed '+e.target.value}</script></body></html>"""
+
+
+def test_browser_test_finds_planted_bugs(container, monkeypatch):
+    pytest.importorskip("playwright")
+    from pathlib import Path
+    if Path("/opt/pw-browsers/chromium").exists():
+        monkeypatch.setenv("AURA_BROWSER_EXECUTABLE", "/opt/pw-browsers/chromium")
+    site = container.settings.documents_dir / "buggy"
+    site.mkdir()
+    (site / "index.html").write_text(BUGGY)
+    monkeypatch.setattr(processes.shutil, "which", lambda name: sys.executable if name == "python" else None)
+    ctx = container.tools.context("developer")
+    srv = run_tool("project.run", {"cwd": str(site), "profile": "preview"}, ctx)
+    assert srv.ok
+    url = srv.data["url"].rstrip("/") + "/index.html"
+    try:
+        r = run_tool("browser.test", {"url": url, "steps": [
+            {"action": "fill", "selector": "#q", "text": "tea"},
+            {"action": "expect_text", "selector": "#out", "text": "You typed tea"},
+            {"action": "click", "selector": "#buy"},
+            {"action": "expect_text", "text": "Thank you"}]}, ctx)
+        assert not r.ok and "console" in r.data, r.error
+        assert any("planted console error" in c for c in r.data["console"])
+        assert any("doesNotExist" in e for e in r.data["page_errors"])
+        assert any("missing.png" in f for f in r.data["failed_requests"])
+        steps = {s["step"]: s["passed"] for s in r.data["steps"]}
+        assert steps[2] is True and steps[4] is False
+        bad = run_tool("browser.test", {"url": "https://example.com"}, ctx)
+        assert not bad.ok and "only opens servers AURA started" in bad.error
+    finally:
+        run_tool("project.stop", {"process_id": srv.data["id"]}, ctx)

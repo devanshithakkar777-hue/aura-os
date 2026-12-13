@@ -72,6 +72,8 @@ POLICIES: dict[str, ActionPolicy] = {p.tool: p for p in [
     ActionPolicy("project.run", "Run a project command (install, dev server, build, test, preview)",
                  Permission.RESTRICTED, "high"),
     ActionPolicy("project.logs", "Read the output of a process AURA started", Permission.AUTOMATIC, "low"),
+    ActionPolicy("browser.test", "Test your own app in AURA's browser (only servers AURA started)",
+                 Permission.AUTOMATIC, "low"),
     ActionPolicy("project.stop", "Stop a process AURA started", Permission.AUTOMATIC, "low"),
     ActionPolicy("desktop.launch", "Open an app, or a registered project folder in an app", Permission.AUTOMATIC, "low"),
 ]}
