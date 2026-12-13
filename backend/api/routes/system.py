@@ -15,6 +15,12 @@ def system(request: Request):
     return {"version": __version__, "halted": ct.supervisor.halted, "data_dir": str(ct.settings.data_dir)}
 
 
+@router.get("/offline")
+def offline(request: Request):
+    """Which features work right now without internet (status bar badge)."""
+    return request.app.state.container.offline.report()
+
+
 @router.post("/emergency-stop")
 def emergency_stop(request: Request):
     """Pause all actions: cancel every pending approval and refuse new tasks/approvals until resumed."""

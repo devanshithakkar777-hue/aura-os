@@ -8210,6 +8210,23 @@
         "summary": "Metrics"
       }
     },
+    "/api/v1/system/offline": {
+      "get": {
+        "description": "Which features work right now without internet (status bar badge).",
+        "operationId": "offline_api_v1_system_offline_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Offline"
+      }
+    },
     "/api/v1/system/profile": {
       "get": {
         "operationId": "profile_api_v1_system_profile_get",

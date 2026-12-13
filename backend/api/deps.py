@@ -62,6 +62,7 @@ class Container:
     catalogue: "ApiCatalogue | None" = None   # Integration Marketplace discovery catalogue (public-apis)
     focus: "FocusService | None" = None       # ADHD-friendly focus kit
     timemachine: "TimeMachine | None" = None  # undo for file changes
+    offline: "OfflineStatus | None" = None    # offline-first badge
 
 
 def build_container(settings: Settings | None = None, router: ModelRouter | None = None,
@@ -122,8 +123,10 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
     from backend.timemachine import TimeMachine
     timemachine = TimeMachine(db, settings.profile_dir / "timemachine")
     tools.timemachine = timemachine
+    from backend.system.offline import OfflineStatus
+    offline = OfflineStatus(router, connectors.connected)
     return Container(settings, db, registry, router, broker, supervisor, VoiceService(settings), secrets,
                      entitlements, missions, tools, world, skills, studio, workspaces, dream, simulation, connectors,
                      BackupService(db, settings, missions), EncryptionService(db, secrets, missions),
                      UpdateService(db, connectors), SkillRecorder(db, skills, tools, registry, broker),
-                     watcher, desktop, attachments, evidence, consent, evals, catalogue, focus, timemachine)
+                     watcher, desktop, attachments, evidence, consent, evals, catalogue, focus, timemachine, offline)
