@@ -203,7 +203,7 @@ class Supervisor:
                 continue
             owner = self.registry.get(TOOL_OWNERS.get(action.tool, agent.id))
             ev = self.broker.evaluate(owner, action.tool)
-            if ev.decision == "queue":
+            if ev.decision in ("queue", "auto"):  # a guess from chat is always shown to you first
                 args = dict(action.arguments)
                 if action.tool in RECORD_ONLY_FROM_CHAT:
                     args["record_only"] = True  # never send from a chat guess; the compose form has exact content

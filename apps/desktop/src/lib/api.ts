@@ -174,6 +174,9 @@ export const api = {
   retryMission: (id: string) => req<Mission>(`/missions/${id}/retry`, { method: "POST" }),
   steerMission: (id: string, instruction: string, attachment_ids: string[] = []) =>
     req<Mission>(`/missions/${id}/steer`, { method: "POST", body: JSON.stringify({ instruction, attachment_ids }) }),
+  approvalRules: () => req<ApprovalRule[]>("/approvals/rules"),
+  setApprovalRules: (rules: Record<string, string>) =>
+    req<ApprovalRule[]>("/approvals/rules", { method: "PUT", body: JSON.stringify({ rules }) }),
   undoPreview: (id: string) => req<UndoPreview>(`/missions/${id}/undo/preview`),
   undoMission: (id: string) => req<UndoResult>(`/missions/${id}/undo`, { method: "POST" }),
   missionFile: async (id: string, name: string): Promise<string> => {
@@ -313,3 +316,4 @@ export interface TmChange { id: string; tool: string; action: "created" | "modif
 export interface NotUndoable { tool: string; at: string; note: string }
 export interface UndoPreview { mission_id: string; changes: TmChange[]; not_undoable: NotUndoable[]; conflicts: string[] }
 export interface UndoResult { undone: number; failed: { id: string; path?: string; error?: string }[]; not_undoable: NotUndoable[] }
+export interface ApprovalRule { action_class: string; label: string; rule: "ask" | "auto" | "block"; options: string[]; tools: string[] }

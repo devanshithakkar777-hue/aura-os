@@ -78,3 +78,35 @@ def get_policy(tool: str) -> ActionPolicy:
 
 def requires_approval(tool: str) -> bool:
     return get_policy(tool).permission in (Permission.APPROVAL, Permission.RESTRICTED)
+
+
+# ---- approvals by action type -------------------------------------------------------------
+# Every tool belongs to one action class. You can set a rule per class in Security Centre:
+# "ask" (default), "auto" (only for read and write, and never for high-risk tools) or "block".
+# send, publish, purchase, delete and privileged can never be set to run without asking.
+ACTION_CLASSES = ("read", "write", "send", "publish", "purchase", "delete", "privileged", "checkpoint")
+RELAXABLE = {"read", "write"}
+_CLASS: dict[str, str] = {
+    "files.write": "write", "site.build": "write", "site.package": "write", "tasks.create_draft": "write",
+    "email.create_draft": "write", "code.generate_sandbox": "write", "calendar.create_event": "write",
+    "email.send": "send", "forms.submit": "send",
+    "github.modify": "publish",
+    "payments.purchase": "purchase",
+    "files.delete": "delete",
+    "terminal.execute": "privileged", "desktop.open": "privileged", "desktop.launch": "privileged",
+    "accounts.access": "privileged",
+    "mission.checkpoint": "checkpoint",
+}
+CLASS_LABEL = {"read": "Read (look, never change)", "write": "Write (create or change your files; undoable)",
+               "send": "Send (email, forms: leaves your computer)", "publish": "Publish (public or shared posts)",
+               "purchase": "Purchase (spends money)", "delete": "Delete (moves to trash)",
+               "privileged": "Privileged (commands, opening apps, account access)",
+               "checkpoint": "Mission checkpoints"}
+
+
+def action_class(tool: str) -> str:
+    if tool in _CLASS:
+        return _CLASS[tool]
+    if tool in POLICIES:
+        return "read"
+    return "privileged"  # unknown tools: strictest class

@@ -205,6 +205,11 @@
       },
       "ApprovalOut": {
         "properties": {
+          "action_class": {
+            "default": "",
+            "title": "Action Class",
+            "type": "string"
+          },
           "action_type": {
             "title": "Action Type",
             "type": "string"
@@ -328,7 +333,8 @@
           "decided_at",
           "execution_status",
           "result",
-          "executed_at"
+          "executed_at",
+          "action_class"
         ],
         "title": "ApprovalOut",
         "type": "object"
@@ -2022,6 +2028,22 @@
         "title": "RouteDecision",
         "type": "object"
       },
+      "Rules": {
+        "properties": {
+          "rules": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Rules",
+            "type": "object"
+          }
+        },
+        "required": [
+          "rules"
+        ],
+        "title": "Rules",
+        "type": "object"
+      },
       "SaveIn": {
         "properties": {
           "answers": {
@@ -3651,6 +3673,57 @@
           }
         },
         "summary": "Policies"
+      }
+    },
+    "/api/v1/approvals/rules": {
+      "get": {
+        "description": "Approval rules by action type, with which ones you may relax.",
+        "operationId": "get_rules_api_v1_approvals_rules_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Rules"
+      },
+      "put": {
+        "operationId": "put_rules_api_v1_approvals_rules_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Rules"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Rules"
       }
     },
     "/api/v1/approvals/{approval_id}": {
