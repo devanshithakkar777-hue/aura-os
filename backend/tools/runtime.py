@@ -55,6 +55,7 @@ class ToolContext:
     halted: Callable[[], bool] = lambda: False
     secrets: Any = None                  # SecretStore, for connector tools only
     connections: dict[str, dict] = field(default_factory=dict)  # connector settings you saved
+    timemachine: Any = None              # TimeMachine: snapshots before every file change (undo)
 
 
 @dataclass
@@ -150,7 +151,10 @@ def files_write(a: WriteArgs, ctx: ToolContext) -> ToolResult:
             raise ToolError("file exists; set overwrite to replace it (the old copy goes to AURA's trash)")
         backup = _to_trash(ctx, p, copy=True)
     p.parent.mkdir(parents=True, exist_ok=True)
+    tm = ctx.timemachine.before_write(p, "files.write", ctx.mission_id, ctx.approval_id) if ctx.timemachine else None
     p.write_text(a.content, encoding="utf-8")
+    if tm:
+        ctx.timemachine.after_write(tm, p)
     if p.suffix == ".py":
         # Python trusts a cached .pyc when mtime (1 s resolution) and size match: an edit that keeps
         # the size, made within a second of the last run, would otherwise run the OLD code.
@@ -176,6 +180,8 @@ def files_delete(a: DeleteArgs, ctx: ToolContext) -> ToolResult:
     if any(p == r.resolve() for r in ctx.roots):
         raise ToolError("refusing to delete an allowed root folder")
     dest = _to_trash(ctx, p)
+    if ctx.timemachine:
+        ctx.timemachine.deleted(p, dest, "files.delete", ctx.mission_id, ctx.approval_id)
     return ToolResult(True, f"Moved {p} to AURA's trash ({dest}). Restore it by moving it back.",
                       {"path": str(p), "trash": dest})
 

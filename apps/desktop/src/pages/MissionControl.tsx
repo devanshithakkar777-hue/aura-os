@@ -6,6 +6,7 @@ import { AGENT_COLORS } from "../lib/agentMeta";
 import { api } from "../lib/api";
 import { useAura } from "../lib/store";
 import { SitePreview } from "./SitePreview";
+import { TimeMachineCard } from "../components/TimeMachineCard";
 import type { Mission, MissionEvent } from "../lib/types";
 
 const STEP_ICON: Record<string, string> = { done: "✓", running: "◌", waiting: "⏸", failed: "✕", blocked: "⛔", skipped: "–", pending: "○" };
@@ -137,6 +138,7 @@ export function MissionControl() {
             </div>
 
             <SitePreview missionId={m.id} status={`${m.status}:${m.progress}`} />
+            <TimeMachineCard missionId={m.id} active={ACTIVE.has(m.status)} status={`${m.status}:${m.progress}`} />
             {file && (
               <Card title={file.name}>
                 <button className="float-right text-xs text-slate-500 hover:text-white" onClick={() => setFile(null)}>Close</button>

@@ -21,6 +21,7 @@ class ToolService:
         self.db, self.settings, self.broker, self.registry, self.supervisor = db, settings, broker, registry, supervisor
         broker.executor = self.execute_approved
         self.connectors = None  # ConnectorService (Milestone 6), set by the container
+        self.timemachine = None  # TimeMachine, set by the container
 
     # ---- folders you allow (only the desktop UI can change these; agents cannot) ---------
     def folders(self) -> list[str]:
@@ -61,7 +62,8 @@ class ToolService:
                            allow_private_network=getattr(self.settings, "allow_private_network", False),
                            halted=lambda: self.supervisor.halted,
                            secrets=self.connectors.secrets if self.connectors else None,
-                           connections=self.connectors.connections() if self.connectors else {})
+                           connections=self.connectors.connections() if self.connectors else {},
+                           timemachine=self.timemachine)
 
     def _not_connected(self, tool: str) -> bool:
         return bool(self.connectors) and self.connectors.tool_ready(tool) is False
