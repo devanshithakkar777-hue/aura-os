@@ -61,6 +61,9 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** Generic JSON request against /api/v1 (domain modules such as src/market use it). */
+export const request = req;
+
 /** Files picked, dropped or from a folder (path = folder-relative path when a folder was chosen). */
 export interface PickedFile { file: File; path: string }
 
