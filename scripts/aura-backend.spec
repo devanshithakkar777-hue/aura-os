@@ -6,7 +6,7 @@ hidden = collect_submodules("backend") + collect_submodules("uvicorn") + ["keyri
 datas, binaries = [("../backend/memory/migrations/*.sql", "backend/memory/migrations")], []  # schema migrations are read from disk
 # Voice, browser (Playwright) and CUDA (cuBLAS/cuDNN for GPU Whisper) packages are bundled only if installed.
 for pkg in ("faster_whisper", "ctranslate2", "piper_tts", "piper", "openwakeword", "onnxruntime", "av", "tokenizers",
-            "playwright", "nvidia.cublas", "nvidia.cudnn"):
+            "playwright", "nvidia.cublas", "nvidia.cudnn", "docx", "pptx", "openpyxl"):  # docx/pptx carry template files
     try:
         d, b, h = collect_all(pkg)
         datas += d; binaries += b; hidden += h

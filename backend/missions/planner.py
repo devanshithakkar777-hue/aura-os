@@ -383,3 +383,47 @@ def make_plan(router, registry: AgentRegistry, objective: str, kind: str, checkp
         kind = infer_kind(objective)
     return model_plan(router, registry, objective, kind, checkpoint) or \
         template_plan(registry, objective, kind, checkpoint)
+
+
+# ---- Creation Studio: real files for "as a Word document / spreadsheet / slides" ---------------
+FORMATS = [
+    ("slides.create", re.compile(r"\b(?:power ?point|pptx|slides?|slide deck|deck|presentation)\b", re.I),
+     "Write it as Markdown slides: a '# Deck title' line, then each slide as '## Slide title' with 2 to 6 "
+     "short '- ' bullets (under 160 characters each) and optional '> ' speaker notes. Every slide needs content."),
+    ("sheet.create", re.compile(r"\b(?:excel|xlsx|spreadsheet|workbook|google sheet)\b", re.I),
+     "Write it as Markdown tables, one per sheet, each under a '## Sheet name' heading. The first row is the "
+     "header. Put formulas in cells as Excel formulas starting with '=' (for example =SUM(B2:B6)); only use "
+     "cells that exist in the same table, and never sum text cells."),
+    ("doc.create", re.compile(r"\b(?:word document|word doc|docx|\.doc\b|as a document|ms word)\b", re.I),
+     "Write it as a Markdown document: '# Title', then '## ' sections, each with real content (paragraphs, "
+     "'- ' bullets or Markdown tables). No placeholders."),
+]
+
+
+def add_file_step(plan: MissionPlan, objective: str) -> MissionPlan:
+    """If you asked for a Word, Excel or PowerPoint file, the final draft is written in the matching
+    Markdown shape and a tool step turns it into the file and checks it; a failed check sends the
+    draft back for repair (at most twice)."""
+    last = final_step(plan)
+    if not last or any(st.tool in {f[0] for f in FORMATS} for st in plan.steps):
+        return plan
+    hit = next((f for f in FORMATS if f[1].search(objective)), None)
+    if not hit:
+        return plan
+    tool, _, shape = hit
+    steps = list(plan.steps)
+    fin = steps[last - 1]
+    steps[last - 1] = fin.model_copy(update={"instructions": (fin.instructions + "\n" + shape).strip()[:2000]})
+    agent = "developer" if tool == "sheet.create" and fin.agent_id == "developer" else "executive"
+    file_step = PlannedStep(title={"slides.create": "Make the PowerPoint deck and check every slide",
+                                   "sheet.create": "Make the Excel workbook and check every formula",
+                                   "doc.create": "Make the Word document and check it"}[tool],
+                            agent_id=agent, kind="tool", tool=tool,
+                            arguments={"from_step": last, "name": plan.title[:60]},
+                            repair_from=last, max_repairs=2)
+    verify_at = len(steps) - 1 if steps[-1].kind == "verify" else len(steps)
+    steps.insert(verify_at, file_step)
+    new = plan.model_copy(update={"steps": steps})
+    new.acceptance = [*plan.acceptance, Criterion(id="f1", description="The file was made and passed its checks",
+                                                  check="tool_passed", step=verify_at + 1)]
+    return new

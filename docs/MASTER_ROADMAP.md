@@ -107,7 +107,7 @@ P0 means it blocks the current phase, P1 is the next phase, P2 is later. Complex
 | P2-4 | P2 | Website and Software builder playbooks | L | `missions/planner.py`, `tools/site.py` | Test case A |
 | P2-5 | P2 | Search adapter (SearXNG or Tavily) and extraction | M | `tools/search.py` | Sourced results |
 | P2-6 | P2 | Opportunity engine | L | new `research/` | Test case B |
-| P2-7 | P2 | Document, Spreadsheet and Presentation engines with QA | L | new `creation/` | Test case D (no media) |
+| P2-7 | P2 | Document, Spreadsheet and Presentation engines with QA (**built 14 Dec**: `creation/engine.py` doc/sheet/slides.create with per-format checks, formula validation; missions asking for a file get a checked file step with repair) | L | new `creation/` | Test case D (no media) |
 | P2-8 | P2 | Desktop interaction: UI Automation, window manager, clipboard, workspace profiles | L | `backend/desktop/` | Arrange windows; prepare a prompt in Claude without submitting |
 | P2-9 | P2 | Media provider manager, video, image | L | `creation/` | Test case D |
 | P3+ | — | Voice phase, personal intelligence, interface, automation, commercial | — | — | See phases |

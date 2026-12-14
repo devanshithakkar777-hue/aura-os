@@ -440,8 +440,10 @@ _register_research()
 
 
 def _register_processes() -> None:
+    from backend.creation.engine import register as reg_docs
     from backend.tools.processes import register
     register()
+    reg_docs()
 
 
 _register_processes()

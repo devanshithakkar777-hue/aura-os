@@ -41,6 +41,9 @@ TOOLS: list[ToolSpec] = [
              "keep running with their output logged.", True),
     ToolSpec("browser.test", "Click, type and check text in your own app (a server AURA started) and report console "
              "errors, page errors and failed requests.", True),
+    ToolSpec("doc.create", "Turn a drafted step into a Word document and check it.", True),
+    ToolSpec("sheet.create", "Turn drafted tables into an Excel workbook and check every formula.", True),
+    ToolSpec("slides.create", "Turn a drafted outline into a PowerPoint deck and check every slide.", True),
     ToolSpec("project.logs", "Read the output of a process AURA started.", True),
     ToolSpec("project.stop", "Stop a process AURA started.", True),
     ToolSpec("desktop.open", "Open a file or link with your default app (after approval).", True),

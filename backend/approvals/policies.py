@@ -74,6 +74,10 @@ POLICIES: dict[str, ActionPolicy] = {p.tool: p for p in [
     ActionPolicy("project.logs", "Read the output of a process AURA started", Permission.AUTOMATIC, "low"),
     ActionPolicy("browser.test", "Test your own app in AURA's browser (only servers AURA started)",
                  Permission.AUTOMATIC, "low"),
+    ActionPolicy("doc.create", "Make a Word document in the mission folder", Permission.AUTOMATIC, "low"),
+    ActionPolicy("sheet.create", "Make an Excel workbook in the mission folder (formulas checked)",
+                 Permission.AUTOMATIC, "low"),
+    ActionPolicy("slides.create", "Make a PowerPoint deck in the mission folder", Permission.AUTOMATIC, "low"),
     ActionPolicy("project.stop", "Stop a process AURA started", Permission.AUTOMATIC, "low"),
     ActionPolicy("desktop.launch", "Open an app, or a registered project folder in an app", Permission.AUTOMATIC, "low"),
 ]}
@@ -95,7 +99,8 @@ def requires_approval(tool: str) -> bool:
 ACTION_CLASSES = ("read", "write", "send", "publish", "purchase", "delete", "privileged", "checkpoint")
 RELAXABLE = {"read", "write"}
 _CLASS: dict[str, str] = {
-    "files.write": "write", "site.build": "write", "site.package": "write", "tasks.create_draft": "write",
+    "files.write": "write", "site.build": "write", "doc.create": "write", "sheet.create": "write",
+    "slides.create": "write", "site.package": "write", "tasks.create_draft": "write",
     "email.create_draft": "write", "code.generate_sandbox": "write", "calendar.create_event": "write",
     "email.send": "send", "forms.submit": "send",
     "github.modify": "publish",

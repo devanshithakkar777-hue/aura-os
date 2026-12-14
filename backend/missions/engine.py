@@ -24,7 +24,7 @@ from backend.agents.registry import AgentRegistry
 from backend.approvals.broker import ApprovalBroker
 from backend.memory.store import Database, new_id, now_iso
 from backend.missions.models import TERMINAL, Criterion, MissionIn, MissionPlan, PlannedStep
-from backend.missions.planner import (_with_checkpoint, contract_criteria, default_acceptance, infer_kind, is_website_mission, make_plan,
+from backend.missions.planner import (_with_checkpoint, add_file_step, contract_criteria, default_acceptance, infer_kind, is_website_mission, make_plan,
                                       objective_constraints, website_plan)
 
 log = logging.getLogger("aura.missions")
@@ -136,6 +136,8 @@ class MissionEngine:
             plan = self._reuse_plan(plan_override, req.objective, req.require_checkpoint_approval)
         else:
             plan = make_plan(self.router, self.registry, req.objective, kind, req.require_checkpoint_approval)
+        if not plan_override:
+            plan = add_file_step(plan, req.objective)
         plan.acceptance += contract_criteria(plan, "" if plan_override else kind, req.contract)
         for i, s in enumerate(plan.steps, 1):
             spec: dict[str, Any] = {"tool": s.tool, "arguments": s.arguments, "note": s.instructions}
