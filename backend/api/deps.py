@@ -63,6 +63,7 @@ class Container:
     focus: "FocusService | None" = None       # ADHD-friendly focus kit
     timemachine: "TimeMachine | None" = None  # undo for file changes
     offline: "OfflineStatus | None" = None    # offline-first badge
+    integrations: "IntegrationRegistry | None" = None  # Integration Gateway on/off switches
 
 
 def build_container(settings: Settings | None = None, router: ModelRouter | None = None,
@@ -125,8 +126,13 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
     tools.timemachine = timemachine
     from backend.system.offline import OfflineStatus
     offline = OfflineStatus(router, connectors.connected)
+    from backend.gateway.registry import IntegrationRegistry
+    integrations = IntegrationRegistry(db, connectors)
+    broker.integration_off = integrations.tool_disabled
+    if hasattr(router, "candidates"):
+        router.cloud_off = lambda: "cloud_models" in integrations.disabled()  # type: ignore[attr-defined]
     return Container(settings, db, registry, router, broker, supervisor, VoiceService(settings), secrets,
                      entitlements, missions, tools, world, skills, studio, workspaces, dream, simulation, connectors,
                      BackupService(db, settings, missions), EncryptionService(db, secrets, missions),
                      UpdateService(db, connectors), SkillRecorder(db, skills, tools, registry, broker),
-                     watcher, desktop, attachments, evidence, consent, evals, catalogue, focus, timemachine, offline)
+                     watcher, desktop, attachments, evidence, consent, evals, catalogue, focus, timemachine, offline, integrations)

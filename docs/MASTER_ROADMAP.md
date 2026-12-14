@@ -101,9 +101,9 @@ P0 means it blocks the current phase, P1 is the next phase, P2 is later. Complex
 | P1-5 | P1 | Live steering: add instruction or file, replan (**built 13 Dec**: `POST /missions/{id}/steer`, "tell the mission to …" in chat, Missions page box; finished missions re-run from the final deliverable) | M | `missions/engine.py`, UI | "make it darker" test |
 | P1-6 | P1 | Uploads and processors (PDF, DOCX, XLSX, code, image, audio, video, ZIP) | XL | new `attachments/`, migration 0008 | Test case C steps 3 to 5 |
 | P1-7 | P1 | Conversation features: search, pin, archive, rename, edit, regenerate, branch (**built 13 Dec**: migration 0015, chat panel controls) | M | store, routes, UI | API and UI tests |
-| P2-1 | P2 | Integration Gateway registry, health, revocation | L | new `gateway/` | Disabling an integration stops its tools |
-| P2-2 | P2 | Project command profiles and process manager | L | `tools/runtime.py`, `tools/processes.py` | npm install and dev server on the laptop |
-| P2-3 | P2 | Browser actions and console/network capture | M | `tools/browser_js.py` | Planted bugs found |
+| P2-1 | P2 | Integration Gateway registry, health, revocation (**built 13 Dec**: `gateway/registry.py`, switches on Integrations page) | L | new `gateway/` | Disabling an integration stops its tools |
+| P2-2 | P2 | Project command profiles and process manager (**built 13 Dec**: `tools/processes.py`; project.run is privileged, fixed profiles only, npm install without scripts unless you allow them; laptop npm test pending) | L | `tools/runtime.py`, `tools/processes.py` | npm install and dev server on the laptop |
+| P2-3 | P2 | Browser actions and console/network capture (**built 13 Dec**: `tools/browser_test.py`, only on servers AURA started; planted-bug test passes) | M | `tools/browser_js.py` | Planted bugs found |
 | P2-4 | P2 | Website and Software builder playbooks | L | `missions/planner.py`, `tools/site.py` | Test case A |
 | P2-5 | P2 | Search adapter (SearXNG or Tavily) and extraction | M | `tools/search.py` | Sourced results |
 | P2-6 | P2 | Opportunity engine | L | new `research/` | Test case B |

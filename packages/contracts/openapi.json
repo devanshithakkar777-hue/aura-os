@@ -3863,6 +3863,19 @@
         "title": "WorldNode",
         "type": "object"
       },
+      "_Toggle": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "_Toggle",
+        "type": "object"
+      },
       "backend__api__routes__catalogue__ReviewIn": {
         "properties": {
           "note": {
@@ -7118,6 +7131,116 @@
         "summary": "Health Components"
       }
     },
+    "/api/v1/integrations": {
+      "get": {
+        "operationId": "integrations_api_v1_integrations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Integrations",
+        "tags": [
+          "catalogue"
+        ]
+      }
+    },
+    "/api/v1/integrations/{iid}": {
+      "patch": {
+        "operationId": "toggle_integration_api_v1_integrations__iid__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "iid",
+            "required": true,
+            "schema": {
+              "title": "Iid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/_Toggle"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Toggle Integration",
+        "tags": [
+          "catalogue"
+        ]
+      }
+    },
+    "/api/v1/integrations/{iid}/revoke": {
+      "post": {
+        "description": "Turn off and remove the stored key. You can connect again later.",
+        "operationId": "revoke_integration_api_v1_integrations__iid__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "iid",
+            "required": true,
+            "schema": {
+              "title": "Iid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Integration",
+        "tags": [
+          "catalogue"
+        ]
+      }
+    },
     "/api/v1/memories": {
       "get": {
         "operationId": "memories_api_v1_memories_get",
@@ -7979,6 +8102,60 @@
           }
         },
         "summary": "Overview"
+      }
+    },
+    "/api/v1/processes": {
+      "get": {
+        "description": "Processes AURA started (dev servers, builds, tests), with their local URL and log.",
+        "operationId": "processes_api_v1_processes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Processes"
+      }
+    },
+    "/api/v1/processes/{pid}/stop": {
+      "post": {
+        "operationId": "stop_process_api_v1_processes__pid__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Process"
       }
     },
     "/api/v1/profile": {

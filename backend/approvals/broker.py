@@ -39,6 +39,7 @@ class ApprovalBroker:
         self.listeners: list = []  # called after every decision (desktop, voice, expiry)
         self.executor = None  # ToolService.execute_approved: runs approved local tools
         self.connected = lambda tool: False  # ConnectorService.tool_ready: account connections you made
+        self.integration_off = lambda tool: None  # IntegrationRegistry.tool_disabled: integrations you turned off
 
     # ---- rules by action type (only the desktop UI can change these; agents cannot) ------
     def rules(self) -> dict[str, str]:
@@ -70,6 +71,9 @@ class ApprovalBroker:
         if not scoped:
             return Evaluation(tool, policy.permission, False, "denied",
                               f"{agent.name} is not permitted to use {tool}")
+        off = self.integration_off(tool)
+        if off:
+            return Evaluation(tool, policy.permission, True, "denied", f"you turned off the {off} integration")
         cls = action_class(tool)
         rule = self.rules()[cls]
         if rule == "block":
