@@ -64,6 +64,7 @@ class Container:
     focus: "FocusService | None" = None       # ADHD-friendly focus kit
     timemachine: "TimeMachine | None" = None  # undo for file changes
     offline: "OfflineStatus | None" = None    # offline-first badge
+    integrations: "IntegrationRegistry | None" = None  # Integration Gateway on/off switches
     market: "Any" = None                      # Market & World Intelligence (backend/market, own market.db)
     market_scheduler: "Any" = None
 
@@ -128,6 +129,11 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
     tools.timemachine = timemachine
     from backend.system.offline import OfflineStatus
     offline = OfflineStatus(router, connectors.connected)
+    from backend.gateway.registry import IntegrationRegistry
+    integrations = IntegrationRegistry(db, connectors)
+    broker.integration_off = integrations.tool_disabled
+    if hasattr(router, "candidates"):
+        router.cloud_off = lambda: "cloud_models" in integrations.disabled()  # type: ignore[attr-defined]
     from backend.market.service import MarketScheduler, MarketService
     market = MarketService(settings.profile_dir / "database" / "market.db", secrets=secrets, evidence=evidence)
     consent.register_domain("market", export=lambda: market.export_personal() | {"evidence": evidence.export_scope("market")},
@@ -139,7 +145,7 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
                      entitlements, missions, tools, world, skills, studio, workspaces, dream, simulation, connectors,
                      BackupService(db, settings, missions), EncryptionService(db, secrets, missions),
                      UpdateService(db, connectors), SkillRecorder(db, skills, tools, registry, broker),
-                     watcher, desktop, attachments, evidence, consent, evals, catalogue, focus, timemachine, offline)
+                     watcher, desktop, attachments, evidence, consent, evals, catalogue, focus, timemachine, offline, integrations)
     container.market, container.market_scheduler = market, MarketScheduler(market)
     supervisor.register_intent("market", market_mission.classify, market_mission.chat_answer)
     return container

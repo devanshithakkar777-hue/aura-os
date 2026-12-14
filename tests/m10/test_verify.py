@@ -146,3 +146,15 @@ def test_backend_process_exits_when_parent_dies(tmp_path):
             backend.kill()
         if parent.poll() is None:
             parent.kill()
+
+
+def test_slow_check_times_out_and_progress_prints(tmp_path, capsys, monkeypatch):
+    import time as _t
+
+    from backend import verify as v
+    monkeypatch.setitem(v.CHECK_TIMEOUT, "slow", 1)
+    ver = v.Verifier(real_data_dir=tmp_path)
+    c = ver._run("slow", "A slow check", lambda c: _t.sleep(5))
+    assert c.status == "fail" and "no result after 1 s" in c.detail
+    out = capsys.readouterr().out
+    assert "A slow check ..." in out and "FAIL" in out

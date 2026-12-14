@@ -124,8 +124,46 @@ export const api = {
   models: () => req<ModelStatus>("/models/status"),
   chat: (message: string, conversation_id?: string | null, agent_id?: string | null, attachment_ids: string[] = []) =>
     req<TurnResult>("/chat", { method: "POST", body: JSON.stringify({ message, conversation_id, agent_id, attachment_ids }) }),
+  /** Streaming chat (server-sent events): onStart(streamId), onDelta(text); resolves with the full turn. */
+  chatStream: async (message: string, conversation_id: string | null | undefined, agent_id: string | null | undefined,
+    attachment_ids: string[], onStart: (sid: string) => void, onDelta: (t: string) => void): Promise<TurnResult> => {
+    const res = await fetch(`${API_ROOT}/chat/stream`, {
+      method: "POST", body: JSON.stringify({ message, conversation_id, agent_id, attachment_ids }),
+      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+    });
+    if (!res.ok || !res.body) throw await toError(res);
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i: number;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 2);
+        if (!line.startsWith("data: ")) continue;
+        const ev = JSON.parse(line.slice(6));
+        if (ev.type === "start") onStart(ev.stream_id);
+        else if (ev.type === "delta") onDelta(ev.text);
+        else if (ev.type === "done") return ev.result as TurnResult;
+        else if (ev.type === "error") throw new ApiError(ev.message, 500);
+      }
+    }
+    throw new ApiError("The reply stream ended early", 500);
+  },
+  stopStream: (sid: string) => req<{ ok: boolean }>(`/chat/stream/${sid}/stop`, { method: "POST" }),
   conversations: () => req<Conversation[]>("/conversations"),
   messages: (id: string) => req<Message[]>(`/conversations/${id}/messages`),
+  updateConversation: (id: string, body: { title?: string; pinned?: boolean; archived?: boolean }) =>
+    req<Conversation>(`/conversations/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  archivedConversations: () => req<Conversation[]>("/conversations?archived=true"),
+  regenerate: (id: string) => req<TurnResult>(`/conversations/${id}/regenerate`, { method: "POST" }),
+  editMessage: (id: string, msgId: string, message: string) =>
+    req<TurnResult>(`/conversations/${id}/messages/${msgId}/edit`, { method: "POST", body: JSON.stringify({ message }) }),
+  branch: (id: string, message_id: string) =>
+    req<Conversation>(`/conversations/${id}/branch`, { method: "POST", body: JSON.stringify({ message_id }) }),
   deleteConversation: (id: string) => req<{ ok: boolean }>(`/conversations/${id}`, { method: "DELETE" }),
   tasks: () => req<Task[]>("/tasks"),
   createTask: (title: string, priority: Task["priority"] = "medium") =>
@@ -182,6 +220,8 @@ export const api = {
   setApprovalRules: (rules: Record<string, string>) =>
     req<ApprovalRule[]>("/approvals/rules", { method: "PUT", body: JSON.stringify({ rules }) }),
   offline: () => req<OfflineReport>("/system/offline"),
+  integrations: () => req<Integration[]>("/integrations"),
+  setIntegration: (id: string, enabled: boolean) => req<Integration>(`/integrations/${id}`, { method: "PATCH", body: JSON.stringify({ enabled }) }),
   undoPreview: (id: string) => req<UndoPreview>(`/missions/${id}/undo/preview`),
   undoMission: (id: string) => req<UndoResult>(`/missions/${id}/undo`, { method: "POST" }),
   missionFile: async (id: string, name: string): Promise<string> => {
@@ -323,3 +363,4 @@ export interface UndoPreview { mission_id: string; changes: TmChange[]; not_undo
 export interface UndoResult { undone: number; failed: { id: string; path?: string; error?: string }[]; not_undoable: NotUndoable[] }
 export interface ApprovalRule { action_class: string; label: string; rule: "ask" | "auto" | "block"; options: string[]; tools: string[] }
 export interface OfflineReport { online: boolean; summary: string; working: number; total: number; features: { id: string; label: string; works: boolean; reason: string; needs_internet: boolean }[] }
+export interface Integration { id: string; label: string; tools: string[]; enabled: boolean; connected: boolean | null; health: string }

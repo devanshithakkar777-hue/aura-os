@@ -444,3 +444,11 @@ _register_browser()
 _register_site()
 _register_research()
 _register_market()
+
+
+def _register_processes() -> None:
+    from backend.tools.processes import register
+    register()
+
+
+_register_processes()

@@ -96,7 +96,9 @@ class Supervisor:
         self.attachments = None  # AttachmentStore (Phase 2): files you attach in a conversation
 
     # ------------------------------------------------------------------
-    def handle(self, turn: TurnInput) -> TurnResult:
+    def handle(self, turn: TurnInput, on_delta=None, stop=None) -> TurnResult:
+        """on_delta/stop: streaming (POST /chat/stream). Replies that are action results (missions,
+        approvals, desktop) are not model text and arrive whole in the final event."""
         conv = self.db.get_conversation(turn.conversation_id) if turn.conversation_id else None
         workspace = self.workspaces.active() if self.workspaces else None
         wid = workspace["id"] if workspace else None
@@ -256,11 +258,18 @@ class Supervisor:
                 kwargs["sensitive"] = True  # your files stay on this PC unless you allowed sharing context
                 why["files_local_only"] = True
         history = conversation_window(self.db, cid)
+        if on_delta is not None:
+            kwargs.update(on_delta=on_delta, stop=stop)
         try:
             resp = self.router.chat(system, history, **kwargs)
         except TypeError:  # simple routers (tests, plugins) take (system, messages) only
             resp = self.router.chat(system, history)
+            if on_delta is not None:
+                on_delta(resp.text)
         text = resp.text
+        if stop is not None and stop.is_set():
+            resp.meta["stopped"] = True
+            text = (text.rstrip() + "\n\n_(Stopped by you.)_") if text.strip() else "_(Stopped by you before the answer started.)_"
         if approvals and turn.source == "voice":
             text += "\n\nThis needs your approval. Say \"approve\" or \"reject\", or use the Approvals page."
 

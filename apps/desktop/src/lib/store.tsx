@@ -51,6 +51,9 @@ function useAuraState() {
   const [notice, setNotice] = useState<string | null>(null);
   // files attached to the next message (uploaded and processed on this PC as soon as you add them)
   const [pending, setPending] = useState<Attachment[]>([]);
+  const [streaming, setStreaming] = useState<{ sid: string | null; user: string; text: string } | null>(null);
+  const streamingRef = useRef(streaming);
+  streamingRef.current = streaming;
   const [uploading, setUploading] = useState(0);
   const [route, setRoute] = useState<Route | null>(null);
   const [dashboard, setDashboard] = useState<Dashboard>("command");
@@ -200,7 +203,13 @@ function useAuraState() {
     setNotice(null);
     try {
       setChatOpen(true);  // show the conversation as soon as you send, so the reply is visible
-      const r = await api.chat(msg, convRef.current, agentId ?? null, files);
+      setStreaming({ sid: null, user: msg, text: "" });
+      let r: TurnResult;
+      try {
+        r = await api.chatStream(msg, convRef.current, agentId ?? null, files,
+          (sid) => setStreaming((s) => (s ? { ...s, sid } : s)),
+          (t) => setStreaming((s) => (s ? { ...s, text: s.text + t } : s)));
+      } finally { setStreaming(null); }
       setPending([]);
       applyTurn(r);
       if (settings.speakTypedReplies) await voice.speak(r.speak_text, r.language);
@@ -210,6 +219,11 @@ function useAuraState() {
       setNotice((err as Error).message);
     }
   }, [applyTurn, settings.speakTypedReplies, voice, pending]);
+
+  const stopReply = useCallback(() => {
+    const sid = streamingRef.current?.sid;
+    if (sid) void api.stopStream(sid).catch(() => undefined);
+  }, []);
 
   const newConversation = () => { setConversationId(null); setMessages([]); setRoute(null); };
   const openConversation = async (id: string) => { setConversationId(id); setMessages(await api.messages(id)); setChatOpen(true); };
@@ -289,7 +303,7 @@ function useAuraState() {
     online, health, models, voiceStatus, agents, tasks, approvals, activity, messages, conversationId, coreState,
     notice, setNotice, route, dashboard, setDashboard, selectedAgent, setSelectedAgent, chatOpen, setChatOpen,
     settingsOpen, setSettingsOpen, settings, setSettings, levelRef, voice, sendText, newConversation,
-    pending, uploading, attach, removeAttachment,
+    pending, uploading, attach, removeAttachment, streaming, stopReply,
     openConversation, decide, refresh, halted, emergencyStop, resume, screen, setScreen, onboarded, setOnboarded,
     missions, overview, metrics, composer, setComposer, startMission, focusMission, setFocusMission, missionRunning,
     workspaces, activeWorkspace, switchWorkspace, suggestions, decideSuggestion, reloadAgents,

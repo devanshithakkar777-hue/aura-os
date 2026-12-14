@@ -73,6 +73,14 @@ POLICIES: dict[str, ActionPolicy] = {p.tool: p for p in [
     ActionPolicy("desktop.open", "Open a file or link on your desktop", Permission.APPROVAL, "medium"),
     # Her risk tiers (2026-12-08): opening apps and known project folders is low risk and automatic.
     # Typing into apps, clicking and anything consequential will be separate tools that need approval.
+    # P2-2: fixed project profiles only (install, dev, build, test, preview), never free text.
+    ActionPolicy("project.detect", "See how a project is run (read package.json)", Permission.AUTOMATIC, "low"),
+    ActionPolicy("project.run", "Run a project command (install, dev server, build, test, preview)",
+                 Permission.RESTRICTED, "high"),
+    ActionPolicy("project.logs", "Read the output of a process AURA started", Permission.AUTOMATIC, "low"),
+    ActionPolicy("browser.test", "Test your own app in AURA's browser (only servers AURA started)",
+                 Permission.AUTOMATIC, "low"),
+    ActionPolicy("project.stop", "Stop a process AURA started", Permission.AUTOMATIC, "low"),
     ActionPolicy("desktop.launch", "Open an app, or a registered project folder in an app", Permission.AUTOMATIC, "low"),
 ]}
 
@@ -99,7 +107,7 @@ _CLASS: dict[str, str] = {
     "github.modify": "publish",
     "payments.purchase": "purchase",
     "files.delete": "delete",
-    "terminal.execute": "privileged", "desktop.open": "privileged", "desktop.launch": "privileged",
+    "terminal.execute": "privileged", "project.run": "privileged", "project.stop": "write", "desktop.open": "privileged", "desktop.launch": "privileged",
     "accounts.access": "privileged",
     "mission.checkpoint": "checkpoint",
 }

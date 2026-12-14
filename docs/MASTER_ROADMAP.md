@@ -95,15 +95,15 @@ P0 means it blocks the current phase, P1 is the next phase, P2 is later. Complex
 | P3-APIS | P3 (backend done 9 Dec) | **Free API discovery catalogue** from public-apis for the Integration Marketplace: per-entry health check and licence/terms check; unchecked entries stay unverified; Market and Samarthya may pull candidates | M | `gateway/` | Catalogue imported; each entry shows health, licence, checked date |
 | P3-PHONE | P3 (Phase 7) | **Phone companion**: approve or reject pending actions from her phone while away. Needs a relay or her home node to be reachable; no data beyond the approval card leaves the PC | L | new relay/PWA, `approvals/` | Approve from phone; laptop executes; audit shows "approved via phone" |
 | P1-1 | P1 | Intent router, plus missions from chat that report back (**built 13 Dec**: `orchestrator/intent.py`, 30/30 on evals/intent_routing.json; products become build missions; "find live info" says search is missing instead of inventing) | L | `orchestrator/intent.py`, `supervisor.py` | Routing eval at least 28/30 |
-| P1-2 | P1 | Streaming replies (SSE) with Stop | M | `api/routes/core.py`, `ConversationPanel.tsx` | First token under 1 s locally |
+| P1-2 | P1 | Streaming replies (SSE) with Stop (**built 13 Dec**: `/chat/stream`, local models stream, Stop keeps the partial answer) | M | `api/routes/core.py`, `ConversationPanel.tsx` | First token under 1 s locally |
 | P1-3 | P1 | Act-observe-repair loop with budgets (**built 13 Dec**: tool steps with `repair_from` send failures back as feedback; per-step and per-mission budgets; website plan repairs on site.check) | XL | `missions/engine.py` | Fake-model repair test |
 | P1-4 | P1 | Outcome Contract templates and evidence checks (**built 13 Dec**: no-placeholder check on every deliverable, kind templates for plan/analyze, your "must include" items, evidence file on each criterion) | L | `missions/models.py`, `engine.py` | No false `completed` |
 | P1-5 | P1 | Live steering: add instruction or file, replan (**built 13 Dec**: `POST /missions/{id}/steer`, "tell the mission to …" in chat, Missions page box; finished missions re-run from the final deliverable) | M | `missions/engine.py`, UI | "make it darker" test |
 | P1-6 | P1 | Uploads and processors (PDF, DOCX, XLSX, code, image, audio, video, ZIP) | XL | new `attachments/`, migration 0008 | Test case C steps 3 to 5 |
-| P1-7 | P1 | Conversation features: search, pin, archive, rename, edit, regenerate, branch | M | store, routes, UI | API and UI tests |
-| P2-1 | P2 | Integration Gateway registry, health, revocation | L | new `gateway/` | Disabling an integration stops its tools |
-| P2-2 | P2 | Project command profiles and process manager | L | `tools/runtime.py`, `tools/processes.py` | npm install and dev server on the laptop |
-| P2-3 | P2 | Browser actions and console/network capture | M | `tools/browser_js.py` | Planted bugs found |
+| P1-7 | P1 | Conversation features: search, pin, archive, rename, edit, regenerate, branch (**built 13 Dec**: migration 0015, chat panel controls) | M | store, routes, UI | API and UI tests |
+| P2-1 | P2 | Integration Gateway registry, health, revocation (**built 13 Dec**: `gateway/registry.py`, switches on Integrations page) | L | new `gateway/` | Disabling an integration stops its tools |
+| P2-2 | P2 | Project command profiles and process manager (**built 13 Dec**: `tools/processes.py`; project.run is privileged, fixed profiles only, npm install without scripts unless you allow them; laptop npm test pending) | L | `tools/runtime.py`, `tools/processes.py` | npm install and dev server on the laptop |
+| P2-3 | P2 | Browser actions and console/network capture (**built 13 Dec**: `tools/browser_test.py`, only on servers AURA started; planted-bug test passes) | M | `tools/browser_js.py` | Planted bugs found |
 | P2-4 | P2 | Website and Software builder playbooks | L | `missions/planner.py`, `tools/site.py` | Test case A |
 | P2-5 | P2 | Search adapter (SearXNG or Tavily) and extraction | M | `tools/search.py` | Sourced results |
 | P2-6 | P2 | Opportunity engine | L | new `research/` | Test case B |

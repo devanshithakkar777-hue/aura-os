@@ -84,3 +84,33 @@ def review(eid: str, body: ReviewIn, request: Request):
         raise HTTPException(403, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+# ---- Integration Gateway registry (on/off, health, revoke) ---------------------------------
+from pydantic import BaseModel as _BM  # noqa: E402
+
+
+class _Toggle(_BM):
+    enabled: bool
+
+
+@router.get("/integrations")
+def integrations(request: Request):
+    return request.app.state.container.integrations.list()
+
+
+@router.patch("/integrations/{iid}")
+def toggle_integration(iid: str, body: _Toggle, request: Request):
+    try:
+        return request.app.state.container.integrations.set_enabled(iid, body.enabled)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@router.post("/integrations/{iid}/revoke")
+def revoke_integration(iid: str, request: Request):
+    """Turn off and remove the stored key. You can connect again later."""
+    try:
+        return request.app.state.container.integrations.revoke(iid)
+    except (ValueError, KeyError) as exc:
+        raise HTTPException(404, str(exc)) from exc

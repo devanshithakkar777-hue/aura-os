@@ -51,6 +51,9 @@ class ConversationOut(Out):
     updated_at: str
     message_count: int = 0
     workspace_id: str | None = None
+    pinned: bool = False
+    archived: bool = False
+    branched_from: str | None = None
 
 
 class TaskOut(Out):
