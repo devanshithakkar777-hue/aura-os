@@ -25,6 +25,7 @@ import { SimulationLab } from "./pages/SimulationLab";
 import { SkillForge } from "./pages/SkillForge";
 import { WorkspacesPage } from "./pages/WorkspacesPage";
 import { WorldModelPage } from "./pages/WorldModelPage";
+import { SamarthyaPage } from "./pages/SamarthyaPage";
 
 export default function App() {
   const a = useAura();
@@ -53,6 +54,7 @@ export default function App() {
         {a.screen === "world" && <WorldModelPage key="world" />}
         {a.screen === "simulation" && <SimulationLab key="simulation" />}
         {a.screen === "evolution" && <EvolutionPage key="evolution" />}
+        {a.screen === "samarthya" && <SamarthyaPage key="samarthya" />}
       </AnimatePresence>
       <ConversationPanel />
       <CommandBar />

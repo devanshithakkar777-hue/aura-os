@@ -98,7 +98,16 @@ export interface FocusSession { id: string; task_id: string | null; step_id: str
 export interface DailyBrief { date: string; greeting: string; top_three: NextAction[]; due_this_week: { title: string; due_date: string }[];
   overdue: number; approvals_waiting: number; missions_running: string[]; missions_finished: { title: string; status: string }[]; note: string }
 
+/** Samarthya domain (education, career, growth) under /api/v1/samarthya. */
+export async function samarthyaFile(path: string): Promise<Blob> {
+  const res = await fetch(`${API_ROOT}/samarthya${path}`, { headers: await authHeaders() });
+  if (!res.ok) throw await toError(res);
+  return res.blob();
+}
+
 export const api = {
+  samarthya: <T = Record<string, unknown>>(path: string, method = "GET", body?: unknown) =>
+    req<T>(`/samarthya${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }),
   brief: () => req<DailyBrief>("/brief/today"),
   focusNow: (skip: string[] = [], energy = "normal") =>
     req<NextAction>(`/focus/now?energy=${energy}${skip.map((s) => `&skip=${encodeURIComponent(s)}`).join("")}`),

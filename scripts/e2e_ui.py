@@ -156,7 +156,7 @@ def main() -> int:
                 page.wait_for_timeout(900)
 
             for label in ["Command Centre", "Missions", "Agents", "Tasks", "Workspaces", "Skill Forge", "World Model",
-                          "Simulation Lab", "Dream Engine", "Memory", "Integrations", "Security", "System Monitor",
+                          "Simulation Lab", "Dream Engine", "Samarthya", "Memory", "Integrations", "Security", "System Monitor",
                           "Profile"]:
                 step(f"screen {label}", lambda label=label: nav(label))
 
@@ -170,6 +170,26 @@ def main() -> int:
                 page.locator("button", has_text="Chat").last.click()  # toggle the panel closed again
                 page.get_by_text("New conversation").wait_for(state="hidden", timeout=5000)
             step("chat with the local model", chat)
+
+            def samarthya():
+                nav("Samarthya")
+                page.get_by_role("tab", name="My Journey").wait_for()
+                page.get_by_text("Applications").first.wait_for()
+                card = page.locator("div.rounded-2xl", has_text="Applications").first
+                card.get_by_role("button", name="Add").click()
+                card.get_by_label("Role or programme").fill("Graduate analyst")
+                card.get_by_label("Organisation").fill("Acme")
+                card.get_by_label("Official page (https)").fill("https://careers.acme.in/123")
+                card.get_by_label("Deadline").fill("2027-02-01")
+                card.get_by_role("button", name="Save").click()
+                card.get_by_text("Graduate analyst · Acme").wait_for()
+                for tab in ["Learn", "Explore", "Practise", "Grow", "Live", "Connect", "Editorial desk", "Privacy"]:
+                    page.get_by_role("tab", name=tab).click()
+                    page.wait_for_timeout(400)
+                page.get_by_role("tab", name="Live").click()
+                page.get_by_role("button", name="Calculate").click()
+                page.get_by_text("Not tax, legal or financial advice", exact=False).wait_for()
+            step("samarthya journey, destinations and calculator", samarthya)
 
             def task():
                 nav("Tasks")
