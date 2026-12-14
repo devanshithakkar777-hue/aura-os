@@ -3,6 +3,9 @@ run the tests, explain it, and preserve existing work. Every terminal command an
 goes through your approval; commands that could discard work are refused outright."""
 from __future__ import annotations
 
+import os
+import sys
+
 import shutil
 import subprocess
 
@@ -56,6 +59,9 @@ def test_fix_bug_on_safe_branch(settings, repo, monkeypatch):
     fake_router = ExplainRouter()
     monkeypatch.setenv("GIT_AUTHOR_NAME", "AURA"), monkeypatch.setenv("GIT_COMMITTER_NAME", "AURA")
     monkeypatch.setenv("GIT_AUTHOR_EMAIL", "aura@local"), monkeypatch.setenv("GIT_COMMITTER_EMAIL", "aura@local")
+    # the terminal tool runs whatever "python" PATH finds; make that the interpreter running the tests (with
+    # pytest), not a system Python earlier on PATH (laptop: C:\Python315 had no pytest)
+    monkeypatch.setenv("PATH", os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", ""))
     ct = build_container(settings, router=fake_router, secrets=SecretStore(settings.profile_id, use_keyring=False),
                          threaded_missions=False)
     with TestClient(create_app(ct)) as c:
@@ -119,7 +125,7 @@ def test_fix_bug_on_safe_branch(settings, repo, monkeypatch):
         ap = ct.broker.list("pending")[0]
         ct.broker.approve(ap["id"])
         m = ct.missions.get(m["id"])
-        assert m["status"] == "completed", m["receipt"]
+        assert m["status"] == "completed", m["receipt"]["criteria"]
         assert "+    return a + b" in m["steps"][0]["output"]
         last_prompt = fake_router.calls[-1][1][-1]["content"]
         assert "return a + b" in last_prompt and "untrusted" in last_prompt

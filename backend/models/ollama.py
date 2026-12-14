@@ -84,3 +84,57 @@ class OllamaProvider:
             raise ProviderError("Ollama returned an empty response")
         return ModelResponse(text=text, provider=self.name, model=self.model,
                              meta={"eval_count": data.get("eval_count"), "total_duration": data.get("total_duration")})
+
+    def stream(self, system: str, messages: ChatMessages, on_delta, stop=None) -> ModelResponse:
+        """Like chat, but calls on_delta(text) as tokens arrive and stops early when stop is set."""
+        import json as _json
+        payload = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}, *messages],
+            "stream": True, "think": False, "keep_alive": "30m",
+            "options": {"temperature": 0.5, "top_p": 0.9, "num_ctx": self.num_ctx, "repeat_penalty": 1.05},
+        }
+        parts: list[str] = []
+        final: dict = {}
+        stopped = False
+        try:
+            with httpx.stream("POST", f"{self.host}/api/chat", json=payload, timeout=self.timeout) as r:
+                if r.status_code == 400:
+                    r.read()
+                    if "think" in r.text.lower():
+                        payload.pop("think")
+                        return self._stream_retry(payload, on_delta, stop)
+                r.raise_for_status()
+                for line in r.iter_lines():
+                    if stop is not None and stop.is_set():
+                        stopped = True
+                        break
+                    if not line:
+                        continue
+                    chunk = _json.loads(line)
+                    piece = (chunk.get("message") or {}).get("content") or ""
+                    if piece:
+                        parts.append(piece)
+                        on_delta(piece)
+                    if chunk.get("done"):
+                        final = chunk
+        except httpx.HTTPError as exc:
+            if not parts:
+                raise ProviderError(f"Ollama request failed: {exc}") from exc
+            stopped = True
+        from backend.models.quality import clean_response
+        text = clean_response(_THINK.sub("", "".join(parts)))
+        if not text and not stopped:
+            raise ProviderError("Ollama returned an empty response")
+        return ModelResponse(text=text, provider=self.name, model=self.model,
+                             meta={"eval_count": final.get("eval_count"), "total_duration": final.get("total_duration"),
+                                   "streamed": True, **({"stopped": True} if stopped else {})})
+
+    def _stream_retry(self, payload: dict, on_delta, stop) -> ModelResponse:
+        """Older Ollama without 'think': fall back to one non-streamed answer."""
+        r = httpx.post(f"{self.host}/api/chat", json={**payload, "stream": False}, timeout=self.timeout)
+        r.raise_for_status()
+        text = _THINK.sub("", r.json().get("message", {}).get("content", ""))
+        on_delta(text)
+        return ModelResponse(text=text, provider=self.name, model=self.model, meta={"streamed": False})
+

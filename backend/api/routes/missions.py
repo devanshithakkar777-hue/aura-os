@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Request
 import json
 
 from fastapi.responses import FileResponse, PlainTextResponse
+from pydantic import BaseModel, Field
 
 from backend.missions.engine import MissionError
 from backend.missions.models import EventOut, MissionIn, MissionOut
@@ -37,6 +38,13 @@ def create_mission(body: MissionIn, request: Request):
     return _run(lambda: _engine(request).create(body, workspace_id=ws))
 
 
+@router.get("/contract-templates")
+def contract_templates():
+    """What each kind of mission is checked against before it can be 'completed'."""
+    from backend.missions.planner import contract_templates as t
+    return t()
+
+
 @router.get("/{mission_id}", response_model=MissionOut)
 def get_mission(mission_id: str, request: Request):
     m = _engine(request).get(mission_id)
@@ -53,6 +61,17 @@ def mission_events(mission_id: str, request: Request):
 @router.post("/{mission_id}/cancel", response_model=MissionOut)
 def cancel_mission(mission_id: str, request: Request):
     return _run(lambda: _engine(request).cancel(mission_id))
+
+
+class SteerIn(BaseModel):
+    instruction: str = Field(min_length=1, max_length=1000)
+    attachment_ids: list[str] = Field(default_factory=list, max_length=5)
+
+
+@router.post("/{mission_id}/steer", response_model=MissionOut)
+def steer_mission(mission_id: str, body: SteerIn, request: Request):
+    """Live steering: add an instruction (and files) while a mission runs, or revise a finished one."""
+    return _run(lambda: _engine(request).steer(mission_id, body.instruction, body.attachment_ids))
 
 
 @router.post("/{mission_id}/retry", response_model=MissionOut)

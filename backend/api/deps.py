@@ -54,6 +54,16 @@ class Container:
     updates: UpdateService
     recorder: SkillRecorder | None = None
     watch: Watcher | None = None
+    desktop: "DesktopRegistry | None" = None
+    attachments: "AttachmentStore | None" = None
+    evidence: "EvidenceStore | None" = None   # shared Evidence & Source layer (research, market, samarthya)
+    consent: "ConsentStore | None" = None     # shared consent model
+    evals: "EvalStore | None" = None          # eval history for the dashboard
+    catalogue: "ApiCatalogue | None" = None   # Integration Marketplace discovery catalogue (public-apis)
+    focus: "FocusService | None" = None       # ADHD-friendly focus kit
+    timemachine: "TimeMachine | None" = None  # undo for file changes
+    offline: "OfflineStatus | None" = None    # offline-first badge
+    integrations: "IntegrationRegistry | None" = None  # Integration Gateway on/off switches
 
 
 def build_container(settings: Settings | None = None, router: ModelRouter | None = None,
@@ -85,12 +95,44 @@ def build_container(settings: Settings | None = None, router: ModelRouter | None
     skills = SkillForge(db, missions)
     missions.skill_outcome = skills.record_outcome
     supervisor.world, supervisor.workspaces = world, workspaces
+    supervisor.missions = missions
     supervisor.mission_starter = lambda objective, kind, cid: missions.create(
         MissionIn(objective=objective, kind=kind, conversation_id=cid), workspace_id=workspaces.active_id())
     dream = DreamEngine(db, missions, broker, world)
+    from backend.desktop.launcher import Launcher
+    from backend.desktop.registry import DesktopRegistry
+    desktop = DesktopRegistry(db)
+    supervisor.desktop = Launcher(desktop)
+    from backend.attachments.store import AttachmentStore
+    attachments = AttachmentStore(db, settings.profile_dir / "uploads")
+    supervisor.attachments = attachments
+    from backend.consent import ConsentStore
+    from backend.evals import EvalStore
+    from backend.evidence import EvidenceStore
+    evidence, consent, evals = EvidenceStore(db), ConsentStore(db), EvalStore(db)
+    consent.register_domain("research", export=lambda: evidence.export_scope("research"),
+                            delete=lambda: evidence.delete_scope("research"))
+    from backend.gateway import ApiCatalogue
+    catalogue = ApiCatalogue(db)
+    from backend.focus import FocusService
+    focus = FocusService(db, router)
+    supervisor.register_intent("focus", focus.classify, focus.answer)
+    watcher = Watcher(db, tools, connectors, dream)
+    watcher.focus_active = focus.active
+    watcher.reminders = focus.reminder_candidates
     simulation = SimulationLab(db, registry, router, broker)
+    from backend.timemachine import TimeMachine
+    timemachine = TimeMachine(db, settings.profile_dir / "timemachine")
+    tools.timemachine = timemachine
+    from backend.system.offline import OfflineStatus
+    offline = OfflineStatus(router, connectors.connected)
+    from backend.gateway.registry import IntegrationRegistry
+    integrations = IntegrationRegistry(db, connectors)
+    broker.integration_off = integrations.tool_disabled
+    if hasattr(router, "candidates"):
+        router.cloud_off = lambda: "cloud_models" in integrations.disabled()  # type: ignore[attr-defined]
     return Container(settings, db, registry, router, broker, supervisor, VoiceService(settings), secrets,
                      entitlements, missions, tools, world, skills, studio, workspaces, dream, simulation, connectors,
                      BackupService(db, settings, missions), EncryptionService(db, secrets, missions),
                      UpdateService(db, connectors), SkillRecorder(db, skills, tools, registry, broker),
-                     Watcher(db, tools, connectors, dream))
+                     watcher, desktop, attachments, evidence, consent, evals, catalogue, focus, timemachine, offline, integrations)

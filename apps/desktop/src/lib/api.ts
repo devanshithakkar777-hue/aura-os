@@ -3,7 +3,17 @@ import type {
   Activity, Agent, Approval, ComponentsHealth, Mission, MissionEvent, MissionKind, Overview, Conversation, Memory, Metrics, Policy, Profile, Recommendation, Tool, ConverseResult, Health, Message, ModelStatus, Task, TurnResult, VoiceStatus,
 } from "./types";
 
-export const API_BASE: string = (import.meta.env.VITE_AURA_API as string | undefined) ?? "http://127.0.0.1:8765";
+/** Browser/dev only: `?apiPort=8799` points the UI at a backend on another local port (test runs next to an
+ * installed AURA on 8765). Loopback ports only; the desktop app always uses its own backend. */
+function devPortOverride(): string | null {
+  if (typeof window === "undefined" || "__TAURI_INTERNALS__" in window) return null;
+  const q = new URLSearchParams(window.location.search).get("apiPort") ?? window.sessionStorage.getItem("aura.apiPort");
+  if (!q || !/^\d{2,5}$/.test(q) || Number(q) > 65535) return null;
+  window.sessionStorage.setItem("aura.apiPort", q);
+  return `http://127.0.0.1:${q}`;
+}
+
+export const API_BASE: string = devPortOverride() ?? (import.meta.env.VITE_AURA_API as string | undefined) ?? "http://127.0.0.1:8765";
 /** Versioned API contract (backend mounts every route under /api/v1). */
 export const API_ROOT = `${API_BASE}/api/v1`;
 export const WS_ROOT = API_ROOT.replace(/^http/, "ws");
@@ -51,15 +61,106 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** Files picked, dropped or from a folder (path = folder-relative path when a folder was chosen). */
+export interface PickedFile { file: File; path: string }
+
+export interface Attachment {
+  id: string; conversation_id: string | null; upload_id: string; name: string; rel_path: string; mime: string;
+  kind: string; size: number; status: "ready" | "unsupported" | "error" | "skipped"; detail: string; chars: number;
+}
+export interface UploadResult { upload_id: string; attachments: Attachment[]; summary: Record<string, number> }
+
+async function upload(files: PickedFile[], conversationId?: string | null): Promise<UploadResult> {
+  const form = new FormData();
+  for (const f of files) form.append("files", f.file, f.path || f.file.name);
+  const q = conversationId ? `?conversation_id=${encodeURIComponent(conversationId)}` : "";
+  // no Content-Type header: the browser sets the multipart boundary itself
+  const res = await fetch(`${API_ROOT}/attachments${q}`, { method: "POST", body: form, headers: await authHeaders() });
+  if (!res.ok) throw await toError(res);
+  return res.json() as Promise<UploadResult>;
+}
+
+export interface EvalMetric {
+  history: { value: number; n: number; label: string; at: string }[];
+  live?: { value: number; n: number }; latest: number | null; previous: number | null;
+  trend: "better" | "worse" | "same" | null; higher_is_better?: boolean; error?: string;
+}
+export type EvalDashboard = Record<string, Record<string, EvalMetric>>;
+
+export interface FocusStep { id: string; task_id: string; idx: number; title: string; minutes: number; done: boolean; source: string }
+export interface NextAction {
+  kind: "task" | "mission_approval" | "none"; id?: string; title: string; reason: string;
+  first_step: { id?: string; title: string; minutes: number }; steps_left: number | null; due_date?: string | null;
+}
+export interface FocusSession { id: string; task_id: string | null; step_id: string | null; title: string; minutes: number;
+  started_at: string; ends_at: string; remaining_seconds: number; over: boolean }
+
+export interface DailyBrief { date: string; greeting: string; top_three: NextAction[]; due_this_week: { title: string; due_date: string }[];
+  overdue: number; approvals_waiting: number; missions_running: string[]; missions_finished: { title: string; status: string }[]; note: string }
+
 export const api = {
+  brief: () => req<DailyBrief>("/brief/today"),
+  focusNow: (skip: string[] = [], energy = "normal") =>
+    req<NextAction>(`/focus/now?energy=${energy}${skip.map((s) => `&skip=${encodeURIComponent(s)}`).join("")}`),
+  snoozeTask: (id: string, hours = 3) => req<{ until: string; message: string }>(`/tasks/${id}/snooze`, { method: "POST", body: JSON.stringify({ hours }) }),
+  taskSteps: (id: string) => req<FocusStep[]>(`/tasks/${id}/steps`),
+  breakdown: (id: string, replace = false) => req<FocusStep[]>(`/tasks/${id}/breakdown`, { method: "POST", body: JSON.stringify({ replace }) }),
+  stepDone: (id: string) => req<{ next: FocusStep | null; all_done: boolean; message: string; done: number; total: number }>(`/focus/steps/${id}/done`, { method: "POST" }),
+  focusCurrent: () => req<FocusSession | null>("/focus/current"),
+  focusStart: (minutes: number, task_id?: string, step_id?: string) =>
+    req<FocusSession>("/focus/start", { method: "POST", body: JSON.stringify({ minutes, task_id, step_id }) }),
+  focusEnd: (id: string, outcome: "done" | "more_time" | "smaller" | "stopped") =>
+    req<{ message: string; steps?: FocusStep[] }>(`/focus/${id}/end`, { method: "POST", body: JSON.stringify({ outcome }) }),
+  evalDashboard: () => req<EvalDashboard>("/evals/dashboard"),
+  uploadFiles: upload,
+  deleteAttachment: (id: string) => req<{ ok: boolean }>(`/attachments/${id}`, { method: "DELETE" }),
+  conversationAttachments: (id: string) => req<Attachment[]>(`/conversations/${id}/attachments`),
   health: () => req<Health>("/health"),
   components: () => req<ComponentsHealth>("/health/components"),
   agents: () => req<Agent[]>("/agents"),
   models: () => req<ModelStatus>("/models/status"),
-  chat: (message: string, conversation_id?: string | null, agent_id?: string | null) =>
-    req<TurnResult>("/chat", { method: "POST", body: JSON.stringify({ message, conversation_id, agent_id }) }),
+  chat: (message: string, conversation_id?: string | null, agent_id?: string | null, attachment_ids: string[] = []) =>
+    req<TurnResult>("/chat", { method: "POST", body: JSON.stringify({ message, conversation_id, agent_id, attachment_ids }) }),
+  /** Streaming chat (server-sent events): onStart(streamId), onDelta(text); resolves with the full turn. */
+  chatStream: async (message: string, conversation_id: string | null | undefined, agent_id: string | null | undefined,
+    attachment_ids: string[], onStart: (sid: string) => void, onDelta: (t: string) => void): Promise<TurnResult> => {
+    const res = await fetch(`${API_ROOT}/chat/stream`, {
+      method: "POST", body: JSON.stringify({ message, conversation_id, agent_id, attachment_ids }),
+      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+    });
+    if (!res.ok || !res.body) throw await toError(res);
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i: number;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 2);
+        if (!line.startsWith("data: ")) continue;
+        const ev = JSON.parse(line.slice(6));
+        if (ev.type === "start") onStart(ev.stream_id);
+        else if (ev.type === "delta") onDelta(ev.text);
+        else if (ev.type === "done") return ev.result as TurnResult;
+        else if (ev.type === "error") throw new ApiError(ev.message, 500);
+      }
+    }
+    throw new ApiError("The reply stream ended early", 500);
+  },
+  stopStream: (sid: string) => req<{ ok: boolean }>(`/chat/stream/${sid}/stop`, { method: "POST" }),
   conversations: () => req<Conversation[]>("/conversations"),
   messages: (id: string) => req<Message[]>(`/conversations/${id}/messages`),
+  updateConversation: (id: string, body: { title?: string; pinned?: boolean; archived?: boolean }) =>
+    req<Conversation>(`/conversations/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  archivedConversations: () => req<Conversation[]>("/conversations?archived=true"),
+  regenerate: (id: string) => req<TurnResult>(`/conversations/${id}/regenerate`, { method: "POST" }),
+  editMessage: (id: string, msgId: string, message: string) =>
+    req<TurnResult>(`/conversations/${id}/messages/${msgId}/edit`, { method: "POST", body: JSON.stringify({ message }) }),
+  branch: (id: string, message_id: string) =>
+    req<Conversation>(`/conversations/${id}/branch`, { method: "POST", body: JSON.stringify({ message_id }) }),
   deleteConversation: (id: string) => req<{ ok: boolean }>(`/conversations/${id}`, { method: "DELETE" }),
   tasks: () => req<Task[]>("/tasks"),
   createTask: (title: string, priority: Task["priority"] = "medium") =>
@@ -105,10 +206,21 @@ export const api = {
   missions: (status?: string) => req<Mission[]>(`/missions${status ? `?status=${status}` : ""}`),
   mission: (id: string) => req<Mission>(`/missions/${id}`),
   missionEvents: (id: string) => req<MissionEvent[]>(`/missions/${id}/events`),
-  createMission: (objective: string, kind: MissionKind, require_checkpoint_approval: boolean) =>
-    req<Mission>("/missions", { method: "POST", body: JSON.stringify({ objective, kind, require_checkpoint_approval }) }),
+  createMission: (objective: string, kind: MissionKind, require_checkpoint_approval: boolean, contract: string[] = []) =>
+    req<Mission>("/missions", { method: "POST", body: JSON.stringify({ objective, kind, require_checkpoint_approval, contract }) }),
+  contractTemplates: () => req<Record<string, string[]>>("/missions/contract-templates"),
   cancelMission: (id: string) => req<Mission>(`/missions/${id}/cancel`, { method: "POST" }),
   retryMission: (id: string) => req<Mission>(`/missions/${id}/retry`, { method: "POST" }),
+  steerMission: (id: string, instruction: string, attachment_ids: string[] = []) =>
+    req<Mission>(`/missions/${id}/steer`, { method: "POST", body: JSON.stringify({ instruction, attachment_ids }) }),
+  approvalRules: () => req<ApprovalRule[]>("/approvals/rules"),
+  setApprovalRules: (rules: Record<string, string>) =>
+    req<ApprovalRule[]>("/approvals/rules", { method: "PUT", body: JSON.stringify({ rules }) }),
+  offline: () => req<OfflineReport>("/system/offline"),
+  integrations: () => req<Integration[]>("/integrations"),
+  setIntegration: (id: string, enabled: boolean) => req<Integration>(`/integrations/${id}`, { method: "PATCH", body: JSON.stringify({ enabled }) }),
+  undoPreview: (id: string) => req<UndoPreview>(`/missions/${id}/undo/preview`),
+  undoMission: (id: string) => req<UndoResult>(`/missions/${id}/undo`, { method: "POST" }),
   missionFile: async (id: string, name: string): Promise<string> => {
     const res = await fetch(`${API_ROOT}/missions/${id}/files/${encodeURIComponent(name)}`, { headers: await authHeaders() });
     if (!res.ok) throw await toError(res);
@@ -237,7 +349,15 @@ export interface WatchStatus {
 }
 
 export interface ModelRouting {
-  routing: { local_model: string; cloud: string; cloud_for: "hard" | "all" | "fallback"; share_context: boolean; models: Record<string, string>; num_ctx: number };
+  routing: { local_model: string; cloud: string; cloud_for: "hard" | "all" | "fallback"; share_context: boolean; models: Record<string, string>; num_ctx: number; gateway_url?: string };
   default_local_model: string; free_tier_notice: string;
-  providers: { id: string; label: string; model: string; default_model: string; key_set: boolean; cooling_down: boolean; free: boolean; key_url: string; note: string; secret: string }[];
+  providers: { id: string; label: string; model: string; default_model: string; key_set: boolean; cooling_down: boolean; free: boolean; key_url: string; note: string; secret: string; base_url?: string }[];
 }
+
+export interface TmChange { id: string; tool: string; action: "created" | "modified" | "deleted"; path: string; undone_at: string | null; created_at: string }
+export interface NotUndoable { tool: string; at: string; note: string }
+export interface UndoPreview { mission_id: string; changes: TmChange[]; not_undoable: NotUndoable[]; conflicts: string[] }
+export interface UndoResult { undone: number; failed: { id: string; path?: string; error?: string }[]; not_undoable: NotUndoable[] }
+export interface ApprovalRule { action_class: string; label: string; rule: "ask" | "auto" | "block"; options: string[]; tools: string[] }
+export interface OfflineReport { online: boolean; summary: string; working: number; total: number; features: { id: string; label: string; works: boolean; reason: string; needs_internet: boolean }[] }
+export interface Integration { id: string; label: string; tools: string[]; enabled: boolean; connected: boolean | null; health: string }

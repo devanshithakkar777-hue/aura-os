@@ -10,10 +10,13 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from backend.agents.base import AgentProfile
-from backend.approvals.policies import Permission, get_policy
+import json
+
+from backend.approvals.policies import ACTION_CLASSES, RELAXABLE, Permission, action_class, get_policy
 from backend.memory.store import Database, new_id, now_iso
 
 EXECUTION_NOTE = "Decision recorded."
+RULES_KEY = "approval_rules"
 
 
 class ApprovalError(ValueError):
@@ -36,6 +39,31 @@ class ApprovalBroker:
         self.listeners: list = []  # called after every decision (desktop, voice, expiry)
         self.executor = None  # ToolService.execute_approved: runs approved local tools
         self.connected = lambda tool: False  # ConnectorService.tool_ready: account connections you made
+        self.integration_off = lambda tool: None  # IntegrationRegistry.tool_disabled: integrations you turned off
+
+    # ---- rules by action type (only the desktop UI can change these; agents cannot) ------
+    def rules(self) -> dict[str, str]:
+        row = self.db._one("SELECT value FROM profile WHERE key = ?", (RULES_KEY,))
+        saved = json.loads(row["value"]) if row else {}
+        return {c: saved.get(c, "ask") for c in ACTION_CLASSES}
+
+    def set_rules(self, rules: dict[str, str], actor: str = "you") -> dict[str, str]:
+        current = self.rules()
+        for c, v in rules.items():
+            if c not in ACTION_CLASSES or v not in ("ask", "auto", "block"):
+                raise ValueError(f"unknown rule {c}={v}")
+            if v == "auto" and c not in RELAXABLE:
+                raise ValueError(f"{c} actions always need your approval")
+            if c == "checkpoint" and v == "block":
+                raise ValueError("mission checkpoints cannot be blocked; cancel the mission instead")
+            current[c] = v
+        with self.db.connect() as conn:
+            conn.execute("INSERT INTO profile (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE "
+                         "SET value = excluded.value, updated_at = excluded.updated_at",
+                         (RULES_KEY, json.dumps(current), now_iso()))
+        self.db.log_activity("approvals.rules", "Approval rules by action type updated", agent_id="security",
+                             detail={"rules": current, "by": actor})
+        return current
 
     def evaluate(self, agent: AgentProfile, tool: str) -> Evaluation:
         policy = get_policy(tool)
@@ -43,6 +71,16 @@ class ApprovalBroker:
         if not scoped:
             return Evaluation(tool, policy.permission, False, "denied",
                               f"{agent.name} is not permitted to use {tool}")
+        off = self.integration_off(tool)
+        if off:
+            return Evaluation(tool, policy.permission, True, "denied", f"you turned off the {off} integration")
+        cls = action_class(tool)
+        rule = self.rules()[cls]
+        if rule == "block":
+            return Evaluation(tool, policy.permission, True, "denied", f"you blocked {cls} actions")
+        if (rule == "auto" and cls in RELAXABLE and policy.permission is Permission.APPROVAL
+                and policy.risk != "high"):
+            return Evaluation(tool, policy.permission, True, "auto", f"you allow {cls} actions without asking")
         if policy.permission is Permission.AUTOMATIC:
             return Evaluation(tool, policy.permission, True, "auto", "automatic and scoped")
         if policy.permission is Permission.CONNECTION:

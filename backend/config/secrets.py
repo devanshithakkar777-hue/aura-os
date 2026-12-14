@@ -8,6 +8,7 @@ import os
 log = logging.getLogger("aura.secrets")
 SERVICE = "AURA"
 ALLOWED = {"ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY",
+           "LOCAL_GATEWAY_API_KEY",
            "GITHUB_TOKEN", "EMAIL_APP_PASSWORD", "DB_KEY"}
 
 

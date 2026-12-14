@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class Out(BaseModel):
@@ -51,6 +51,9 @@ class ConversationOut(Out):
     updated_at: str
     message_count: int = 0
     workspace_id: str | None = None
+    pinned: bool = False
+    archived: bool = False
+    branched_from: str | None = None
 
 
 class TaskOut(Out):
@@ -84,6 +87,15 @@ class ApprovalOut(Out):
     execution_status: Literal["not_executed", "succeeded", "failed", "not_executable"] = "not_executed"
     result: dict[str, Any] = Field(default_factory=dict)
     executed_at: str | None = None
+    action_class: str = ""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _class(cls, data: Any) -> Any:
+        if isinstance(data, dict) and not data.get("action_class") and data.get("tool"):
+            from backend.approvals.policies import action_class
+            data = {**data, "action_class": action_class(data["tool"])}
+        return data
 
 
 class ActivityOut(Out):

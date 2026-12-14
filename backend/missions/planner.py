@@ -122,9 +122,45 @@ def default_acceptance(plan: MissionPlan) -> list[Criterion]:
         if c.get("max_chars"):
             crit.append(Criterion(id="c5", description=f"The final deliverable respects your length ({c['note']})",
                                   check="max_length", step=last, value=int(c["max_chars"])))
+        crit.append(Criterion(id="c7", description="The final deliverable has no placeholders (TODO, [insert ...], "
+                              "lorem ipsum)", check="no_placeholders", step=last))
     if any(s.kind == "approval" for s in plan.steps):
         crit.append(Criterion(id="c4", description="You approved the checkpoint", check="approval_obtained"))
     return crit
+
+
+# Outcome Contract templates by mission kind: extra evidence checks on the final deliverable.
+KIND_CONTRACTS = {
+    "plan": lambda last: Criterion(id="k1", description="The plan is broken into at least 3 concrete steps",
+                                   check="list_items", step=last, value=3),
+    "analyze": lambda last: Criterion(id="k1", description="The analysis lists at least 2 findings or options",
+                                      check="list_items", step=last, value=2),
+}
+
+
+def contract_criteria(plan: MissionPlan, kind: str, must_include: list[str]) -> list[Criterion]:
+    """Kind template plus your own 'must include' phrases, all checked on the final deliverable."""
+    last = final_step(plan)
+    if not last:
+        return []
+    have = {c.id for c in plan.acceptance}
+    out = [KIND_CONTRACTS[kind](last)] if kind in KIND_CONTRACTS and "k1" not in have else []
+    for i, phrase in enumerate(must_include, 1):
+        out.append(Criterion(id=f"u{i}", description=f"You asked for it to include: {phrase}",
+                             check="artifact_contains", step=last, value=phrase))
+    return out
+
+
+def contract_templates() -> dict[str, list[str]]:
+    """What each kind of mission is checked against (shown before you start one)."""
+    base = ["Every planned step finished", "The final deliverable was written to a file",
+            "The final deliverable is substantive", "No placeholders in the final deliverable"]
+    out = {k: base + [KIND_CONTRACTS[k](1).description] for k in KIND_CONTRACTS}
+    out["research"] = base + ["Enough verified sources", "No fabricated citation marked verified",
+                              "Research quality audit passed"]
+    out["build"] = base + ["Website checks passed (links, phone and laptop layout)", "Owner approval before packaging"]
+    out["general"] = base
+    return out
 
 
 def _with_checkpoint(steps: list[PlannedStep], checkpoint: bool) -> list[PlannedStep]:
@@ -248,7 +284,7 @@ def website_plan(objective: str, checkpoint: bool) -> MissionPlan:
     steps.append(PlannedStep(title="Save the website files", agent_id="developer", kind="tool", tool="site.build",
                              arguments={"from_step": build_idx}))
     steps.append(PlannedStep(title="Test links and phone/laptop layout with screenshots", agent_id="developer",
-                             kind="tool", tool="site.check", arguments={}))
+                             kind="tool", tool="site.check", arguments={}, repair_from=build_idx, max_repairs=2))
     steps.append(PlannedStep(title="Owner approval: the owner saw the preview and agreed to its use",
                              agent_id="executive", kind="approval",
                              instructions="Approve only after the business owner has seen the preview and agreed. "
@@ -267,10 +303,177 @@ def website_plan(objective: str, checkpoint: bool) -> MissionPlan:
     return plan
 
 
+ACADEMIC_RE = re.compile(r"\b(?:literature review|systematic review|scoping review|state of the art|related work|"
+                         r"scholarly (?:sources|papers|articles|literature)|peer[- ]reviewed (?:sources|papers|articles|literature)|"
+                         r"academic (?:papers|sources|literature)|(?:real|verified) (?:sources|papers|references|citations)|"
+                         r"(?:papers|sources|references|citations) in (?:APA|IEEE|Harvard)|journal articles)\b", re.I)
+
+RESEARCH_DRAFT = """Write the literature review using ONLY the sources listed in the discovery step. Cite every
+factual claim with its source id in square brackets, like [S3] or [S2, S7]. Never cite anything else, never invent
+authors, years, titles or DOIs, and do NOT write a reference list (AURA adds the verified one). AURA read abstracts,
+not full texts: say "the abstract reports" where that matters. Use these sections as Markdown headings:
+Research question; Executive summary; Scope and methodology; Search strategy; Literature review; Thematic findings;
+Comparative analysis; Research gaps; Limitations; Conclusion. If the discovery step says the literature is limited,
+say so plainly instead of padding."""
+
+
+RESEARCH_REVISE = """REVISE the literature review from the draft step using the audit findings above. Return the
+COMPLETE review (all sections, not a list of changes). Give every factual claim a citation to one of the verified
+source ids, like [S3], or delete the claim. Discuss every verified source the audit lists as uncited where it is
+relevant. Include every section listed in the draft instructions, including Conclusion. Never cite anything else
+and do not write a reference list. If the audit says no revision is needed, return the draft unchanged."""
+
+
+def is_academic_research(objective: str) -> bool:
+    return bool(ACADEMIC_RE.search(objective))
+
+
+def research_plan(objective: str, checkpoint: bool) -> MissionPlan:
+    """Academic research: retrieval first, then a draft that may only cite retrieved sources, then an audit
+    that rejects anything else. The model never supplies a reference on its own."""
+    from backend.models.quality import is_sensitive
+    from backend.research.pipeline import parse_scope
+
+    scope = parse_scope(objective)
+    steps: list[PlannedStep] = []
+    if is_sensitive(objective):
+        steps.append(PlannedStep(title="Approve sending search terms to scholarly databases", agent_id="executive",
+                                 kind="approval", instructions="This objective looks sensitive. Only the search "
+                                 "terms would be sent to Crossref, OpenAlex, Semantic Scholar and arXiv."))
+    steps.append(PlannedStep(title="Search scholarly databases and verify every source", agent_id="research",
+                             kind="tool", tool="research.discover",
+                             arguments={"question": objective[:600]}))
+    if checkpoint:
+        steps.append(PlannedStep(title="Checkpoint: review the verified sources before drafting",
+                                 agent_id="executive", kind="approval",
+                                 instructions="Check research/sources.json and the source list."))
+    steps.append(PlannedStep(title="Draft the literature review citing only verified sources", agent_id="research",
+                             kind="draft", instructions=RESEARCH_DRAFT))
+    draft_idx = len(steps)
+    steps.append(PlannedStep(title="Check the draft: uncited claims, unused sources, missing sections",
+                             agent_id="research", kind="tool", tool="research.audit",
+                             arguments={"from_step": draft_idx, "final": False}))
+    steps.append(PlannedStep(title="Revise the review to fix every audit finding", agent_id="research",
+                             kind="draft", instructions=RESEARCH_REVISE))
+    revise_idx = len(steps)
+    steps.append(PlannedStep(title="Audit every citation and claim against the evidence", agent_id="research",
+                             kind="tool", tool="research.audit", arguments={"from_step": revise_idx}))
+    plan = MissionPlan(title=_title(objective), steps=steps, planner="research-pipeline",
+                       assumptions=[f"Years {scope.year_from or 'any'}-{scope.year_to or 'any'}, target "
+                                    f"{scope.target} sources, {scope.style.upper()} style.",
+                                    "Only search terms leave this computer. Abstracts are read, not full texts."])
+    plan.acceptance = default_acceptance(plan)
+    plan.acceptance += [
+        Criterion(id="r1", description=f"At least {scope.target} usable sources were found and verified",
+                  check="research_min_sources", value=scope.target),
+        Criterion(id="r2", description="No citation outside the verified sources survived the audit",
+                  check="research_audit_passed"),
+        Criterion(id="r3", description="Claims are cited, the verified sources are used and every section is there",
+                  check="research_quality_passed"),
+    ]
+    return plan
+
+
 def make_plan(router, registry: AgentRegistry, objective: str, kind: str, checkpoint: bool) -> MissionPlan:
     if is_website_mission(objective):
         return website_plan(objective, checkpoint)
+    if kind in ("build", "general", "create") and is_product_site(objective):
+        return landing_plan(objective, checkpoint)
+    if kind in ("research", "general") and is_academic_research(objective):
+        return research_plan(objective, checkpoint)
     if kind == "general":
         kind = infer_kind(objective)
     return model_plan(router, registry, objective, kind, checkpoint) or \
         template_plan(registry, objective, kind, checkpoint)
+
+
+# ---- Creation Studio: real files for "as a Word document / spreadsheet / slides" ---------------
+FORMATS = [
+    ("slides.create", re.compile(r"\b(?:power ?point|pptx|slides?|slide deck|deck|presentation)\b", re.I),
+     "Write it as Markdown slides: a '# Deck title' line, then each slide as '## Slide title' with 2 to 6 "
+     "short '- ' bullets (under 160 characters each) and optional '> ' speaker notes. Every slide needs content."),
+    ("sheet.create", re.compile(r"\b(?:excel|xlsx|spreadsheet|workbook|google sheet)\b", re.I),
+     "Write it as Markdown tables, one per sheet, each under a '## Sheet name' heading. The first row is the "
+     "header. Put formulas in cells as Excel formulas starting with '=' (for example =SUM(B2:B6)); only use "
+     "cells that exist in the same table, and never sum text cells."),
+    ("doc.create", re.compile(r"\b(?:word document|word doc|docx|\.doc\b|as a document|ms word)\b", re.I),
+     "Write it as a Markdown document: '# Title', then '## ' sections, each with real content (paragraphs, "
+     "'- ' bullets or Markdown tables). No placeholders."),
+]
+
+
+def add_file_step(plan: MissionPlan, objective: str) -> MissionPlan:
+    """If you asked for a Word, Excel or PowerPoint file, the final draft is written in the matching
+    Markdown shape and a tool step turns it into the file and checks it; a failed check sends the
+    draft back for repair (at most twice)."""
+    last = final_step(plan)
+    if not last or any(st.tool in {f[0] for f in FORMATS} for st in plan.steps):
+        return plan
+    hit = next((f for f in FORMATS if f[1].search(objective)), None)
+    if not hit:
+        return plan
+    tool, _, shape = hit
+    steps = list(plan.steps)
+    fin = steps[last - 1]
+    steps[last - 1] = fin.model_copy(update={"instructions": (fin.instructions + "\n" + shape).strip()[:2000]})
+    agent = "developer" if tool == "sheet.create" and fin.agent_id == "developer" else "executive"
+    file_step = PlannedStep(title={"slides.create": "Make the PowerPoint deck and check every slide",
+                                   "sheet.create": "Make the Excel workbook and check every formula",
+                                   "doc.create": "Make the Word document and check it"}[tool],
+                            agent_id=agent, kind="tool", tool=tool,
+                            arguments={"from_step": last, "name": plan.title[:60]},
+                            repair_from=last, max_repairs=2)
+    verify_at = len(steps) - 1 if steps[-1].kind == "verify" else len(steps)
+    steps.insert(verify_at, file_step)
+    new = plan.model_copy(update={"steps": steps})
+    new.acceptance = [*plan.acceptance, Criterion(id="f1", description="The file was made and passed its checks",
+                                                  check="tool_passed", step=verify_at + 1)]
+    return new
+
+# ---- Website builder playbook for products (SaaS landing page, portfolio) ------------------------
+BUILD_LANDING = """Output ONE complete HTML document inside a ```html code block and nothing else.
+Rules: inline <style> only; no JavaScript; no external fonts, images or stylesheets (use colour, gradients,
+CSS shapes or emoji). Mobile-first and responsive: <meta name="viewport" content="width=device-width,
+initial-scale=1">, max-width containers, nothing wider than the screen, text at least 14px, a <title>.
+Sections with ids: hero (product name, one-line value proposition, a primary call-to-action link to #pricing
+or #contact), features (3 to 6), how-it-works, pricing (or 'Free while in beta'), faq, contact (a mailto: link
+only if the brief gives an address, otherwise say how to get in touch). A top nav linking to the sections.
+Every in-page link must point to an id that exists. Use only facts from the brief; never invent customers,
+testimonials, numbers or awards. No forms. No placeholders like TODO or lorem ipsum."""
+
+PRODUCT_SITE_RE = re.compile(r"\b(?:landing page|web ?site|web ?page|portfolio site|homepage|home page)\b", re.I)
+
+
+def is_product_site(objective: str) -> bool:
+    return bool(PRODUCT_SITE_RE.search(objective)) and not is_website_mission(objective)
+
+
+def landing_plan(objective: str, checkpoint: bool) -> MissionPlan:
+    """Brief -> build -> save -> check links and phone/laptop layout (repairs the build on failure) ->
+    package. AURA never publishes: you get a preview and a zip."""
+    steps = [PlannedStep(title="Product brief: audience, value proposition, sections and tone", agent_id="founder",
+                         kind="analyse", instructions="Short brief from the objective only. List the sections, the "
+                         "one-line value proposition and every fact that is known. Mark anything unknown as unknown; "
+                         "never invent customers, prices or numbers.")]
+    if checkpoint:
+        steps.append(PlannedStep(title="Checkpoint: confirm the brief before building", agent_id="executive",
+                                 kind="approval", instructions="Check the brief."))
+    steps.append(PlannedStep(title="Build the complete page", agent_id="developer", kind="draft",
+                             instructions=BUILD_LANDING))
+    build_idx = len(steps)
+    steps.append(PlannedStep(title="Save the website files", agent_id="developer", kind="tool", tool="site.build",
+                             arguments={"from_step": build_idx}))
+    steps.append(PlannedStep(title="Test links and phone/laptop layout with screenshots", agent_id="developer",
+                             kind="tool", tool="site.check", arguments={}, repair_from=build_idx, max_repairs=2))
+    steps.append(PlannedStep(title="Your review: look at the preview before it is packaged", agent_id="executive",
+                             kind="approval", instructions="Open the preview on the Missions page. Approve to get "
+                             "the zip, or tell the mission what to change."))
+    steps.append(PlannedStep(title="Package the site for you to publish", agent_id="developer", kind="tool",
+                             tool="site.package", arguments={}))
+    plan = MissionPlan(title=_title(objective), steps=steps, planner="landing-template",
+                       assumptions=["AURA does not publish anything; you get a preview and a zip to deploy yourself."])
+    plan.acceptance = default_acceptance(plan)
+    check_idx = next(i for i, st in enumerate(plan.steps, 1) if st.tool == "site.check")
+    plan.acceptance.append(Criterion(id="c6", description="The website passed link and phone/laptop layout checks",
+                                     check="step_done", step=check_idx))
+    return plan

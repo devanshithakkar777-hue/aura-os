@@ -67,6 +67,10 @@ export function Models() {
                 value={keys[p.secret] ?? ""} onChange={(e) => setKeys({ ...keys, [p.secret]: e.target.value })} />
               <button className="btn" onClick={() => void saveKey(p.secret)}>Save</button>
             </div>
+            {p.base_url !== undefined && (
+              <input className="input mt-1 w-full" placeholder="Gateway address on this PC, e.g. http://127.0.0.1:3001/v1" defaultValue={r.gateway_url ?? p.base_url}
+                onBlur={(e) => e.target.value.trim() !== (r.gateway_url ?? p.base_url) && void save({ gateway_url: e.target.value.trim() })} />
+            )}
             <input className="input mt-1 w-full" placeholder={`Model (default ${p.default_model})`} defaultValue={r.models[p.id] ?? ""}
               onBlur={(e) => (e.target.value.trim() || undefined) !== r.models[p.id] && void save({ models: { ...r.models, ...(e.target.value.trim() ? { [p.id]: e.target.value.trim() } : {}) } })} />
           </div>

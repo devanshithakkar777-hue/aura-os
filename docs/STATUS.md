@@ -1,3 +1,5 @@
+> **This file describes the v0.1 checkpoint and is kept for history.** Current status: `docs/MASTER_ROADMAP.md` and `docs/CAPABILITY_MATRIX.md`.
+
 # AURA v0.1 checkpoint — milestone report
 
 Date: 2026-12-07. Built in a Linux cloud workspace, not on the target Windows laptop.

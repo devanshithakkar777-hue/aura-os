@@ -92,11 +92,43 @@ class Database:
     def get_conversation(self, conv_id: str) -> dict[str, Any] | None:
         return self._one("SELECT * FROM conversations WHERE id = ?", (conv_id,))
 
-    def list_conversations(self, limit: int = 50, workspace_id: str | None = None) -> list[dict[str, Any]]:
-        where, params = ("WHERE c.workspace_id = ? ", (workspace_id,)) if workspace_id else ("", ())
+    def list_conversations(self, limit: int = 50, workspace_id: str | None = None,
+                           archived: bool = False) -> list[dict[str, Any]]:
+        where, params = "WHERE c.archived = ? ", [1 if archived else 0]
+        if workspace_id:
+            where += "AND c.workspace_id = ? "
+            params.append(workspace_id)
         return self._all(
             "SELECT c.*, (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count "
-            f"FROM conversations c {where}ORDER BY updated_at DESC LIMIT ?", (*params, limit))
+            f"FROM conversations c {where}ORDER BY c.pinned DESC, updated_at DESC LIMIT ?", (*params, limit))
+
+    def set_conversation_flags(self, conv_id: str, **flags: Any) -> None:
+        ok = {k: int(bool(v)) for k, v in flags.items() if k in ("pinned", "archived") and v is not None}
+        if ok:
+            self._update("conversations", conv_id, ok)
+
+    def delete_messages_from(self, conv_id: str, message_id: str) -> int:
+        """Remove a message and everything after it in its conversation (edit / regenerate)."""
+        with self.connect() as conn:
+            row = conn.execute("SELECT rowid FROM messages WHERE id = ? AND conversation_id = ?",
+                               (message_id, conv_id)).fetchone()
+            if not row:
+                return 0
+            return conn.execute("DELETE FROM messages WHERE conversation_id = ? AND rowid >= ?",
+                                (conv_id, row[0])).rowcount
+
+    def branch_conversation(self, conv_id: str, upto_message_id: str) -> dict[str, Any] | None:
+        """A new conversation with the messages up to and including one message; the original stays as is."""
+        src = self.get_conversation(conv_id)
+        msgs = self.list_messages(conv_id, limit=5000)
+        idx = next((i for i, m in enumerate(msgs) if m["id"] == upto_message_id), None)
+        if not src or idx is None:
+            return None
+        new = self.create_conversation(f"{src['title'][:100]} (branch)", src.get("workspace_id"))
+        self._update("conversations", new["id"], {"branched_from": conv_id})
+        for m in msgs[: idx + 1]:
+            self._insert("messages", {**m, "id": new_id("msg"), "conversation_id": new["id"]})
+        return self.get_conversation(new["id"])
 
     def rename_conversation(self, conv_id: str, title: str) -> None:
         self._update("conversations", conv_id, {"title": title[:120], "updated_at": now_iso()})

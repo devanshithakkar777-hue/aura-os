@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api } from "./api";
+import { api, type Attachment, type PickedFile } from "./api";
 import type {
   Activity, Agent, Approval, CoreState, ConverseResult, Dashboard, Health, Message, Metrics, Mission, MissionKind, ModelStatus, Overview, Route, Screen, Suggestion, Task, TurnResult, VoiceStatus, WorkspaceT,
 } from "./types";
@@ -49,6 +49,12 @@ function useAuraState() {
   const [conversationId, setConversationId] = useState<string | null>(localStorage.getItem("aura.conversation"));
   const [coreState, setCoreState] = useState<CoreState>("idle");
   const [notice, setNotice] = useState<string | null>(null);
+  // files attached to the next message (uploaded and processed on this PC as soon as you add them)
+  const [pending, setPending] = useState<Attachment[]>([]);
+  const [streaming, setStreaming] = useState<{ sid: string | null; user: string; text: string } | null>(null);
+  const streamingRef = useRef(streaming);
+  streamingRef.current = streaming;
+  const [uploading, setUploading] = useState(0);
   const [route, setRoute] = useState<Route | null>(null);
   const [dashboard, setDashboard] = useState<Dashboard>("command");
   const [selectedAgent, setSelectedAgent] = useState<string | null>(null);
@@ -99,7 +105,7 @@ function useAuraState() {
       seenApprovals.current = new Set(a.map((x) => x.id));
       if (seenSuggestions.current) {
         const alert = sg.find((x) => !seenSuggestions.current!.has(x.id) && (x.action as { notify?: boolean }).notify);
-        if (alert) void notify("AURA noticed something", alert.title.slice(0, 140));
+        if (alert) void notify(alert.kind === "reminder" ? "A gentle nudge from AURA" : "AURA noticed something", alert.title.slice(0, 140));
       }
       seenSuggestions.current = new Set(sg.map((x) => x.id));
       setOnline(true);
@@ -168,15 +174,43 @@ function useAuraState() {
     wakeAvailable: Boolean(voiceStatus?.wake_word),
   });
 
+  const attach = useCallback(async (files: PickedFile[]) => {
+    if (!files.length) return;
+    setUploading((n) => n + files.length);
+    try {
+      const r = await api.uploadFiles(files, convRef.current);
+      setPending((p) => [...p, ...r.attachments]);
+      const bad = r.attachments.length - (r.summary.ready ?? 0);
+      if (bad) setNotice(`${bad} of ${r.attachments.length} file(s) can't be read; hover a chip to see why.`);
+    } catch (err) {
+      setNotice((err as Error).message);
+    } finally {
+      setUploading((n) => Math.max(0, n - files.length));
+    }
+  }, []);
+
+  const removeAttachment = useCallback(async (id: string) => {
+    setPending((p) => p.filter((x) => x.id !== id));
+    try { await api.deleteAttachment(id); } catch { /* already gone */ }
+  }, []);
+
   const sendText = useCallback(async (text: string, agentId?: string | null) => {
-    const msg = text.trim();
+    const files = pending.filter((x) => x.status === "ready").map((x) => x.id);
+    const msg = text.trim() || (files.length ? "Please look at the attached file(s)." : "");
     if (!msg) return;
     voice.stopSpeaking();
     setCoreState("thinking");
     setNotice(null);
     try {
       setChatOpen(true);  // show the conversation as soon as you send, so the reply is visible
-      const r = await api.chat(msg, convRef.current, agentId ?? null);
+      setStreaming({ sid: null, user: msg, text: "" });
+      let r: TurnResult;
+      try {
+        r = await api.chatStream(msg, convRef.current, agentId ?? null, files,
+          (sid) => setStreaming((s) => (s ? { ...s, sid } : s)),
+          (t) => setStreaming((s) => (s ? { ...s, text: s.text + t } : s)));
+      } finally { setStreaming(null); }
+      setPending([]);
       applyTurn(r);
       if (settings.speakTypedReplies) await voice.speak(r.speak_text, r.language);
       else setCoreState((s) => (s === "thinking" ? "idle" : s));
@@ -184,7 +218,12 @@ function useAuraState() {
       flash("error", 4000);
       setNotice((err as Error).message);
     }
-  }, [applyTurn, settings.speakTypedReplies, voice]);
+  }, [applyTurn, settings.speakTypedReplies, voice, pending]);
+
+  const stopReply = useCallback(() => {
+    const sid = streamingRef.current?.sid;
+    if (sid) void api.stopStream(sid).catch(() => undefined);
+  }, []);
 
   const newConversation = () => { setConversationId(null); setMessages([]); setRoute(null); };
   const openConversation = async (id: string) => { setConversationId(id); setMessages(await api.messages(id)); setChatOpen(true); };
@@ -215,8 +254,8 @@ function useAuraState() {
     return () => window.clearInterval(id);
   }, [missionRunning]);
 
-  const startMission = async (objective: string, kind: MissionKind, checkpoint: boolean) => {
-    const m = await api.createMission(objective, kind, checkpoint);
+  const startMission = async (objective: string, kind: MissionKind, checkpoint: boolean, contract: string[] = []) => {
+    const m = await api.createMission(objective, kind, checkpoint, contract);
     setComposer(null);
     setFocusMission(m.id);
     flash("executing", 1500);
@@ -264,6 +303,7 @@ function useAuraState() {
     online, health, models, voiceStatus, agents, tasks, approvals, activity, messages, conversationId, coreState,
     notice, setNotice, route, dashboard, setDashboard, selectedAgent, setSelectedAgent, chatOpen, setChatOpen,
     settingsOpen, setSettingsOpen, settings, setSettings, levelRef, voice, sendText, newConversation,
+    pending, uploading, attach, removeAttachment, streaming, stopReply,
     openConversation, decide, refresh, halted, emergencyStop, resume, screen, setScreen, onboarded, setOnboarded,
     missions, overview, metrics, composer, setComposer, startMission, focusMission, setFocusMission, missionRunning,
     workspaces, activeWorkspace, switchWorkspace, suggestions, decideSuggestion, reloadAgents,

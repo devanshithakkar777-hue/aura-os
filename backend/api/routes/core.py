@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Any
 
 from backend.overview import OverviewOut, build as build_overview
 
@@ -94,9 +95,61 @@ def chat(turn: TurnInput, request: Request):
     return ct.supervisor.handle(turn)
 
 
+_STREAMS: dict[str, Any] = {}
+
+
+@router.post("/chat/stream")
+def chat_stream(turn: TurnInput, request: Request):
+    """Server-sent events: {"type":"start","stream_id"}, {"type":"delta","text"} ..., then
+    {"type":"done","result":TurnResult} or {"type":"error","message"}. POST /chat/stream/{id}/stop stops it."""
+    import json as _json
+    import queue
+    import threading
+
+    from fastapi.responses import StreamingResponse
+
+    from backend.memory.store import new_id
+    ct = c(request)
+    if turn.conversation_id and not ct.db.get_conversation(turn.conversation_id):
+        raise HTTPException(404, "conversation not found")
+    sid, stop, q = new_id("str"), threading.Event(), queue.Queue()
+    _STREAMS[sid] = stop
+
+    def work() -> None:
+        try:
+            r = ct.supervisor.handle(turn, on_delta=lambda t: q.put({"type": "delta", "text": t}), stop=stop)
+            q.put({"type": "done", "result": TurnResult.model_validate(r).model_dump(mode="json")})
+        except Exception as exc:  # noqa: BLE001
+            q.put({"type": "error", "message": str(exc)[:300]})
+        finally:
+            q.put(None)
+
+    threading.Thread(target=work, name=f"chat-{sid}", daemon=True).start()
+
+    def events():
+        try:
+            yield f"data: {_json.dumps({'type': 'start', 'stream_id': sid})}\n\n"
+            while (ev := q.get()) is not None:
+                yield f"data: {_json.dumps(ev)}\n\n"
+        finally:
+            _STREAMS.pop(sid, None)
+
+    return StreamingResponse(events(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.post("/chat/stream/{sid}/stop")
+def chat_stream_stop(sid: str):
+    ev = _STREAMS.get(sid)
+    if ev is None:
+        return {"ok": False, "detail": "not streaming"}
+    ev.set()
+    return {"ok": True}
+
+
 @router.get("/conversations", response_model=list[ConversationOut])
-def conversations(request: Request, workspace_id: str | None = None):
-    return c(request).db.list_conversations(workspace_id=workspace_id)
+def conversations(request: Request, workspace_id: str | None = None, archived: bool = False):
+    return c(request).db.list_conversations(workspace_id=workspace_id, archived=archived)
 
 
 @router.get("/conversations/{conv_id}/messages", response_model=list[MessageOut])
@@ -108,21 +161,75 @@ def messages(conv_id: str, request: Request):
 
 
 class Rename(BaseModel):
-    title: str
+    title: str | None = Field(None, min_length=1, max_length=120)
+    pinned: bool | None = None
+    archived: bool | None = None
 
 
 @router.patch("/conversations/{conv_id}", response_model=ConversationOut)
 def rename(conv_id: str, body: Rename, request: Request):
+    """Rename, pin or archive a conversation."""
     ct = c(request)
     if not ct.db.get_conversation(conv_id):
         raise HTTPException(404, "conversation not found")
-    ct.db.rename_conversation(conv_id, body.title)
+    if body.title:
+        ct.db.rename_conversation(conv_id, body.title)
+    ct.db.set_conversation_flags(conv_id, pinned=body.pinned, archived=body.archived)
     return ct.db.get_conversation(conv_id)
+
+
+def _rerun(ct, conv_id: str, from_msg: dict, text: str) -> TurnResult:
+    files = [a["id"] for a in (from_msg.get("meta") or {}).get("attachments", [])]
+    ct.db.delete_messages_from(conv_id, from_msg["id"])
+    return ct.supervisor.handle(TurnInput(message=text, conversation_id=conv_id, attachment_ids=files))
+
+
+@router.post("/conversations/{conv_id}/regenerate", response_model=TurnResult)
+def regenerate(conv_id: str, request: Request):
+    """Ask again: replace the last answer with a new one."""
+    ct = c(request)
+    msgs = ct.db.list_messages(conv_id) if ct.db.get_conversation(conv_id) else None
+    if msgs is None:
+        raise HTTPException(404, "conversation not found")
+    last_user = next((m for m in reversed(msgs) if m["role"] == "user"), None)
+    if last_user is None:
+        raise HTTPException(409, "nothing to regenerate")
+    return _rerun(ct, conv_id, last_user, last_user["content"])
+
+
+class EditIn(BaseModel):
+    message: str = Field(min_length=1, max_length=20000)
+
+
+@router.post("/conversations/{conv_id}/messages/{msg_id}/edit", response_model=TurnResult)
+def edit_message(conv_id: str, msg_id: str, body: EditIn, request: Request):
+    """Edit one of your messages: the conversation continues from the edited message (later turns are
+    replaced). To keep the old path, branch first."""
+    ct = c(request)
+    msg = next((m for m in ct.db.list_messages(conv_id) if m["id"] == msg_id), None)
+    if msg is None or msg["role"] != "user":
+        raise HTTPException(404, "your message was not found in this conversation")
+    return _rerun(ct, conv_id, msg, body.message)
+
+
+class BranchIn(BaseModel):
+    message_id: str
+
+
+@router.post("/conversations/{conv_id}/branch", response_model=ConversationOut)
+def branch(conv_id: str, body: BranchIn, request: Request):
+    """Start a new conversation from any message; the original is left unchanged."""
+    out = c(request).db.branch_conversation(conv_id, body.message_id)
+    if out is None:
+        raise HTTPException(404, "message not found in this conversation")
+    return {**out, "message_count": len(c(request).db.list_messages(out["id"]))}
 
 
 @router.delete("/conversations/{conv_id}")
 def delete_conversation(conv_id: str, request: Request):
     ct = c(request)
+    if ct.attachments is not None:
+        ct.attachments.delete_for_conversation(conv_id)  # your files go with the conversation
     ct.db.delete_conversation(conv_id)
     ct.db.log_activity("conversation.deleted", "You deleted a conversation", detail={"conversation_id": conv_id})
     return {"ok": True}

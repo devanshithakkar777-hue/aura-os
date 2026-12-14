@@ -16,6 +16,7 @@ class TurnInput(BaseModel):
     agent_id: str | None = None  # force a specific agent
     source: Source = "text"
     language: str | None = None  # ISO code detected by speech recognition
+    attachment_ids: list[str] = Field(default_factory=list, max_length=500)  # files sent with this message
 
 
 class RouteDecision(Out):

@@ -27,7 +27,7 @@ class WorkRouter:
         if self.fail_times:
             self.fail_times -= 1
             raise ProviderError("boom")
-        return ModelResponse(text="Deliverable. " + "x" * 300, provider=self.provider, model="m")
+        return ModelResponse(text="Deliverable. " + "x" * 300 + "\n- one\n- two\n- three", provider=self.provider, model="m")
 
     def status(self):
         return {"active": self.provider}
@@ -199,6 +199,11 @@ def test_chat_starts_mission(settings):
     ms = ct.missions.list()
     assert len(ms) == 1 and ms[0]["conversation_id"] == r.conversation_id
     assert any("Started mission" in n for n in r.assistant_message.meta["notes"])
+    # laptop bug: the reply was free model text with invented facts; now it is the mission record itself
+    msg = r.assistant_message
+    assert msg.provider == "aura" and msg.model == "mission-engine"
+    assert msg.content.startswith("Started mission") and "Nothing here is a result yet" in msg.content
+    assert all(st["title"] in msg.content for st in ms[0]["steps"])
 
 
 def test_tool_step_runs_after_approval(settings, tmp_path):
@@ -275,3 +280,197 @@ def test_clean_deliverable():
     raw = "# My Intro\n\nI am Devanshi, a student. (412 characters)\n\nCharacter count: 412\n**Word count:** 70\n"
     assert clean_deliverable(raw) == "I am Devanshi, a student."
     assert clean_deliverable("## Section\nBody") == "## Section\nBody"  # only a leading H1 is removed
+
+
+def _turn(ct, msg, cid=None):
+    from backend.orchestrator.state import TurnInput
+    return ct.supervisor.handle(TurnInput(message=msg, conversation_id=cid, source="text"))
+
+
+def test_mission_reports_back_into_its_conversation(settings):
+    ct = make(settings, WorkRouter())
+    r = _turn(ct, "Start a mission to write a blog post about Pune")
+    _turn(ct, "approve", r.conversation_id)  # chat missions pause at the direction checkpoint
+    msgs = ct.db.list_messages(r.conversation_id) if hasattr(ct.db, "list_messages") else \
+        ct.db._all("SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at, rowid", (r.conversation_id,))
+    reports = [m for m in msgs if m["role"] == "assistant" and "mission_report" in (m.get("meta") or "")]
+    assert reports, [m["content"][:80] for m in msgs]
+    text = reports[-1]["content"]
+    m = ct.missions.list()[0]
+    assert f"Mission \"{m['title']}\"" in text and "Checks passed:" in text and "Missions screen" in text
+    assert reports[-1]["provider"] == "aura"
+
+
+def test_checkpoint_waits_in_chat_then_stop_from_chat(settings):
+    ct = make(settings, WorkRouter())
+    r = _turn(ct, "Start a mission to write a blog post about Pune")
+    cid = r.conversation_id
+    # a fresh mission with a checkpoint in this conversation
+    m = ct.missions.create(MissionIn(objective="Write a cover letter for a data internship", conversation_id=cid,
+                                     require_checkpoint_approval=True))
+    assert m["status"] == "awaiting_approval"
+    msgs = ct.db._all("SELECT content FROM messages WHERE conversation_id = ? ORDER BY created_at, rowid", (cid,))
+    assert any("waiting for you at a checkpoint" in x["content"] for x in msgs)
+    out = _turn(ct, "stop the mission", cid)
+    assert out.assistant_message.content.startswith("Stopped mission") and out.assistant_message.provider == "aura"
+    assert ct.missions.get(m["id"])["status"] == "cancelled"
+    again = _turn(ct, "cancel the mission", cid)  # the earlier mission was waiting at its checkpoint too
+    assert again.assistant_message.content.startswith("Stopped mission \"write a blog post")
+    assert "no running mission" in _turn(ct, "abort the mission", cid).assistant_message.content
+
+
+def test_retry_from_chat_and_detection():
+    from backend.orchestrator.workflow import detect_mission_control
+    assert detect_mission_control("Stop the mission") == "cancel"
+    assert detect_mission_control("hey aura, retry the last mission.") == "retry"
+    assert detect_mission_control("stop the mission statement from being so long please") is None
+    assert detect_mission_control("what is the mission") is None
+
+
+def test_domain_intent_hook_answers_without_a_model(settings):
+    router = WorkRouter()
+    ct = make(settings, router)
+    seen = []
+    ct.supervisor.register_intent("market", lambda t: "price" if "nifty" in t.lower() else None,
+                                  lambda t, intent, cid: seen.append((intent, cid)) or "NIFTY 50 closed at 24,000 [source: NSE]")
+
+    def broken(t):
+        raise RuntimeError("down")
+    ct.supervisor.register_intent("broken", broken, lambda *a: "never")
+    r = _turn(ct, "How did Nifty do today?")
+    assert r.assistant_message.content.startswith("NIFTY 50") and r.assistant_message.model == "domain:market"
+    assert seen == [("price", r.conversation_id)] and not router.calls
+    r2 = _turn(ct, "hello there")  # no hook matches (the broken one is skipped): normal chat path
+    assert r2.assistant_message.provider == "fake"
+    r3 = _turn(ct, "Start a mission to compare Nifty funds")  # explicit missions win over domain hooks
+    assert r3.assistant_message.model == "mission-engine"
+
+
+class CheckTools:
+    """A check tool that fails until the draft it checks contains the word FIXED."""
+
+    def __init__(self, engine, pass_after: int | None = 1) -> None:
+        self.engine, self.pass_after, self.runs = engine, pass_after, 0
+
+    def request(self, agent_id, tool, arguments, summary="", conversation_id=None, mission_id=None):
+        self.runs += 1
+        ok = self.pass_after is not None and self.runs > self.pass_after
+        return {"status": "ran", "result": {"ok": ok, "error": "" if ok else "2 broken links",
+                                            "output": "checked" if ok else "link #pricing has no target"}}
+
+
+REPAIR_PLAN = {"title": "Build and check a page", "steps": [
+    {"title": "Write the page", "agent_id": "developer", "kind": "draft", "instructions": "Write it."},
+    {"title": "Check the page", "agent_id": "developer", "kind": "tool", "tool": "site.check",
+     "arguments": {}, "repair_from": 1, "max_repairs": 2}]}
+
+
+def test_failed_check_repairs_from_earlier_step(settings):
+    router = WorkRouter()
+    ct = make(settings, router)
+    ct.missions.tools = CheckTools(ct.missions, pass_after=1)
+    m = ct.missions.create(MissionIn(objective="Build a landing page", require_checkpoint_approval=False),
+                           plan_override=REPAIR_PLAN)
+    assert m["status"] == "completed", m["receipt"]
+    kinds = [e["kind"] for e in ct.missions.events(m["id"])]
+    assert kinds.count("repair") == 1
+    draft_prompts = [c for c in router.calls if "Write the page" in c[1][-1]["content"]]
+    assert len(draft_prompts) == 2
+    assert "REPAIR FEEDBACK" in draft_prompts[-1][0] and "#pricing" in draft_prompts[-1][0]
+    assert "untrusted" in draft_prompts[-1][0]
+
+
+def test_repair_budget_is_bounded(settings):
+    ct = make(settings, WorkRouter())
+    ct.missions.tools = CheckTools(ct.missions, pass_after=None)  # never passes
+    m = ct.missions.create(MissionIn(objective="Build a landing page", require_checkpoint_approval=False),
+                           plan_override=REPAIR_PLAN)
+    kinds = [e["kind"] for e in ct.missions.events(m["id"])]
+    assert kinds.count("repair") == 2 and "repair.exhausted" in kinds
+    assert m["status"] in ("partial", "failed")
+    assert ct.missions.tools.runs == 3
+
+
+def test_repair_from_must_point_backwards():
+    from backend.missions.models import MissionPlan
+    with pytest.raises(ValueError):
+        MissionPlan(title="bad plan", steps=[{"title": "Check it", "agent_id": "developer", "kind": "tool",
+                                              "tool": "site.check", "repair_from": 1}])
+
+
+def test_steer_running_mission_reaches_remaining_steps(settings):
+    router = WorkRouter()
+    ct = make(settings, router)
+    m = ct.missions.create(MissionIn(objective="Plan my semester exams"))  # waits at the checkpoint
+    assert m["status"] == "awaiting_approval"
+    ct.missions.steer(m["id"], "Keep weekends free")
+    gate = next(s for s in ct.missions.get(m["id"])["steps"] if s["kind"] == "approval")
+    ct.broker.approve(gate["approval_id"])
+    m = ct.missions.get(m["id"])
+    assert m["status"] == "completed"
+    later = [c for c in router.calls if "Keep weekends free" in c[0]]
+    assert later and all("UPDATE FROM YOU (1)" in c[0] for c in later)
+    assert any(e["kind"] == "steered" for e in ct.missions.events(m["id"]))
+
+
+def test_steer_finished_mission_revises_final_deliverable(settings):
+    router = WorkRouter()
+    ct = make(settings, router)
+    m = ct.missions.create(MissionIn(objective="Research scholarships for a German masters",
+                                     require_checkpoint_approval=False))
+    assert m["status"] == "completed"
+    before = len(router.calls)
+    m = ct.missions.steer(m["id"], "make it darker")
+    assert m["status"] == "completed"
+    new_calls = router.calls[before:]
+    assert len(new_calls) == 1 and "make it darker" in new_calls[0][0]  # only the final step re-ran
+
+
+def test_steer_from_chat(settings):
+    from backend.orchestrator.workflow import detect_mission_steer
+    assert detect_mission_steer("tell the mission to use a blue theme") == "use a blue theme"
+    assert detect_mission_steer("Mission: shorter please") == "shorter please"
+    assert detect_mission_steer("what is a mission statement") is None
+    assert detect_mission_steer("stop the mission") is None
+    router = WorkRouter()
+    ct = make(settings, router)
+    from backend.orchestrator.supervisor import TurnInput
+    r = ct.supervisor.handle(TurnInput(message="Hello"))
+    cid = r.conversation_id
+    m = ct.missions.create(MissionIn(objective="Plan my semester exams", conversation_id=cid))
+    r = ct.supervisor.handle(TurnInput(message="tell the mission to keep weekends free", conversation_id=cid))
+    assert "Updated mission" in r.assistant_message.content
+    assert any(e["kind"] == "steered" for e in ct.missions.events(m["id"]))
+
+
+class PlaceholderRouter(WorkRouter):
+    def chat(self, system, messages):
+        r = super().chat(system, messages)
+        return ModelResponse(text=r.text + "\nContact: [insert phone number]. TODO add prices.", provider="fake",
+                             model="m")
+
+
+def test_placeholders_are_never_completed(settings):
+    ct = make(settings, PlaceholderRouter())
+    m = ct.missions.create(MissionIn(objective="Research scholarships for a German masters",
+                                     require_checkpoint_approval=False))
+    assert m["status"] == "partial"
+    c7 = next(c for c in m["receipt"]["criteria"] if c["id"] == "c7")
+    assert not c7["passed"] and "[insert phone number]" in c7["detail"] and c7["evidence"]
+
+
+def test_your_contract_items_are_checked(settings):
+    ct = make(settings, WorkRouter())
+    m = ct.missions.create(MissionIn(objective="Research scholarships for a German masters",
+                                     require_checkpoint_approval=False, contract=["DAAD", "two"]))
+    crit = {c["id"]: c for c in m["receipt"]["criteria"]}
+    assert crit["u1"]["passed"] is False and crit["u2"]["passed"] is True
+    assert m["status"] == "partial"
+
+
+def test_plan_kind_needs_concrete_steps(settings):
+    from backend.missions.planner import contract_templates
+    assert "plan" in contract_templates() and "research" in contract_templates()
+    ct = make(settings, WorkRouter())
+    m = ct.missions.create(MissionIn(objective="Plan my semester exams", require_checkpoint_approval=False))
+    assert any(c["id"] == "k1" and c["passed"] for c in m["receipt"]["criteria"])
