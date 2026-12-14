@@ -104,7 +104,7 @@ P0 means it blocks the current phase, P1 is the next phase, P2 is later. Complex
 | P2-1 | P2 | Integration Gateway registry, health, revocation (**built 13 Dec**: `gateway/registry.py`, switches on Integrations page) | L | new `gateway/` | Disabling an integration stops its tools |
 | P2-2 | P2 | Project command profiles and process manager (**built 13 Dec**: `tools/processes.py`; project.run is privileged, fixed profiles only, npm install without scripts unless you allow them; laptop npm test pending) | L | `tools/runtime.py`, `tools/processes.py` | npm install and dev server on the laptop |
 | P2-3 | P2 | Browser actions and console/network capture (**built 13 Dec**: `tools/browser_test.py`, only on servers AURA started; planted-bug test passes) | M | `tools/browser_js.py` | Planted bugs found |
-| P2-4 | P2 | Website and Software builder playbooks | L | `missions/planner.py`, `tools/site.py` | Test case A |
+| P2-4 | P2 | Website and Software builder playbooks (**website built 14 Dec**: `landing_plan`, test case A in tests/acceptance/test_7_saas_landing.py; software playbook next) | L | `missions/planner.py`, `tools/site.py` | Test case A |
 | P2-5 | P2 | Search adapter (SearXNG or Tavily) and extraction | M | `tools/search.py` | Sourced results |
 | P2-6 | P2 | Opportunity engine | L | new `research/` | Test case B |
 | P2-7 | P2 | Document, Spreadsheet and Presentation engines with QA (**built 14 Dec**: `creation/engine.py` doc/sheet/slides.create with per-format checks, formula validation; missions asking for a file get a checked file step with repair) | L | new `creation/` | Test case D (no media) |

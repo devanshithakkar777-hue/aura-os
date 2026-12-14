@@ -377,6 +377,8 @@ def research_plan(objective: str, checkpoint: bool) -> MissionPlan:
 def make_plan(router, registry: AgentRegistry, objective: str, kind: str, checkpoint: bool) -> MissionPlan:
     if is_website_mission(objective):
         return website_plan(objective, checkpoint)
+    if kind in ("build", "general", "create") and is_product_site(objective):
+        return landing_plan(objective, checkpoint)
     if kind in ("research", "general") and is_academic_research(objective):
         return research_plan(objective, checkpoint)
     if kind == "general":
@@ -427,3 +429,51 @@ def add_file_step(plan: MissionPlan, objective: str) -> MissionPlan:
     new.acceptance = [*plan.acceptance, Criterion(id="f1", description="The file was made and passed its checks",
                                                   check="tool_passed", step=verify_at + 1)]
     return new
+
+# ---- Website builder playbook for products (SaaS landing page, portfolio) ------------------------
+BUILD_LANDING = """Output ONE complete HTML document inside a ```html code block and nothing else.
+Rules: inline <style> only; no JavaScript; no external fonts, images or stylesheets (use colour, gradients,
+CSS shapes or emoji). Mobile-first and responsive: <meta name="viewport" content="width=device-width,
+initial-scale=1">, max-width containers, nothing wider than the screen, text at least 14px, a <title>.
+Sections with ids: hero (product name, one-line value proposition, a primary call-to-action link to #pricing
+or #contact), features (3 to 6), how-it-works, pricing (or 'Free while in beta'), faq, contact (a mailto: link
+only if the brief gives an address, otherwise say how to get in touch). A top nav linking to the sections.
+Every in-page link must point to an id that exists. Use only facts from the brief; never invent customers,
+testimonials, numbers or awards. No forms. No placeholders like TODO or lorem ipsum."""
+
+PRODUCT_SITE_RE = re.compile(r"\b(?:landing page|web ?site|web ?page|portfolio site|homepage|home page)\b", re.I)
+
+
+def is_product_site(objective: str) -> bool:
+    return bool(PRODUCT_SITE_RE.search(objective)) and not is_website_mission(objective)
+
+
+def landing_plan(objective: str, checkpoint: bool) -> MissionPlan:
+    """Brief -> build -> save -> check links and phone/laptop layout (repairs the build on failure) ->
+    package. AURA never publishes: you get a preview and a zip."""
+    steps = [PlannedStep(title="Product brief: audience, value proposition, sections and tone", agent_id="founder",
+                         kind="analyse", instructions="Short brief from the objective only. List the sections, the "
+                         "one-line value proposition and every fact that is known. Mark anything unknown as unknown; "
+                         "never invent customers, prices or numbers.")]
+    if checkpoint:
+        steps.append(PlannedStep(title="Checkpoint: confirm the brief before building", agent_id="executive",
+                                 kind="approval", instructions="Check the brief."))
+    steps.append(PlannedStep(title="Build the complete page", agent_id="developer", kind="draft",
+                             instructions=BUILD_LANDING))
+    build_idx = len(steps)
+    steps.append(PlannedStep(title="Save the website files", agent_id="developer", kind="tool", tool="site.build",
+                             arguments={"from_step": build_idx}))
+    steps.append(PlannedStep(title="Test links and phone/laptop layout with screenshots", agent_id="developer",
+                             kind="tool", tool="site.check", arguments={}, repair_from=build_idx, max_repairs=2))
+    steps.append(PlannedStep(title="Your review: look at the preview before it is packaged", agent_id="executive",
+                             kind="approval", instructions="Open the preview on the Missions page. Approve to get "
+                             "the zip, or tell the mission what to change."))
+    steps.append(PlannedStep(title="Package the site for you to publish", agent_id="developer", kind="tool",
+                             tool="site.package", arguments={}))
+    plan = MissionPlan(title=_title(objective), steps=steps, planner="landing-template",
+                       assumptions=["AURA does not publish anything; you get a preview and a zip to deploy yourself."])
+    plan.acceptance = default_acceptance(plan)
+    check_idx = next(i for i, st in enumerate(plan.steps, 1) if st.tool == "site.check")
+    plan.acceptance.append(Criterion(id="c6", description="The website passed link and phone/laptop layout checks",
+                                     check="step_done", step=check_idx))
+    return plan
